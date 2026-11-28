@@ -10,6 +10,7 @@ import (
 type Settings struct {
 	AutoStart                bool     `json:"auto_start"`
 	FollowMouse              bool     `json:"follow_mouse"`
+	FollowMouseAnchor        string   `json:"follow_mouse_anchor"` // "top_left" | "side_center" | "vertical_center"
 	NoFocusMode              bool     `json:"no_focus_mode"`
 	AutoHideOnBlur           bool     `json:"auto_hide_on_blur"`
 	EdgeDocking              bool     `json:"edge_docking"`
@@ -53,6 +54,7 @@ func DefaultSettings() Settings {
 	return Settings{
 		AutoStart:           false,
 		FollowMouse:         true,
+		FollowMouseAnchor:   "top_left",
 		NoFocusMode:         false,
 		AutoHideOnBlur:      true,
 		EdgeDocking:         false,
@@ -109,6 +111,11 @@ func (s *Store) LoadSettings() (Settings, error) {
 				}
 			}
 		}
+	}
+	switch cfg.FollowMouseAnchor {
+	case "top_left", "side_center", "vertical_center":
+	default:
+		cfg.FollowMouseAnchor = DefaultSettings().FollowMouseAnchor
 	}
 	if cfg.ColorMode != "system" && cfg.ColorMode != "light" && cfg.ColorMode != "dark" {
 		cfg.ColorMode = "system"

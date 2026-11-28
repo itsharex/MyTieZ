@@ -122,9 +122,28 @@ func TestStoreSettingsAndLimits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !cfg.Deduplicate || cfg.MaxHistory != 500 || cfg.Hotkey != "Alt+V" || cfg.NoFocusMode || !cfg.FollowMouse {
+	if !cfg.Deduplicate || cfg.MaxHistory != 500 || cfg.Hotkey != "Alt+V" || cfg.NoFocusMode || !cfg.FollowMouse || cfg.FollowMouseAnchor != "top_left" {
 		t.Fatalf("unexpected default settings: %+v", cfg)
 	}
+
+	for _, anchor := range []string{"top_left", "side_center", "vertical_center"} {
+		cfg.FollowMouseAnchor = anchor
+		if err := st.SaveSettings(cfg); err != nil {
+			t.Fatal(err)
+		}
+		loadedAnchor, err := st.LoadSettings()
+		if err != nil || loadedAnchor.FollowMouseAnchor != anchor {
+			t.Fatalf("expected FollowMouseAnchor=%q, got %q err=%v", anchor, loadedAnchor.FollowMouseAnchor, err)
+		}
+	}
+	cfg.FollowMouseAnchor = "invalid_anchor"
+	if err := st.SaveSettings(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if fallbackAnchor, err := st.LoadSettings(); err != nil || fallbackAnchor.FollowMouseAnchor != "top_left" {
+		t.Fatalf("expected invalid FollowMouseAnchor fallback to top_left, got %q err=%v", fallbackAnchor.FollowMouseAnchor, err)
+	}
+	cfg.FollowMouseAnchor = "top_left"
 
 	cfg.Deduplicate = false
 	cfg.CompactMode = true

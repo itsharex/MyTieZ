@@ -840,6 +840,46 @@ func (msgs Messages) SettingsFollowMouse() string {
 	return Catalog.Format(msgs.locale, "settingsFollowMouse", nil)
 }
 
+// SettingsFollowMouseDesc says "选择窗口相对鼠标指针的对齐位置，空间不足时自动翻转；关闭时在屏幕居中呼出"
+// in the language the app shows.
+func SettingsFollowMouseDesc() string { return In(i18n.Locale()).SettingsFollowMouseDesc() }
+
+// SettingsFollowMouseDesc says "选择窗口相对鼠标指针的对齐位置，空间不足时自动翻转；关闭时在屏幕居中呼出"
+// in the language of msgs.
+func (msgs Messages) SettingsFollowMouseDesc() string {
+	return Catalog.Format(msgs.locale, "settingsFollowMouseDesc", nil)
+}
+
+// SettingsAnchorDefault says "默认"
+// in the language the app shows.
+func SettingsAnchorDefault() string { return In(i18n.Locale()).SettingsAnchorDefault() }
+
+// SettingsAnchorDefault says "默认"
+// in the language of msgs.
+func (msgs Messages) SettingsAnchorDefault() string {
+	return Catalog.Format(msgs.locale, "settingsAnchorDefault", nil)
+}
+
+// SettingsAnchorSideCenter says "左右居中"
+// in the language the app shows.
+func SettingsAnchorSideCenter() string { return In(i18n.Locale()).SettingsAnchorSideCenter() }
+
+// SettingsAnchorSideCenter says "左右居中"
+// in the language of msgs.
+func (msgs Messages) SettingsAnchorSideCenter() string {
+	return Catalog.Format(msgs.locale, "settingsAnchorSideCenter", nil)
+}
+
+// SettingsAnchorVerticalCenter says "上下居中"
+// in the language the app shows.
+func SettingsAnchorVerticalCenter() string { return In(i18n.Locale()).SettingsAnchorVerticalCenter() }
+
+// SettingsAnchorVerticalCenter says "上下居中"
+// in the language of msgs.
+func (msgs Messages) SettingsAnchorVerticalCenter() string {
+	return Catalog.Format(msgs.locale, "settingsAnchorVerticalCenter", nil)
+}
+
 // SettingsNoFocusMode says "不抢焦点 (实验性)"
 // in the language the app shows.
 func SettingsNoFocusMode() string { return In(i18n.Locale()).SettingsNoFocusMode() }

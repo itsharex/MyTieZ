@@ -63,7 +63,7 @@ func (a *clipApp) showPanelWithFocus(focus bool) {
 		}
 		var x, y int
 		if a.settings.FollowMouse {
-			x, y = followMouseTarget(cursor, w, h, d.WorkArea)
+			x, y = followMouseTarget(a.settings.FollowMouseAnchor, cursor, w, h, d.WorkArea)
 		} else {
 			x, y = centeredPanelTarget(w, h, d.WorkArea)
 		}
@@ -139,36 +139,34 @@ func (a *clipApp) togglePanelWithFocus(focus bool) {
 	}
 }
 
-func followMouseTarget(cursor mygo.Point, w, h int, workArea mygo.Rectangle) (int, int) {
+func followMouseTarget(anchor string, cursor mygo.Point, w, h int, workArea mygo.Rectangle) (int, int) {
 	const edgePad = 8
-	x := cursor.X
-	y := cursor.Y
-
-	minX := workArea.X + edgePad
-	maxX := workArea.X + workArea.Width - w - edgePad
-	if maxX < minX {
-		x = workArea.X
-	} else {
-		x = max(minX, min(x, maxX))
-	}
-
-	minY := workArea.Y + edgePad
-	maxY := workArea.Y + workArea.Height - h - edgePad
-	if maxY < minY {
-		return x, workArea.Y
-	}
-	if y > maxY {
-		aboveY := cursor.Y - h
-		if aboveY >= minY {
-			y = aboveY
-		} else {
-			y = maxY
+	clamp := func(v, lo, hi, fb int) int {
+		if hi < lo {
+			return fb
 		}
+		return max(lo, min(v, hi))
 	}
-	if y < minY {
-		y = minY
+	flip := func(pref, alt, lo, hi, fb int) int {
+		if hi < lo {
+			return fb
+		}
+		if pref > hi && alt >= lo {
+			pref = alt
+		}
+		return max(lo, min(pref, hi))
 	}
-	return x, y
+	minX, maxX := workArea.X+edgePad, workArea.X+workArea.Width-w-edgePad
+	minY, maxY := workArea.Y+edgePad, workArea.Y+workArea.Height-h-edgePad
+
+	switch anchor {
+	case "side_center":
+		return flip(cursor.X, cursor.X-w, minX, maxX, workArea.X), clamp(cursor.Y-h/2, minY, maxY, workArea.Y)
+	case "vertical_center":
+		return clamp(cursor.X-w/2, minX, maxX, workArea.X), flip(cursor.Y, cursor.Y-h, minY, maxY, workArea.Y)
+	default:
+		return clamp(cursor.X, minX, maxX, workArea.X), flip(cursor.Y, cursor.Y-h, minY, maxY, workArea.Y)
+	}
 }
 
 func centeredPanelTarget(w, h int, workArea mygo.Rectangle) (int, int) {

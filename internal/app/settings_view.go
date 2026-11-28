@@ -93,9 +93,7 @@ func (a *clipApp) settingsView(c *ui.Context) {
 						}
 						a.persistSettings()
 					})
-					a.renderSwitchRow(c, msgs.SettingsFollowMouse(), "", &a.settings.FollowMouse, func(bool) {
-						a.persistSettings()
-					})
+					a.renderFollowMouseGroup(c, msgs)
 					a.renderSwitchRow(c, msgs.SettingsNoFocusMode(), msgs.SettingsNoFocusModeDesc(), &a.settings.NoFocusMode, func(on bool) {
 						a.applyNoFocusMode(on)
 						a.persistSettings()
@@ -385,6 +383,31 @@ func (a *clipApp) setMaxHistory(val int) {
 		_ = a.store.EnforceLimit(val)
 		a.reload()
 	}
+}
+
+func (a *clipApp) renderFollowMouseGroup(c *ui.Context, msgs locales.Messages) {
+	active := a.settings.FollowMouseAnchor
+	if active == "" {
+		active = "top_left"
+	}
+	pick := func(follow bool, anchor string) func() {
+		return func() {
+			if a.settings.FollowMouse == follow && (!follow || a.settings.FollowMouseAnchor == anchor) {
+				return
+			}
+			a.settings.FollowMouse = follow
+			if follow {
+				a.settings.FollowMouseAnchor = anchor
+			}
+			a.persistSettings()
+		}
+	}
+	a.renderChoiceGridWithDesc(c, msgs.SettingsFollowMouse(), msgs.SettingsFollowMouseDesc(), 2, []choiceOption{
+		{label: msgs.SettingsQuickPasteOff(), a11y: msgs.SettingsQuickPasteOff(), active: !a.settings.FollowMouse, onClick: pick(false, "")},
+		{label: msgs.SettingsAnchorDefault(), a11y: msgs.SettingsAnchorDefault(), active: a.settings.FollowMouse && active == "top_left", onClick: pick(true, "top_left")},
+		{label: msgs.SettingsAnchorSideCenter(), a11y: msgs.SettingsAnchorSideCenter(), active: a.settings.FollowMouse && active == "side_center", onClick: pick(true, "side_center")},
+		{label: msgs.SettingsAnchorVerticalCenter(), a11y: msgs.SettingsAnchorVerticalCenter(), active: a.settings.FollowMouse && active == "vertical_center", onClick: pick(true, "vertical_center")},
+	})
 }
 
 func (a *clipApp) renderBackdropGroup(c *ui.Context, msgs locales.Messages) {
@@ -812,12 +835,16 @@ func (a *clipApp) renderChoiceGroup(c *ui.Context, title string, opts []choiceOp
 
 // renderChoiceGrid 按固定列数渲染平铺选项组，末行不足时使用透明占位对齐列宽。
 func (a *clipApp) renderChoiceGrid(c *ui.Context, title string, cols int, opts []choiceOption) {
+	a.renderChoiceGridWithDesc(c, title, "", cols, opts)
+}
+
+func (a *clipApp) renderChoiceGridWithDesc(c *ui.Context, title, desc string, cols int, opts []choiceOption) {
 	if cols <= 0 {
 		a.renderChoiceGroup(c, title, opts)
 		return
 	}
 	ui.Column(c).FillWidth().Padding(8, 16).Gap(8).Children(func() {
-		a.renderSettingTitle(c, title, "")
+		a.renderSettingTitle(c, title, desc)
 		ui.Column(c).FillWidth().Gap(8).Children(func() {
 			for start := 0; start < len(opts); start += cols {
 				end := min(start+cols, len(opts))

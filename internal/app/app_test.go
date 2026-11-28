@@ -505,19 +505,65 @@ func TestHotkeyRecorder(t *testing.T) {
 
 func TestFollowMouseTarget(t *testing.T) {
 	workArea := mygo.Rectangle{X: 0, Y: 0, Width: 1920, Height: 1040}
+	tight := mygo.Rectangle{X: 100, Y: 50, Width: 500, Height: 600}
+	tiny := mygo.Rectangle{X: 100, Y: 50, Width: 360, Height: 500}
 	w, h := 400, 560
 
-	if x, y := followMouseTarget(mygo.Point{X: 960, Y: 200}, w, h, workArea); x != 960 || y != 200 {
-		t.Fatalf("expected (960, 200), got (%d, %d)", x, y)
+	cases := []struct {
+		anchor string
+		cursor mygo.Point
+		area   mygo.Rectangle
+		wantX  int
+		wantY  int
+	}{
+		{"top_left", mygo.Point{X: 960, Y: 200}, workArea, 960, 200},
+		{"top_left", mygo.Point{X: 960, Y: 900}, workArea, 960, 900 - h},
+		{"top_left", mygo.Point{X: 2, Y: 200}, workArea, 8, 200},
+		{"top_left", mygo.Point{X: 1700, Y: 900}, workArea, 1920 - w - 8, 900 - h},
+		{"side_center", mygo.Point{X: 960, Y: 500}, workArea, 960, 500 - h/2},
+		{"side_center", mygo.Point{X: 1700, Y: 500}, workArea, 1700 - w, 500 - h/2},
+		{"side_center", mygo.Point{X: 960, Y: 100}, workArea, 960, 8},
+		{"side_center", mygo.Point{X: 350, Y: 350}, tight, 100 + 500 - w - 8, 350 - h/2},
+		{"vertical_center", mygo.Point{X: 960, Y: 200}, workArea, 960 - w/2, 200},
+		{"vertical_center", mygo.Point{X: 960, Y: 900}, workArea, 960 - w/2, 900 - h},
+		{"vertical_center", mygo.Point{X: 100, Y: 200}, workArea, 8, 200},
+		{"vertical_center", mygo.Point{X: 250, Y: 250}, tiny, 100, 50},
 	}
-	if x, y := followMouseTarget(mygo.Point{X: 960, Y: 900}, w, h, workArea); x != 960 || y != 900-h {
-		t.Fatalf("expected flipped (960, %d), got (%d, %d)", 900-h, x, y)
+	for _, tc := range cases {
+		if x, y := followMouseTarget(tc.anchor, tc.cursor, w, h, tc.area); x != tc.wantX || y != tc.wantY {
+			t.Fatalf("%s at %+v: expected (%d, %d), got (%d, %d)", tc.anchor, tc.cursor, tc.wantX, tc.wantY, x, y)
+		}
 	}
-	if x, _ := followMouseTarget(mygo.Point{X: 2, Y: 200}, w, h, workArea); x != 8 {
-		t.Fatalf("expected clamped left 8, got %d", x)
+}
+
+func TestSettingsFollowMouseAnchorUI(t *testing.T) {
+	st, err := store.OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
 	}
-	if x, y := followMouseTarget(mygo.Point{X: 1700, Y: 900}, w, h, workArea); x != 1920-w-8 || y != 900-h {
-		t.Fatalf("expected (%d, %d), got (%d, %d)", 1920-w-8, 900-h, x, y)
+	defer st.Close()
+
+	a := newClipApp(st, nil)
+	a.showSettings, a.expanded.general = true, true
+	tt := ui.NewTester(a.view, panelWidth, panelHeight)
+	tt.SetLocale("zh-Hans")
+
+	for _, step := range []struct {
+		click  string
+		follow bool
+		anchor string
+	}{
+		{"左右居中", true, "side_center"},
+		{"上下居中", true, "vertical_center"},
+		{"关闭", false, "vertical_center"},
+		{"默认", true, "top_left"},
+	} {
+		if err := tt.Click(step.click); err != nil {
+			t.Fatal(err)
+		}
+		if a.settings.FollowMouse != step.follow || a.settings.FollowMouseAnchor != step.anchor {
+			t.Fatalf("after %q: got follow=%v anchor=%q", step.click, a.settings.FollowMouse, a.settings.FollowMouseAnchor)
+		}
 	}
 }
 

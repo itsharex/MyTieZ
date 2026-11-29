@@ -6,7 +6,7 @@ A lightweight desktop clipboard manager built with Go and the native UI framewor
 
 ## Download
 
-- **Windows Installer (amd64, v0.1.6)**: [mytiez-setup-0.1.6-amd64.exe](https://github.com/llxo/MyTieZ/releases/download/v0.1.6/mytiez-setup-0.1.6-amd64.exe)
+- **Windows Installer (amd64, v0.1.7)**: [mytiez-setup-0.1.7-amd64.exe](https://github.com/llxo/MyTieZ/releases/download/v0.1.7/mytiez-setup-0.1.7-amd64.exe)
 - **All Releases**: [GitHub Releases](https://github.com/llxo/MyTieZ/releases/latest)
 
 ## Screenshots

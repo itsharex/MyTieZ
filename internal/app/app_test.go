@@ -553,8 +553,8 @@ func TestSettingsFollowMouseAnchorUI(t *testing.T) {
 		follow bool
 		anchor string
 	}{
-		{"左右居中", true, "side_center"},
-		{"上下居中", true, "vertical_center"},
+		{"鼠标两侧", true, "side_center"},
+		{"鼠标上下", true, "vertical_center"},
 		{"关闭", false, "vertical_center"},
 		{"默认", true, "top_left"},
 	} {

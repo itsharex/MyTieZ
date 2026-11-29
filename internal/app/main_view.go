@@ -70,6 +70,10 @@ func (a *clipApp) renderWindowActionButtons(c *ui.Context) {
 	})
 }
 
+func (a *clipApp) hasBlockingModal() bool {
+	return a.confirmClearOpen || a.confirmClearAllOpen || a.backupDialogOpen
+}
+
 func (a *clipApp) view(c *ui.Context) {
 	defer func() { a.closeCardContextMenu = false }()
 	if a.snapNextFrame {
@@ -82,7 +86,7 @@ func (a *clipApp) view(c *ui.Context) {
 
 	ui.Box(c.Key("app-pages")).Fill().Clip().Children(func() {
 		if a.showSettings {
-			if !a.recordingHotkey && !a.backupDialogOpen && !a.confirmClearAllOpen && c.Shortcut(0, ui.KeyEscape) {
+			if !a.recordingHotkey && !a.hasBlockingModal() && c.Shortcut(0, ui.KeyEscape) {
 				if a.confirmAction != "" {
 					a.confirmAction = ""
 				} else {
@@ -98,6 +102,10 @@ func (a *clipApp) view(c *ui.Context) {
 	})
 
 	msgs := locales.In(c.Locale())
+	switch ui.AlertDialog(c, &a.confirmClearOpen, msgs.ConfirmClearUnpinnedTitle(), msgs.ConfirmClearUnpinnedMsg(), msgs.DialogCancel(), msgs.SettingsClearBtn()) {
+	case 1:
+		a.clearUnpinned()
+	}
 	switch ui.AlertDialog(c, &a.confirmClearAllOpen, msgs.ConfirmClearAllTitle(), msgs.ConfirmClearAllMsg(), msgs.DialogCancel(), msgs.SettingsClearAllConfirm()) {
 	case 1:
 		a.clearAll()
@@ -107,7 +115,7 @@ func (a *clipApp) view(c *ui.Context) {
 func (a *clipApp) mainView(c *ui.Context) {
 	t := c.Theme()
 	var enterPressed, plainPastePressed bool
-	if !a.confirmClearOpen && !a.confirmClearAllOpen && !a.hasOpenFileMenu() {
+	if !a.hasBlockingModal() && !a.hasOpenFileMenu() {
 		if a.editingTagsID != 0 && c.Shortcut(0, ui.KeyEscape) {
 			a.editingTagsID = 0
 			a.tagInput = ""
@@ -314,11 +322,6 @@ func (a *clipApp) mainView(c *ui.Context) {
 
 		a.renderSearchTagPopover(c, t)
 	})
-
-	switch ui.AlertDialog(c, &a.confirmClearOpen, msgs.ConfirmClearUnpinnedTitle(), msgs.ConfirmClearUnpinnedMsg(), msgs.DialogCancel(), msgs.SettingsClearBtn()) {
-	case 1:
-		a.clearUnpinned()
-	}
 }
 
 func (a *clipApp) flushPendingToast(c *ui.Context) {

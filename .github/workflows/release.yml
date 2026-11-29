@@ -26,6 +26,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           go tool mygo build -platform windows/amd64 -upload
           $ver = (Get-Content mygo.json | ConvertFrom-Json).version
           $dist = "build/windows-amd64"
@@ -36,8 +37,13 @@ jobs:
           New-Item -ItemType File -Path "$stage/portable" -Force | Out-Null
           if (Test-Path "$dist/.mygo-files") {
             Copy-Item "$dist/.mygo-files" $stage -Force
-            Get-Content "$dist/.mygo-files" | Where-Object { $_ } | ForEach-Object {
-              Copy-Item (Join-Path $dist $_) $stage -Recurse -Force
+            Get-Content "$dist/.mygo-files" | ForEach-Object { $_.Trim() } | Where-Object { $_ } | ForEach-Object {
+              $dst = Join-Path $stage $_
+              $parent = Split-Path $dst -Parent
+              if ($parent) {
+                New-Item -ItemType Directory -Path $parent -Force | Out-Null
+              }
+              Copy-Item (Join-Path $dist $_) $dst -Recurse -Force
             }
           } else {
             Copy-Item "$dist/MyTieZ.exe" $stage -Force
@@ -46,4 +52,8 @@ jobs:
           Remove-Item $zip -Force -ErrorAction SilentlyContinue
           tar.exe -a -c -f $zip -C $portableRoot MyTieZ
           gh release upload "${{ github.ref_name }}" $zip --clobber
-          gh release delete-asset "${{ github.ref_name }}" install.ps1 --yes || true
+          & {
+            $PSNativeCommandUseErrorActionPreference = $false
+            gh release delete-asset "${{ github.ref_name }}" install.ps1 --yes 2>$null
+            $global:LASTEXITCODE = 0
+          }

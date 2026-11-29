@@ -132,7 +132,7 @@ func isPortableMode(exeDir string, args []string) bool {
 		return true
 	}
 	for _, marker := range []string{"portable", ".portable"} {
-		if _, err := os.Stat(filepath.Join(exeDir, marker)); err == nil {
+		if info, err := os.Stat(filepath.Join(exeDir, marker)); err == nil && !info.IsDir() {
 			return true
 		}
 	}

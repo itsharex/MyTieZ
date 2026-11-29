@@ -840,6 +840,16 @@ func (msgs Messages) SettingsAutostartErr(err string) string {
 	return Catalog.Format(msgs.locale, "settingsAutostartErr", map[string]any{"err": err})
 }
 
+// SettingsOff says "关闭"
+// in the language the app shows.
+func SettingsOff() string { return In(i18n.Locale()).SettingsOff() }
+
+// SettingsOff says "关闭"
+// in the language of msgs.
+func (msgs Messages) SettingsOff() string {
+	return Catalog.Format(msgs.locale, "settingsOff", nil)
+}
+
 // SettingsFollowMouse says "跟随鼠标位置呼出"
 // in the language the app shows.
 func SettingsFollowMouse() string { return In(i18n.Locale()).SettingsFollowMouse() }
@@ -870,21 +880,21 @@ func (msgs Messages) SettingsAnchorDefault() string {
 	return Catalog.Format(msgs.locale, "settingsAnchorDefault", nil)
 }
 
-// SettingsAnchorSideCenter says "左右居中"
+// SettingsAnchorSideCenter says "鼠标两侧"
 // in the language the app shows.
 func SettingsAnchorSideCenter() string { return In(i18n.Locale()).SettingsAnchorSideCenter() }
 
-// SettingsAnchorSideCenter says "左右居中"
+// SettingsAnchorSideCenter says "鼠标两侧"
 // in the language of msgs.
 func (msgs Messages) SettingsAnchorSideCenter() string {
 	return Catalog.Format(msgs.locale, "settingsAnchorSideCenter", nil)
 }
 
-// SettingsAnchorVerticalCenter says "上下居中"
+// SettingsAnchorVerticalCenter says "鼠标上下"
 // in the language the app shows.
 func SettingsAnchorVerticalCenter() string { return In(i18n.Locale()).SettingsAnchorVerticalCenter() }
 
-// SettingsAnchorVerticalCenter says "上下居中"
+// SettingsAnchorVerticalCenter says "鼠标上下"
 // in the language of msgs.
 func (msgs Messages) SettingsAnchorVerticalCenter() string {
 	return Catalog.Format(msgs.locale, "settingsAnchorVerticalCenter", nil)

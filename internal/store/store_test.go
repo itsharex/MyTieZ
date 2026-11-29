@@ -914,6 +914,19 @@ func TestResolveDefaultDataDirPortable(t *testing.T) {
 		}
 	}
 
+	// Directory named "portable" should not be treated as a marker file.
+	dirMarkerRoot := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dirMarkerRoot, "portable"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	got, err = resolveDefaultDataDir(filepath.Join(dirMarkerRoot, "MyTieZ.exe"), nil, fallback)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != fallbackDir {
+		t.Fatalf("portable directory = %q, want fallback %q", got, fallbackDir)
+	}
+
 	// --portable CLI flag triggers portable mode even without markers.
 	got, err = resolveDefaultDataDir(normalExe, []string{"--portable"}, fallback)
 	if err != nil {

@@ -417,7 +417,7 @@ func (a *clipApp) renderFollowMouseGroup(c *ui.Context, msgs locales.Messages) {
 		}
 	}
 	a.renderChoiceGridWithDesc(c, msgs.SettingsFollowMouse(), msgs.SettingsFollowMouseDesc(), 2, []choiceOption{
-		{label: msgs.SettingsQuickPasteOff(), a11y: msgs.SettingsQuickPasteOff(), active: !a.settings.FollowMouse, onClick: pick(false, "")},
+		{label: msgs.SettingsOff(), a11y: msgs.SettingsOff(), active: !a.settings.FollowMouse, onClick: pick(false, "")},
 		{label: msgs.SettingsAnchorDefault(), a11y: msgs.SettingsAnchorDefault(), active: a.settings.FollowMouse && active == "top_left", onClick: pick(true, "top_left")},
 		{label: msgs.SettingsAnchorSideCenter(), a11y: msgs.SettingsAnchorSideCenter(), active: a.settings.FollowMouse && active == "side_center", onClick: pick(true, "side_center")},
 		{label: msgs.SettingsAnchorVerticalCenter(), a11y: msgs.SettingsAnchorVerticalCenter(), active: a.settings.FollowMouse && active == "vertical_center", onClick: pick(true, "vertical_center")},

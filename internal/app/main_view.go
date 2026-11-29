@@ -71,7 +71,7 @@ func (a *clipApp) renderWindowActionButtons(c *ui.Context) {
 }
 
 func (a *clipApp) hasBlockingModal() bool {
-	return a.confirmClearOpen || a.confirmClearAllOpen || a.backupDialogOpen
+	return a.confirmClearOpen || a.confirmClearAllOpen || a.confirmResetOpen || a.backupDialogOpen
 }
 
 func (a *clipApp) view(c *ui.Context) {
@@ -87,11 +87,7 @@ func (a *clipApp) view(c *ui.Context) {
 	ui.Box(c.Key("app-pages")).Fill().Clip().Children(func() {
 		if a.showSettings {
 			if !a.recordingHotkey && !a.hasBlockingModal() && c.Shortcut(0, ui.KeyEscape) {
-				if a.confirmAction != "" {
-					a.confirmAction = ""
-				} else {
-					a.closeSettings()
-				}
+				a.closeSettings()
 			}
 			if a.showSettings {
 				a.settingsView(c)
@@ -109,6 +105,10 @@ func (a *clipApp) view(c *ui.Context) {
 	switch ui.AlertDialog(c, &a.confirmClearAllOpen, msgs.ConfirmClearAllTitle(), msgs.ConfirmClearAllMsg(), msgs.DialogCancel(), msgs.SettingsClearAllConfirm()) {
 	case 1:
 		a.clearAll()
+	}
+	switch ui.AlertDialog(c, &a.confirmResetOpen, msgs.ConfirmResetSettingsTitle(), msgs.ConfirmResetSettingsMsg(), msgs.DialogCancel(), msgs.SettingsResetAllConfirm()) {
+	case 1:
+		a.resetSettings()
 	}
 }
 
@@ -169,7 +169,6 @@ func (a *clipApp) mainView(c *ui.Context) {
 				a.renderHeaderIconBtn(c, iconSettings, msgs.HeaderSettings(), false, false, func() {
 					a.closeFileMenus()
 					a.showSettings = true
-					a.confirmAction = ""
 					a.stopKeyRouting()
 				})
 				a.renderHeaderIconBtn(c, iconClear, msgs.HeaderHide(), false, true, func() {

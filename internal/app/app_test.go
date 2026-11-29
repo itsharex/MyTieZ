@@ -729,6 +729,70 @@ func TestClearAllModalConfirm(t *testing.T) {
 	}
 }
 
+func TestResetSettingsModalConfirm(t *testing.T) {
+	st, err := store.OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	cfg := store.DefaultSettings()
+	cfg.CompactMode = true
+	cfg.FollowMouse = false
+	if err := st.SaveSettings(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.UpsertText("keep history"); err != nil {
+		t.Fatal(err)
+	}
+
+	a := newClipApp(st, nil)
+	a.reload()
+	a.showSettings = true
+	tt := ui.NewTester(a.view, panelWidth, panelHeight)
+	tt.SetLocale("zh-Hans")
+
+	if err := tt.Click("恢复初始设置"); err != nil {
+		t.Fatal(err)
+	}
+	if !a.confirmResetOpen || !a.settings.CompactMode || a.settings.FollowMouse {
+		t.Fatalf("expected reset modal open without resetting yet, open=%v cfg=%+v", a.confirmResetOpen, a.settings)
+	}
+	if !tt.HasText("恢复初始设置？") {
+		t.Fatalf("expected reset modal title, got %q", tt.Texts())
+	}
+
+	// Escape should dismiss only the global modal and keep settings open.
+	tt.Key(0, ui.KeyEscape)
+	if a.confirmResetOpen || !a.showSettings || !a.settings.CompactMode {
+		t.Fatalf("expected Escape to dismiss modal while keeping settings open and unchanged, open=%v showSettings=%v compact=%v",
+			a.confirmResetOpen, a.showSettings, a.settings.CompactMode)
+	}
+
+	if err := tt.Click("恢复初始设置"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("取消"); err != nil {
+		t.Fatal(err)
+	}
+	if a.confirmResetOpen || !a.settings.CompactMode {
+		t.Fatalf("expected modal closed and settings preserved on cancel, open=%v compact=%v", a.confirmResetOpen, a.settings.CompactMode)
+	}
+
+	if err := tt.Click("恢复初始设置"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("确认恢复"); err != nil {
+		t.Fatal(err)
+	}
+	if a.confirmResetOpen || a.settings.CompactMode || !a.settings.FollowMouse {
+		t.Fatalf("expected settings reset to defaults after confirm, open=%v cfg=%+v", a.confirmResetOpen, a.settings)
+	}
+	if len(a.items) != 1 {
+		t.Fatalf("expected clipboard history preserved after reset, len=%d", len(a.items))
+	}
+}
+
 func TestTabsAndSearchBehavior(t *testing.T) {
 	st, err := store.OpenStore(t.TempDir())
 	if err != nil {

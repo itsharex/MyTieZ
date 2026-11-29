@@ -39,8 +39,8 @@ func (a *clipApp) closeSettings() {
 	a.expanded.privacyMasking = false
 	a.settingsScroll = ui.ScrollState{}
 	a.fontQuery = ""
-	a.confirmAction = ""
 	a.confirmClearAllOpen = false
+	a.confirmResetOpen = false
 }
 
 func (a *clipApp) settingsView(c *ui.Context) {
@@ -256,7 +256,6 @@ func (a *clipApp) settingsView(c *ui.Context) {
 						}
 						btn.Background(bg).Border(1, border).Transition(colorTransition).
 							OnClick(func() {
-								a.confirmAction = ""
 								a.confirmClearAllOpen = true
 							}).
 							Children(func() {
@@ -296,16 +295,9 @@ func (a *clipApp) settingsView(c *ui.Context) {
 
 				// 底部恢复初始设置与版本信息
 				ui.Column(c).FillWidth().AlignItems(ui.Center).Padding(12, 0, 4, 0).Gap(12).Children(func() {
-					resetLabel := msgs.SettingsResetAll()
 					resetBg, resetBorder, resetText := t.Surface, t.Border, t.Text
-					if a.confirmAction == "reset_settings" {
-						resetLabel = msgs.SettingsResetAllConfirm()
-						resetBg = t.Surface.Mix(t.Danger, 0.1)
-						resetBorder = t.Danger
-						resetText = t.Danger
-					}
 					resetBtn := ui.ButtonBase(c).Height(38).Padding(0, 18).Radius(radiusCard).Label(msgs.SettingsResetAll())
-					if resetBtn.Hovered() && a.confirmAction != "reset_settings" {
+					if resetBtn.Hovered() {
 						resetBg = t.SurfaceHover
 						resetBorder = t.Border.Mix(t.TextMuted, 0.35)
 					}
@@ -316,17 +308,12 @@ func (a *clipApp) settingsView(c *ui.Context) {
 					}
 					resetBtn.Background(resetBg).Border(1, resetBorder).Transition(colorTransition).
 						OnClick(func() {
-							if a.confirmAction != "reset_settings" {
-								a.confirmAction = "reset_settings"
-								return
-							}
-							a.confirmAction = ""
-							a.resetSettings()
+							a.confirmResetOpen = true
 						}).
 						Children(func() {
 							ui.Row(c).AlignItems(ui.Center).Gap(7).Children(func() {
 								ui.Icon(c, iconRotateCcw).FontSize(16).TextColor(resetText)
-								ui.Text(c, resetLabel).FontSize(14).TextColor(resetText)
+								ui.Text(c, msgs.SettingsResetAll()).FontSize(14).TextColor(resetText)
 							})
 						})
 
@@ -702,7 +689,6 @@ func (a *clipApp) renderAccentColorSection(c *ui.Context, msgs locales.Messages)
 				}
 				resetBtn.Background(bg).Transition(colorTransition).
 					OnClick(func() {
-						a.confirmAction = ""
 						a.setAccentColor("")
 					}).
 					Children(func() {
@@ -726,7 +712,6 @@ func (a *clipApp) renderAccentColorSection(c *ui.Context, msgs locales.Messages)
 				}
 				btn.Border(1.5, ringColor).Transition(colorTransition).
 					OnClick(func() {
-						a.confirmAction = ""
 						a.setAccentColor(item.hex)
 					}).
 					Children(func() {
@@ -746,7 +731,6 @@ func (a *clipApp) renderAccentColorSection(c *ui.Context, msgs locales.Messages)
 			}
 			customBtn.Border(1.5, customRing).Transition(colorTransition).
 				OnClick(func() {
-					a.confirmAction = ""
 					a.expanded.accentPicker = !a.expanded.accentPicker
 				}).
 				Children(func() {
@@ -883,7 +867,6 @@ func (a *clipApp) renderSwitchRow(c *ui.Context, title, desc string, val *bool, 
 	msgs := locales.In(c.Locale())
 	a.renderSettingRow(c, title, desc, func() {
 		if a.renderSwitch(c, val, msgs.SettingsSwitchA11y(title)) {
-			a.confirmAction = ""
 			if onChanged != nil {
 				onChanged(*val)
 			}
@@ -943,7 +926,6 @@ func (a *clipApp) renderChoicePill(c *ui.Context, text, a11yLabel, tooltip strin
 	}
 	pill.Background(bg).Border(1, border).Transition(colorTransition).
 		OnClick(func() {
-			a.confirmAction = ""
 			onClick()
 		}).
 		Children(func() {

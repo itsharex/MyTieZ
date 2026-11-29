@@ -112,6 +112,7 @@ type clipApp struct {
 	showSettings        bool
 	confirmClearOpen    bool
 	confirmClearAllOpen bool
+	confirmResetOpen    bool
 	controlsCollapsed   bool
 	atTop               bool
 	topReachedAt        time.Time
@@ -124,7 +125,6 @@ type clipApp struct {
 	fontQuery           string
 	systemFonts         []ui.FontFamily
 	systemFontsLoaded   bool
-	confirmAction       string
 	recordingHotkey     bool
 	recordingTarget     string // "" | "global" | "plain_paste"
 	hotkeyFocusPending  bool

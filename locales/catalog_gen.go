@@ -2074,11 +2074,11 @@ func (msgs Messages) SettingsResetAll() string {
 	return Catalog.Format(msgs.locale, "settingsResetAll", nil)
 }
 
-// SettingsResetAllConfirm says "再次点击确认恢复"
+// SettingsResetAllConfirm says "确认恢复"
 // in the language the app shows.
 func SettingsResetAllConfirm() string { return In(i18n.Locale()).SettingsResetAllConfirm() }
 
-// SettingsResetAllConfirm says "再次点击确认恢复"
+// SettingsResetAllConfirm says "确认恢复"
 // in the language of msgs.
 func (msgs Messages) SettingsResetAllConfirm() string {
 	return Catalog.Format(msgs.locale, "settingsResetAllConfirm", nil)
@@ -2236,6 +2236,26 @@ func ConfirmClearAllMsg() string { return In(i18n.Locale()).ConfirmClearAllMsg()
 // in the language of msgs.
 func (msgs Messages) ConfirmClearAllMsg() string {
 	return Catalog.Format(msgs.locale, "confirmClearAllMsg", nil)
+}
+
+// ConfirmResetSettingsTitle says "恢复初始设置？"
+// in the language the app shows.
+func ConfirmResetSettingsTitle() string { return In(i18n.Locale()).ConfirmResetSettingsTitle() }
+
+// ConfirmResetSettingsTitle says "恢复初始设置？"
+// in the language of msgs.
+func (msgs Messages) ConfirmResetSettingsTitle() string {
+	return Catalog.Format(msgs.locale, "confirmResetSettingsTitle", nil)
+}
+
+// ConfirmResetSettingsMsg says "将把所有偏好设置重置为默认值，已保存的剪贴板记录不会受到影响。"
+// in the language the app shows.
+func ConfirmResetSettingsMsg() string { return In(i18n.Locale()).ConfirmResetSettingsMsg() }
+
+// ConfirmResetSettingsMsg says "将把所有偏好设置重置为默认值，已保存的剪贴板记录不会受到影响。"
+// in the language of msgs.
+func (msgs Messages) ConfirmResetSettingsMsg() string {
+	return Catalog.Format(msgs.locale, "confirmResetSettingsMsg", nil)
 }
 
 // CardSensitiveShow says "显示敏感内容"

@@ -30,7 +30,6 @@ func (a *clipApp) startHotkeyRecording() {
 	a.recordingTarget = recordTargetGlobal
 	a.hotkeyFocusPending = true
 	a.hotkeyMods = 0
-	a.confirmAction = ""
 }
 
 func (a *clipApp) startPlainShortcutRecording() {
@@ -44,7 +43,6 @@ func (a *clipApp) startPlainShortcutRecording() {
 	a.recordingTarget = recordTargetPlainPaste
 	a.hotkeyFocusPending = true
 	a.hotkeyMods = 0
-	a.confirmAction = ""
 }
 
 func (a *clipApp) cancelHotkeyRecording() {

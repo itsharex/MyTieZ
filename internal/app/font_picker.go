@@ -102,7 +102,6 @@ func (a *clipApp) renderFontPickerSection(c *ui.Context, msgs locales.Messages) 
 			}
 			trig.Background(bg).Border(1, border).Transition(colorTransition).
 				OnClick(func() {
-					a.confirmAction = ""
 					a.expanded.fontPicker = !a.expanded.fontPicker
 					if a.expanded.fontPicker {
 						a.ensureSystemFonts()
@@ -160,7 +159,6 @@ func (a *clipApp) renderFontPickerSection(c *ui.Context, msgs locales.Messages) 
 						}
 						resetBtn.Background(bg).Transition(colorTransition).
 							OnClick(func() {
-								a.confirmAction = ""
 								a.setFontFamily("")
 							}).
 							Children(func() {
@@ -222,7 +220,6 @@ func (a *clipApp) renderFontOptionRow(c *ui.Context, family, label string, mono,
 	}
 	btn.Background(bg).Transition(colorTransition).
 		OnClick(func() {
-			a.confirmAction = ""
 			a.setFontFamily(family)
 		}).
 		Children(func() {

@@ -653,6 +653,82 @@ func TestClearUnpinnedModalConfirm(t *testing.T) {
 	}
 }
 
+func TestClearAllModalConfirm(t *testing.T) {
+	st, err := store.OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	pinned, err := st.UpsertText("pinned drop")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.TogglePin(pinned.ID); err != nil {
+		t.Fatal(err)
+	}
+	tagged, err := st.UpsertText("tagged drop")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.UpdateTags(tagged.ID, []string{"保留"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.UpsertText("unpinned drop"); err != nil {
+		t.Fatal(err)
+	}
+
+	a := newClipApp(st, nil)
+	a.reload()
+	tt := ui.NewTester(a.view, panelWidth, panelHeight)
+	tt.SetLocale("zh-Hans")
+
+	if err := tt.Click("设置"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(250 * time.Millisecond)
+	if err := tt.Click("数据管理"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(250 * time.Millisecond)
+	if err := tt.Click("清空全部"); err != nil {
+		t.Fatal(err)
+	}
+	if !a.confirmClearAllOpen || len(a.items) != 3 {
+		t.Fatalf("expected clear-all modal open without clearing yet, open=%v len=%d", a.confirmClearAllOpen, len(a.items))
+	}
+	if !tt.HasText("清空全部记录？") {
+		t.Fatalf("expected clear-all modal title, got %q", tt.Texts())
+	}
+
+	// Escape should dismiss only the global modal and keep settings open.
+	tt.Key(0, ui.KeyEscape)
+	if a.confirmClearAllOpen || !a.showSettings || len(a.items) != 3 {
+		t.Fatalf("expected Escape to dismiss modal while keeping settings open and items intact, open=%v showSettings=%v len=%d",
+			a.confirmClearAllOpen, a.showSettings, len(a.items))
+	}
+
+	if err := tt.Click("清空全部"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("取消"); err != nil {
+		t.Fatal(err)
+	}
+	if a.confirmClearAllOpen || len(a.items) != 3 {
+		t.Fatalf("expected modal closed and items preserved on cancel, open=%v len=%d", a.confirmClearAllOpen, len(a.items))
+	}
+
+	if err := tt.Click("清空全部"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("确认清空全部"); err != nil {
+		t.Fatal(err)
+	}
+	if a.confirmClearAllOpen || len(a.items) != 0 {
+		t.Fatalf("expected all items including pinned and tagged cleared after confirm, open=%v items=%+v", a.confirmClearAllOpen, a.items)
+	}
+}
+
 func TestTabsAndSearchBehavior(t *testing.T) {
 	st, err := store.OpenStore(t.TempDir())
 	if err != nil {

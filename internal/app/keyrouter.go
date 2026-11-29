@@ -22,7 +22,7 @@ const (
 func (a *clipApp) shouldRouteKeys() bool {
 	return a.panel != nil && mygo.App.IsReady() && a.panel.IsVisible() &&
 		a.settings.NoFocusMode && a.panelNoActivate && !a.showSettings &&
-		a.editingTagsID == 0 && !a.recordingHotkey && !a.confirmClearOpen && !a.pickingApp
+		a.editingTagsID == 0 && !a.recordingHotkey && !a.confirmClearOpen && !a.confirmClearAllOpen && !a.pickingApp
 }
 
 func (a *clipApp) syncKeyRouter() {

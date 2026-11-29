@@ -82,7 +82,7 @@ func (a *clipApp) view(c *ui.Context) {
 
 	ui.Box(c.Key("app-pages")).Fill().Clip().Children(func() {
 		if a.showSettings {
-			if !a.recordingHotkey && c.Shortcut(0, ui.KeyEscape) {
+			if !a.recordingHotkey && !a.backupDialogOpen && !a.confirmClearAllOpen && c.Shortcut(0, ui.KeyEscape) {
 				if a.confirmAction != "" {
 					a.confirmAction = ""
 				} else {
@@ -96,12 +96,18 @@ func (a *clipApp) view(c *ui.Context) {
 		}
 		a.mainView(c)
 	})
+
+	msgs := locales.In(c.Locale())
+	switch ui.AlertDialog(c, &a.confirmClearAllOpen, msgs.ConfirmClearAllTitle(), msgs.ConfirmClearAllMsg(), msgs.DialogCancel(), msgs.SettingsClearAllConfirm()) {
+	case 1:
+		a.clearAll()
+	}
 }
 
 func (a *clipApp) mainView(c *ui.Context) {
 	t := c.Theme()
 	var enterPressed, plainPastePressed bool
-	if !a.confirmClearOpen && !a.hasOpenFileMenu() {
+	if !a.confirmClearOpen && !a.confirmClearAllOpen && !a.hasOpenFileMenu() {
 		if a.editingTagsID != 0 && c.Shortcut(0, ui.KeyEscape) {
 			a.editingTagsID = 0
 			a.tagInput = ""

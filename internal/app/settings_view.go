@@ -40,6 +40,7 @@ func (a *clipApp) closeSettings() {
 	a.settingsScroll = ui.ScrollState{}
 	a.fontQuery = ""
 	a.confirmAction = ""
+	a.confirmClearAllOpen = false
 }
 
 func (a *clipApp) settingsView(c *ui.Context) {
@@ -246,8 +247,21 @@ func (a *clipApp) settingsView(c *ui.Context) {
 								ui.Text(c, msgs.SettingsOpenDir()).FontSize(13).FontWeight(500).TextColor(t.Text)
 							})
 					})
-					a.renderConfirmActionRow(c, msgs.SettingsClearAll(), "", "clear_all", msgs.SettingsClearAllBtn(), msgs.SettingsClearAllConfirm(), func() {
-						a.clearAll()
+					a.renderSettingRow(c, msgs.SettingsClearAll(), "", func() {
+						btn := ui.ButtonBase(c).Height(pillHeight).Padding(0, 12).Radius(radiusControl).Label(msgs.SettingsClearAllBtn())
+						bg, border := t.Surface, t.Border.Alpha(0.7)
+						if btn.Hovered() {
+							bg = t.SurfaceHover
+							border = t.Border
+						}
+						btn.Background(bg).Border(1, border).Transition(colorTransition).
+							OnClick(func() {
+								a.confirmAction = ""
+								a.confirmClearAllOpen = true
+							}).
+							Children(func() {
+								ui.Text(c, msgs.SettingsClearAllBtn()).FontSize(13).FontWeight(500).TextColor(t.Text)
+							})
 					})
 					a.renderSettingRow(c, msgs.SettingsBackup(), "", func() {
 						ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
@@ -940,38 +954,6 @@ func (a *clipApp) renderChoicePill(c *ui.Context, text, a11yLabel, tooltip strin
 			ui.Text(c, text).FontSize(13).FontWeight(w).TextColor(fg).SingleLine()
 		})
 	return pill
-}
-
-func (a *clipApp) renderConfirmActionRow(c *ui.Context, title, desc, actionKey, label, confirmLabel string, onConfirm func()) {
-	t := c.Theme()
-	confirming := a.confirmAction == actionKey
-	text := label
-	bg, border, fg := t.Surface, t.Border.Alpha(0.7), t.Text
-	if confirming {
-		text = confirmLabel
-		bg = t.Surface.Mix(t.Danger, 0.12)
-		border = t.Danger
-		fg = t.Danger
-	}
-	a.renderSettingRow(c, title, desc, func() {
-		btn := ui.ButtonBase(c).Height(pillHeight).Padding(0, 12).Radius(radiusControl).Label(title)
-		if btn.Hovered() && !confirming {
-			bg = t.SurfaceHover
-			border = t.Border
-		}
-		btn.Background(bg).Border(1, border).Transition(colorTransition).
-			OnClick(func() {
-				if !confirming {
-					a.confirmAction = actionKey
-					return
-				}
-				a.confirmAction = ""
-				onConfirm()
-			}).
-			Children(func() {
-				ui.Text(c, text).FontSize(13).FontWeight(500).TextColor(fg)
-			})
-	})
 }
 
 func (a *clipApp) renderOpenAppRow(c *ui.Context, title string, target *string) {

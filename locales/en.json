@@ -224,6 +224,8 @@
   "dialogCancel": "Cancel",
   "confirmClearUnpinnedTitle": "Clear History?",
   "confirmClearUnpinnedMsg": "This will delete all unpinned, untagged items. Pinned and tagged items will be kept.",
+  "confirmClearAllTitle": "Clear All History?",
+  "confirmClearAllMsg": "This will permanently delete all clipboard history, including pinned and tagged items.",
   "cardSensitiveShow": "Reveal Sensitive Content",
   "cardSensitiveHide": "Hide Sensitive Content",
   "cardSensitiveHidden": "Sensitive content hidden",

@@ -254,6 +254,8 @@
   "dialogCancel": "取消",
   "confirmClearUnpinnedTitle": "清空记录？",
   "confirmClearUnpinnedMsg": "将删除所有未置顶且无标签的剪贴板记录，已置顶和带标签的记录会保留。",
+  "confirmClearAllTitle": "清空全部记录？",
+  "confirmClearAllMsg": "将删除所有剪贴板记录，包括已置顶和带标签的记录，且无法恢复。",
   "cardSensitiveShow": "显示敏感内容",
   "cardSensitiveHide": "隐藏敏感内容",
   "cardSensitiveHidden": "已隐藏敏感内容",

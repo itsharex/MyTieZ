@@ -111,6 +111,7 @@ type clipApp struct {
 
 	showSettings        bool
 	confirmClearOpen    bool
+	confirmClearAllOpen bool
 	controlsCollapsed   bool
 	atTop               bool
 	topReachedAt        time.Time

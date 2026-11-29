@@ -73,6 +73,7 @@ func (a *clipApp) showPanelWithFocus(focus bool) {
 	a.closeFileMenus()
 	a.selected = -1
 	a.confirmClearOpen = false
+	a.confirmClearAllOpen = false
 	a.resetScrollToTop()
 	a.reloadIfStale()
 	if !wasVisible || wasDocked {
@@ -112,6 +113,7 @@ func (a *clipApp) hidePanel() {
 	a.routedSearchActive = false
 	a.revealedSensitive = nil
 	a.confirmClearOpen = false
+	a.confirmClearAllOpen = false
 	if a.panel != nil {
 		a.panel.Hide()
 	}

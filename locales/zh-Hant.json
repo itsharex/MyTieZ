@@ -224,6 +224,8 @@
   "dialogCancel": "取消",
   "confirmClearUnpinnedTitle": "清空紀錄？",
   "confirmClearUnpinnedMsg": "將刪除所有未釘選且無標籤的剪貼簿紀錄，已釘選和帶標籤的紀錄會保留。",
+  "confirmClearAllTitle": "清空全部紀錄？",
+  "confirmClearAllMsg": "將刪除所有剪貼簿紀錄，包括已釘選和帶標籤的紀錄，且無法復原。",
   "cardSensitiveShow": "顯示敏感內容",
   "cardSensitiveHide": "隱藏敏感內容",
   "cardSensitiveHidden": "已隱藏敏感內容",

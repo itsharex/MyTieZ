@@ -2198,6 +2198,26 @@ func (msgs Messages) ConfirmClearUnpinnedMsg() string {
 	return Catalog.Format(msgs.locale, "confirmClearUnpinnedMsg", nil)
 }
 
+// ConfirmClearAllTitle says "清空全部记录？"
+// in the language the app shows.
+func ConfirmClearAllTitle() string { return In(i18n.Locale()).ConfirmClearAllTitle() }
+
+// ConfirmClearAllTitle says "清空全部记录？"
+// in the language of msgs.
+func (msgs Messages) ConfirmClearAllTitle() string {
+	return Catalog.Format(msgs.locale, "confirmClearAllTitle", nil)
+}
+
+// ConfirmClearAllMsg says "将删除所有剪贴板记录，包括已置顶和带标签的记录，且无法恢复。"
+// in the language the app shows.
+func ConfirmClearAllMsg() string { return In(i18n.Locale()).ConfirmClearAllMsg() }
+
+// ConfirmClearAllMsg says "将删除所有剪贴板记录，包括已置顶和带标签的记录，且无法恢复。"
+// in the language of msgs.
+func (msgs Messages) ConfirmClearAllMsg() string {
+	return Catalog.Format(msgs.locale, "confirmClearAllMsg", nil)
+}
+
 // CardSensitiveShow says "显示敏感内容"
 // in the language the app shows.
 func CardSensitiveShow() string { return In(i18n.Locale()).CardSensitiveShow() }

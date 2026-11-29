@@ -820,6 +820,16 @@ func (msgs Messages) SettingsAutostart() string {
 	return Catalog.Format(msgs.locale, "settingsAutostart", nil)
 }
 
+// SettingsAutostartDesc says "开启后会写入当前用户注册表启动项"
+// in the language the app shows.
+func SettingsAutostartDesc() string { return In(i18n.Locale()).SettingsAutostartDesc() }
+
+// SettingsAutostartDesc says "开启后会写入当前用户注册表启动项"
+// in the language of msgs.
+func (msgs Messages) SettingsAutostartDesc() string {
+	return Catalog.Format(msgs.locale, "settingsAutostartDesc", nil)
+}
+
 // SettingsAutostartErr says "设置开机自启动失败: {err}"
 // in the language the app shows.
 func SettingsAutostartErr(err string) string { return In(i18n.Locale()).SettingsAutostartErr(err) }

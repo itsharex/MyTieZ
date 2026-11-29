@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -90,6 +91,14 @@ func (s *Store) bumpRevision(tagsChanged bool) {
 }
 
 func defaultDataDir() (string, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		exe = ""
+	}
+	return resolveDefaultDataDir(exe, os.Args[1:], standardDataDir)
+}
+
+func standardDataDir() (string, error) {
 	base, err := os.UserCacheDir()
 	if err != nil || base == "" {
 		base, err = os.UserConfigDir()
@@ -98,6 +107,36 @@ func defaultDataDir() (string, error) {
 		}
 	}
 	return filepath.Join(base, "MyTieZ"), nil
+}
+
+// resolveDefaultDataDir switches to <exeDir>/data when running in portable mode
+// (indicated by --portable, an adjacent data directory, or a portable marker file).
+func resolveDefaultDataDir(exePath string, args []string, fallback func() (string, error)) (string, error) {
+	if exePath != "" {
+		if real, err := filepath.EvalSymlinks(exePath); err == nil {
+			exePath = real
+		}
+		exeDir := filepath.Dir(exePath)
+		if isPortableMode(exeDir, args) {
+			return filepath.Join(exeDir, "data"), nil
+		}
+	}
+	return fallback()
+}
+
+func isPortableMode(exeDir string, args []string) bool {
+	if slices.Contains(args, "--portable") {
+		return true
+	}
+	if info, err := os.Stat(filepath.Join(exeDir, "data")); err == nil && info.IsDir() {
+		return true
+	}
+	for _, marker := range []string{"portable", ".portable"} {
+		if _, err := os.Stat(filepath.Join(exeDir, marker)); err == nil {
+			return true
+		}
+	}
+	return false
 }
 
 func OpenStore(baseDir string) (*Store, error) {

@@ -870,3 +870,56 @@ func TestMakeTextPreviewPreservesLineBreaks(t *testing.T) {
 		t.Fatalf("makeTextPreview 221 runes = %q, want truncated with ellipsis", got)
 	}
 }
+
+func TestResolveDefaultDataDirPortable(t *testing.T) {
+	fallbackDir := filepath.Join(t.TempDir(), "localappdata", "MyTieZ")
+	fallback := func() (string, error) { return fallbackDir, nil }
+
+	// Normal mode without marker or --portable uses fallback.
+	normalRoot := t.TempDir()
+	normalExe := filepath.Join(normalRoot, "MyTieZ.exe")
+	got, err := resolveDefaultDataDir(normalExe, nil, fallback)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != fallbackDir {
+		t.Fatalf("normal mode = %q, want %q", got, fallbackDir)
+	}
+
+	// Adjacent data directory triggers portable mode.
+	dataRoot := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dataRoot, "data"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	got, err = resolveDefaultDataDir(filepath.Join(dataRoot, "MyTieZ.exe"), nil, fallback)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(dataRoot, "data"); got != want {
+		t.Fatalf("adjacent data dir = %q, want %q", got, want)
+	}
+
+	// Marker files (portable / .portable) trigger portable mode.
+	for _, marker := range []string{"portable", ".portable"} {
+		markerRoot := t.TempDir()
+		if err := os.WriteFile(filepath.Join(markerRoot, marker), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		got, err = resolveDefaultDataDir(filepath.Join(markerRoot, "MyTieZ.exe"), nil, fallback)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := filepath.Join(markerRoot, "data"); got != want {
+			t.Fatalf("marker %q = %q, want %q", marker, got, want)
+		}
+	}
+
+	// --portable CLI flag triggers portable mode even without markers.
+	got, err = resolveDefaultDataDir(normalExe, []string{"--portable"}, fallback)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(normalRoot, "data"); got != want {
+		t.Fatalf("--portable flag = %q, want %q", got, want)
+	}
+}

@@ -86,6 +86,7 @@
   "settingsSwitchA11y": "切換{title}",
 
   "settingsAutostart": "開機自動啟動",
+  "settingsAutostartDesc": "開啟後會寫入目前使用者登錄檔啟動項目",
   "settingsAutostartErr": "設定開機自動啟動失敗: {err}",
   "settingsFollowMouse": "跟隨滑鼠位置呼出",
   "settingsFollowMouseDesc": "選擇視窗相對滑鼠指標的對齊位置，空間不足時自動翻轉；關閉時在螢幕置中呼出",

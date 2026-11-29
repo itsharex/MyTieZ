@@ -86,6 +86,7 @@
   "settingsSwitchA11y": "Toggle {title}",
 
   "settingsAutostart": "Launch at Login",
+  "settingsAutostartDesc": "Writes to the current user's registry Run key",
   "settingsAutostartErr": "Failed to set launch at login: {err}",
   "settingsFollowMouse": "Follow Cursor",
   "settingsFollowMouseDesc": "Align window to cursor with auto-flip near screen edges; Off centers the window on screen",

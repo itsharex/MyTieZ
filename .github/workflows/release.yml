@@ -20,10 +20,30 @@ jobs:
           cache: true
 
       - name: Build and publish Windows release
+        shell: pwsh
         env:
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           go tool mygo build -platform windows/amd64 -upload
+          $ver = (Get-Content mygo.json | ConvertFrom-Json).version
+          $dist = "build/windows-amd64"
+          $portableRoot = "build/portable"
+          $stage = "$portableRoot/MyTieZ"
+          Remove-Item $portableRoot -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Path "$stage/data" -Force | Out-Null
+          New-Item -ItemType File -Path "$stage/portable" -Force | Out-Null
+          if (Test-Path "$dist/.mygo-files") {
+            Copy-Item "$dist/.mygo-files" $stage -Force
+            Get-Content "$dist/.mygo-files" | Where-Object { $_ } | ForEach-Object {
+              Copy-Item (Join-Path $dist $_) $stage -Recurse -Force
+            }
+          } else {
+            Copy-Item "$dist/MyTieZ.exe" $stage -Force
+          }
+          $zip = "build/mytiez-portable-$ver-amd64.zip"
+          Remove-Item $zip -Force -ErrorAction SilentlyContinue
+          tar.exe -a -c -f $zip -C $portableRoot MyTieZ
+          gh release upload "${{ github.ref_name }}" $zip --clobber
           gh release delete-asset "${{ github.ref_name }}" install.ps1 --yes || true

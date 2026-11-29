@@ -116,6 +116,7 @@
   "settingsSwitchA11y": "切换{title}",
 
   "settingsAutostart": "开机自启动",
+  "settingsAutostartDesc": "开启后会写入当前用户注册表启动项",
   "settingsAutostartErr": "设置开机自启动失败: {err}",
   "settingsFollowMouse": "跟随鼠标位置呼出",
   "settingsFollowMouseDesc": "选择窗口相对鼠标指针的对齐位置，空间不足时自动翻转；关闭时在屏幕居中呼出",

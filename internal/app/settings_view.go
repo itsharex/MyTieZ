@@ -86,7 +86,7 @@ func (a *clipApp) settingsView(c *ui.Context) {
 			ui.Column(c).FillWidth().Padding(18, 14, 18, 14).Gap(10).Children(func() {
 				// 1. 常规设置
 				a.renderSettingsGroup(c, "general", msgs.SettingsGroupGeneral(), &a.expanded.general, func() {
-					a.renderSwitchRow(c, msgs.SettingsAutostart(), "", &a.settings.AutoStart, func(on bool) {
+					a.renderSwitchRow(c, msgs.SettingsAutostart(), msgs.SettingsAutostartDesc(), &a.settings.AutoStart, func(on bool) {
 						if err := mygo.App.SetOpenAtLogin(on); err != nil {
 							log.Printf("set open at login: %v", err)
 							a.settings.AutoStart = !on

@@ -28,9 +28,9 @@ type processMemoryCounters struct {
 }
 
 const (
-	// MemoryTrimThresholdBytes is the working set size threshold (75 MB) below which
+	// MemoryTrimThresholdBytes is the working set size threshold (96 MB) below which
 	// the process leaves caches and physical pages untouched.
-	MemoryTrimThresholdBytes = 75 << 20
+	MemoryTrimThresholdBytes = 96 << 20
 	memorySoftMinBytes       = 24 << 20
 	memorySoftMaxBytes       = 48 << 20
 )
@@ -50,7 +50,7 @@ func WorkingSetBytes() uintptr {
 	return pmc.workingSetSize
 }
 
-// TrimMemory gently trims excess physical pages when the working set exceeds 75 MB,
+// TrimMemory gently trims excess physical pages when the working set exceeds 96 MB,
 // keeping a 24-48 MB soft working set target to avoid aggressive page-out thrashing.
 func TrimMemory() bool {
 	return trimWorkingSetAbove(MemoryTrimThresholdBytes)

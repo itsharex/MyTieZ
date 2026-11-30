@@ -2,7 +2,7 @@
 
 package sys
 
-const MemoryTrimThresholdBytes = 75 << 20
+const MemoryTrimThresholdBytes = 96 << 20
 
 // WorkingSetBytes returns 0 on non-Windows platforms.
 func WorkingSetBytes() uintptr { return 0 }

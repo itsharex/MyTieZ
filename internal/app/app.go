@@ -241,7 +241,7 @@ func (a *clipApp) releaseHiddenHeapForGen(gen uint64) {
 
 // releaseHiddenHeap returns idle Go heap spans to the OS after the panel stays
 // hidden briefly (heapReleaseDelay), without clearing warm bitmaps so D3D11
-// textures stay reusable. Only if working set still exceeds 75 MB after
+// textures stay reusable. Only if working set still exceeds 96 MB after
 // FreeOSMemory does it shrink SQLite, trim OS working set, and clear warm caches.
 func (a *clipApp) releaseHiddenHeap() {
 	a.stopHeapReleaseTimer()
@@ -366,7 +366,7 @@ func (a *clipApp) unloadHiddenIdleState() {
 }
 
 // releaseHiddenMemory prunes ephemeral hidden-panel state on hide while keeping
-// up to warmThumbCacheLimit (4) recently viewed thumbnails intact. Over-75 MB
+// up to warmThumbCacheLimit (4) recently viewed thumbnails intact. Over-96 MB
 // trimming is deferred to releaseHiddenHeap() (5s) so transient spikes do not
 // immediately evict warm caches or thrash OS working set pages.
 func (a *clipApp) releaseHiddenMemory() {

@@ -19,10 +19,10 @@
     <th width="25%">界面设置</th>
   </tr>
   <tr>
-    <td align="center"><img src="./docs/screenshots/main-light.jpg" alt="主面板浅色" width="200" /></td>
-    <td align="center"><img src="./docs/screenshots/main-dark.jpg" alt="主面板深色" width="200" /></td>
-    <td align="center"><img src="./docs/screenshots/filter-images.jpg" alt="分类筛选" width="200" /></td>
-    <td align="center"><img src="./docs/screenshots/settings.jpg" alt="界面设置" width="200" /></td>
+    <td align="center"><img src="./docs/screenshots/main-light.webp" alt="主面板浅色" width="200" /></td>
+    <td align="center"><img src="./docs/screenshots/main-dark.webp" alt="主面板深色" width="200" /></td>
+    <td align="center"><img src="./docs/screenshots/filter-images.webp" alt="分类筛选" width="200" /></td>
+    <td align="center"><img src="./docs/screenshots/settings.webp" alt="界面设置" width="200" /></td>
   </tr>
 </table>
 

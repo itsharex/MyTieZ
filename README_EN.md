@@ -19,10 +19,10 @@ A lightweight desktop clipboard manager built with Go and the native UI framewor
     <th width="25%">Appearance Settings</th>
   </tr>
   <tr>
-    <td align="center"><img src="./docs/screenshots/main-light.jpg" alt="Main Panel Light" width="200" /></td>
-    <td align="center"><img src="./docs/screenshots/main-dark.jpg" alt="Main Panel Dark" width="200" /></td>
-    <td align="center"><img src="./docs/screenshots/filter-images.jpg" alt="Category Filter" width="200" /></td>
-    <td align="center"><img src="./docs/screenshots/settings.jpg" alt="Appearance Settings" width="200" /></td>
+    <td align="center"><img src="./docs/screenshots/main-light.webp" alt="Main Panel Light" width="200" /></td>
+    <td align="center"><img src="./docs/screenshots/main-dark.webp" alt="Main Panel Dark" width="200" /></td>
+    <td align="center"><img src="./docs/screenshots/filter-images.webp" alt="Category Filter" width="200" /></td>
+    <td align="center"><img src="./docs/screenshots/settings.webp" alt="Appearance Settings" width="200" /></td>
   </tr>
 </table>
 

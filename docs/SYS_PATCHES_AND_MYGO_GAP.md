@@ -1,0 +1,89 @@
+# `internal/sys/` 平台补丁与 `mygo` 能力边界对照（v0.1.7）
+
+> **适用基线**：MyTieZ `v0.1.7`（见 [mygo.json](../mygo.json)） · `github.com/egoist/mygo v0.10.1-0.20261121150501-3021dee3d2fd`（见 [go.mod](../go.mod)）
+
+---
+
+## 一、核心结论
+
+`internal/sys/` 目前包含 **11 个 Windows 平台实现模块**（均配对 `*_other.go` 跨平台空实现桩）及 1 个单元测试文件 [sys_windows_test.go](../internal/sys/sys_windows_test.go)。按职责可分为两类：
+
+1. **因 `mygo` 当前公开能力缺口而打的框架级补丁（6 个模块，未来最适合迁入 `mygo`）**：
+   - 无焦点浮层控制与非激活态外部点击关闭（`noactivate_windows.go`）
+   - 窗口隐藏再显示的防旧帧闪烁（`window_paint_windows.go`）
+   - 低内存文件直写图片到剪贴板与序列号自触发去重（`clipboard_windows.go`）
+   - 物理工作集查询、空闲修剪与全局鼠标按键查询（`memory_windows.go`、`foreground_windows.go` 中的 `IsLeftMouseButtonDown`）
+   - 系统保留热键 `Win+V` 的低级键盘钩子接管（`globalhotkey_windows.go`）
+2. **剪贴板工具自身的应用级系统集成（5 个模块，通常留在业务层或独立包）**：
+   - 无焦点模式全局按键路由与 UIPI 权限检测（`keyrouter_windows.go`）
+   - `WinEventHook` 前台窗口事件追踪与恢复（`foreground_windows.go`）
+   - `SendInput` 模拟粘贴与游戏模式逐字注入（`paste_windows.go`）
+   - 剪贴板写入源进程识别（`source_windows.go`）
+   - UAC 提权检测、前台激活权移交与防单实例锁冲突重启等待（`admin_windows.go`）
+
+---
+
+## 二、`internal/sys/` 全量模块与职责对照
+
+| 模块（Windows 实现） | 核心导出符号与实现机制 | 解决的问题 / 业务场景 | 主要调用方 |
+| :--- | :--- | :--- | :--- |
+| [noactivate_windows.go](../internal/sys/noactivate_windows.go) | `SetWindowNoActivate`（切换 `WS_EX_NOACTIVATE` 并子类化拦截 `WM_MOUSEACTIVATE`、`WM_POINTERACTIVATE`、`WM_NCLBUTTONDOWN(HTCAPTION)`、`WM_NCACTIVATE`）；<br>`StartOutsideClickWatch`（经 `startLLHook` 跑 `WH_MOUSE_LL`） | 1) 实现「不抢占焦点」浮层模式：点击、触控或拖拽标题栏移动时保留原软件焦点并维持激活态标题栏视觉；<br>2) 无焦点窗口不触发 `OnBlur`，通过全局低级鼠标钩子监听窗口外点击并自动隐藏 | [noactivate.go](../internal/app/noactivate.go) |
+| [window_paint_windows.go](../internal/sys/window_paint_windows.go) | `SetWindowCloaked`（`DWMWA_CLOAK`）；<br>`SyncWindowPaint`（`RedrawWindow` `RDW_INVALIDATE \| RDW_UPDATENOW \| RDW_ALLCHILDREN`） | 解决面板 `Hide()` 后再次 `Show()`/`ShowInactive()` 时，DWM 合成缓冲区先闪现一帧隐藏前旧列表/旧位置画面的问题 | [panel.go](../internal/app/panel.go#L89-L104) |
+| [clipboard_windows.go](../internal/sys/clipboard_windows.go) | `WriteClipboardImageFile`、`ClipboardSequenceNumber`、`ErrClipboardUnsupported` | 1) 流式读取本地图片文件直接写入 OS `HGLOBAL`（同时写注册 `"PNG"` 与 `CF_DIB`），避免 Go 堆残留大图及延迟渲染缓存；<br>2) 借助 `GetClipboardSequenceNumber` 精确识别自身写入，跳过 `OnChanged` 自触发循环 | [clipboard.go](../internal/app/clipboard.go#L368-L466) |
+| [globalhotkey_windows.go](../internal/sys/globalhotkey_windows.go) | `StartGlobalHotkeyHook`、`StopGlobalHotkeyHook`（`WH_KEYBOARD_LL` + 发送未分配虚拟键 `vkMaskKey = 0xFF`） | 接管被 Windows 系统占用的 `Win+V` 快捷键；按下匹配热键时拦截原始键程并注入 `0xFF` 掩码键通知 Shell 组合键已消费，防止松开 Win 键弹出开始菜单 | [tray.go](../internal/app/tray.go#L21-L38) |
+| [keyrouter_windows.go](../internal/sys/keyrouter_windows.go) | `StartKeyRouter`（`WH_KEYBOARD_LL` + `ToUnicodeEx` 按前台窗口键盘布局转译）、`CanRouteForeground`（UIPI 权限检查）、`SetExtraRoutedShortcut` | 无焦点模式下窗口收不到键盘消息，靠钩子路由方向键、搜索字符、`Ctrl+1..9`、`Ctrl+A/F` 及自定义纯文本粘贴键；若前景为高权限窗口（UIPI 阻断），回退为激活面板输入 | [keyrouter.go](../internal/app/keyrouter.go)、[hotkey.go](../internal/app/hotkey.go#L81-L88) |
+| [hook_windows.go](../internal/sys/hook_windows.go) | 内部通用线程消息泵 `startMessagePump` 与低级钩子包装 `startLLHook` | 在独立 `runtime.LockOSThread()` 线程建立 Win32 消息队列并执行 `GetMessageW` 循环，保障 `WH_MOUSE_LL`、`WH_KEYBOARD_LL` 与 `SetWinEventHook` 的事件分发和可靠退出（`WM_QUIT`） | `noactivate`、`keyrouter`、`globalhotkey`、`foreground` |
+| [memory_windows.go](../internal/sys/memory_windows.go) | `WorkingSetBytes`、`TrimMemory`（阈值 `96 MB`）、`TrimIdleMemory`（阈值 `48 MB`） | 隐藏延迟释放（`5s`）与深度闲置卸载（`1m`）及粘贴大图后，通过 `K32GetProcessMemoryInfo` 探测物理工作集并调用 `SetProcessWorkingSetSize` 将软工作集修剪至 `24–48 MB` | [app.go](../internal/app/app.go#L257-L364) |
+| [foreground_windows.go](../internal/sys/foreground_windows.go) | `StartForegroundWatcher`（`SetWinEventHook` 监听 `EVENT_SYSTEM_FOREGROUND`）、`TrackForegroundWindow`、`RestoreForegroundWindow`、`IsLeftMouseButtonDown` | 1) 事件驱动记录最近非本进程且非系统 Shell 类的外部前台窗口，在固定窗口或激活输入后粘贴前还原焦点；<br>2) `IsLeftMouseButtonDown` 供贴边隐藏逻辑判断鼠标拖拽是否仍在进行 | [app.go](../internal/app/app.go#L495)、[panel.go](../internal/app/panel.go#L46)、[clipboard.go](../internal/app/clipboard.go#L405)、[edge_dock.go](../internal/app/edge_dock.go#L176) |
+| [paste_windows.go](../internal/sys/paste_windows.go) | `SendPasteWith`、`CancelGameModePaste` | 使用 `SendInput` 发送扫描码模拟 `Ctrl+V` / `Shift+Insert`（发送前先释放当前按住的修饰键）；在 `game_mode` 下通过 `KEYEVENTF_UNICODE` 逐字注入文本（支持切窗/退出时立即中断） | [clipboard.go](../internal/app/clipboard.go#L413)、[tray.go](../internal/app/tray.go#L120) |
+| [source_windows.go](../internal/sys/source_windows.go) | `CaptureClipboardSource` | 结合 `GetClipboardOwner` 与前台窗口（过滤 `Shell_TrayWnd`、`Progman` 等系统壳类名）解析进程名称与可执行路径，记录剪贴板历史来源应用 | [clipboard.go](../internal/app/clipboard.go#L476) |
+| [admin_windows.go](../internal/sys/admin_windows.go) | `IsAdmin`、`PrepareElevatedRestart`、`RestartAsAdmin` | 1) 检测当前是否以管理员权限运行；<br>2) 通过 `ShellExecuteW("runas")` 附带 `--wait-pid=<pid>` 发起提权重启，并调用 `AllowSetForegroundWindow(ASFW_ANY)`；<br>3) 新进程在抢占单实例锁前等待旧进程退出（最多 10 秒），避免误触发单实例转发后退出 | [app.go](../internal/app/app.go#L171)、[settings_view.go](../internal/app/settings_view.go#L131) |
+
+---
+
+## 三、当前 `mygo` 能力边界与未来迁移建议
+
+对照 `github.com/egoist/mygo@v0.10.1-0.20261121150501-3021dee3d2fd` 的公开 API 与 `internal/windows/` 源码，按迁移可行性与优先级划分如下：
+
+### 1. 最适合迁入 `mygo` 的通用框架能力（高优先级）
+
+1. **无焦点窗口模式与运行期切换（替代 [noactivate_windows.go](../internal/sys/noactivate_windows.go) 前半部分）**
+   - **当前缺口**：`mygo` 公开的 `WindowOptions` 尚未导出 `Focusable`（仅内部 `Flyout` 使用），`Window` 也没有运行期切换无焦点态的方法；同时 `Panel: true` 在 Windows 上仍会激活或缺少对 `WM_NCLBUTTONDOWN(HTCAPTION)` 拖窗防激活、`WM_NCACTIVATE` 视觉保持的处理。
+   - **迁移方向**：在 `mygo` 提供 `WindowOptions.Focusable` 与 `Window.SetNoActivate(bool)`，在窗口消息循环内统一封装 `MA_NOACTIVATE` 与无激活拖拽。
+
+2. **窗口隐藏后重新显示的防旧帧闪烁（替代 [window_paint_windows.go](../internal/sys/window_paint_windows.go)）**
+   - **当前缺口**：`mygo` 的 `internal/windows/surface.go` 仅在首次创建时 `cloak()` 直到首帧绘制完成；`window.Show()` / `ShowInactive()` 仅检查 `surface.cloaked && surface.drawn && !w.IsVisible()`（见 `mygo/internal/windows/window.go`）。面板 `Hide()` 之后 `cloaked` 已为 `false`，再次显示时会闪现隐藏前的旧帧。
+   - **迁移方向**：`mygo` 在窗口从隐藏态重显时提供自动 `cloak -> 同步刷新一帧 -> uncloak`（或 `reveal`）保证，或暴露 `Window.InvalidateAndFlush()`。
+
+3. **非激活窗口的「外部点击关闭」事件（替代 [noactivate_windows.go](../internal/sys/noactivate_windows.go) 后半部分）**
+   - **当前缺口**：`mygo` 仅对普通聚焦窗口触发 `OnBlur`，以及对内部 `Flyout` 处理失焦关闭；非激活 `Panel` 无法通过框架感知外部点击。
+   - **迁移方向**：为 `mygo.Window` 增加 `OnOutsideClick(fn func())` 或为非焦点 `Panel` 提供外部点击 dismiss 钩子。
+
+4. **低内存文件直写图片到剪贴板 & 自身写入去重（替代 [clipboard_windows.go](../internal/sys/clipboard_windows.go)）**
+   - **当前缺口**：`mygo.Clipboard.Write` 基于 Go 内存 `transfer.Data` / provider，不支持从本地图片文件流式写入 OS `HGLOBAL` 后立即移交所有权；且 `mygo.Clipboard` 仍未向外部暴露平台剪贴板序列号或“跳过本次自身写入触发的 `OnChanged`”选项。
+   - **迁移方向**：在 `mygo.Clipboard` 增加流式 `WriteImageFile(path)` 及 `ClipboardOptions.SkipOnChanged` / `SequenceNumber()`。
+
+5. **应用物理工作集查询/修剪 & 全局指针按键状态（替代 [memory_windows.go](../internal/sys/memory_windows.go) 与 `IsLeftMouseButtonDown`）**
+   - **当前缺口**：`mygo` 底层已具备闲置 D3D11 纹理资源清理，但尚未向应用层暴露进程工作集查询或内存修剪 API；`mygo.Screen` 亦仅有屏幕与坐标查询，缺乏全局鼠标按键状态。
+   - **迁移方向**：提供 `mygo.App.WorkingSetBytes()` / `TrimMemory()` 与 `mygo.Screen.MouseButtons()`（或同等全局输入状态接口）。
+
+### 2. 视框架定位决定是否迁入的能力（中优先级）
+
+- **被系统保留热键的覆盖接管（[globalhotkey_windows.go](../internal/sys/globalhotkey_windows.go)）**
+  - **现状**：`mygo.GlobalShortcut` 底层使用 `RegisterHotKey`（见 `mygo/internal/windows/tray.go`），在 Windows 上无法抢占已被 Shell 占用的 `Win+V` 等热键。
+  - **迁移建议**：若 `mygo` 愿意在 `GlobalShortcut`（或可选选项 `OverrideSystem: true`）中引入低级键盘钩子方案则可迁入；鉴于全局钩子会触发杀毒软件敏感与权限边界问题，也可长期作为扩展能力留在应用侧。
+
+- **无焦点键盘事件路由 + UIPI 检测（[keyrouter_windows.go](../internal/sys/keyrouter_windows.go)）**
+  - **现状**：Windows 原生不支持“非激活窗口直接接收键盘与 IME 输入”。MyTieZ 使用 `WH_KEYBOARD_LL` + `ToUnicodeEx` 实现轻量按键路由，但天然不支持中文 IME 候选框跟随且受 UIPI 限制。
+  - **迁移建议**：若 `mygo` 计划在 Windows 补齐非激活 `Panel` 的基础导航/ASCII 搜索路由可抽象进框架；否则继续留在 MyTieZ 自身更可控。
+
+- **管理员权限检测与安全重启（[admin_windows.go](../internal/sys/admin_windows.go)）**
+  - **现状**：包含 UAC 提权启动、前台激活权移交和单实例锁退出等待。其中 `PrepareElevatedRestart` 与单实例启动顺序强相关，若 `mygo.App` 未来内置 `IsElevated()` / `RelaunchElevated()`（并处理单实例移交等待）即可替代该文件。
+
+### 3. 建议长期留在 MyTieZ 业务层（不建议迁入 `mygo`）
+
+- **`SendInput` 模拟粘贴与游戏模式逐字注入（[paste_windows.go](../internal/sys/paste_windows.go)）**
+- **剪贴板写入源进程追踪（[source_windows.go](../internal/sys/source_windows.go)）**
+- **事件驱动的前台窗口追踪与恢复（[foreground_windows.go](../internal/sys/foreground_windows.go) 中的 `StartForegroundWatcher` / `TrackForegroundWindow` / `RestoreForegroundWindow`）**
+
+这三部分包含剪贴板管理工具特有的启发式规则（Shell 窗口类名黑名单、`Ctrl+V` / `Shift+Insert` / `game_mode` 延时曲线与切窗中断、粘贴前还原目标窗口焦点），与通用 GUI 框架耦合度低，适合长期保留在 `internal/sys/`。

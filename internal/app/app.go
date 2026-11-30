@@ -240,17 +240,49 @@ func (a *clipApp) releaseHiddenHeapForGen(gen uint64) {
 }
 
 // releaseHiddenHeap returns idle Go heap spans to the OS after the panel stays
-// hidden briefly, without clearing warm bitmaps so D3D11 textures stay reusable.
+// hidden briefly (heapReleaseDelay), without clearing warm bitmaps so D3D11
+// textures stay reusable. Only if working set still exceeds 75 MB after
+// FreeOSMemory does it shrink SQLite, trim OS working set, and clear warm caches.
 func (a *clipApp) releaseHiddenHeap() {
 	a.stopHeapReleaseTimer()
 	if a.quitting || (a.panel != nil && a.panel.IsVisible()) {
 		return
 	}
 	if a.memTrimming.CompareAndSwap(false, true) {
+		st := a.store
+		panel := a.panel
 		go func() {
 			defer a.memTrimming.Store(false)
 			debug.FreeOSMemory()
+			if sys.WorkingSetBytes() <= sys.MemoryTrimThresholdBytes {
+				return
+			}
+			if st != nil {
+				st.ShrinkMemory()
+			}
+			if sys.WorkingSetBytes() > sys.MemoryTrimThresholdBytes {
+				debug.FreeOSMemory()
+				sys.TrimMemory()
+				if panel != nil {
+					panel.Update(a.clearHiddenWarmCaches)
+				}
+			}
 		}()
+	}
+}
+
+func (a *clipApp) clearHiddenWarmCaches() {
+	if a.quitting || (a.panel != nil && a.panel.IsVisible()) {
+		return
+	}
+	if a.thumbs != nil {
+		a.thumbs.clear()
+	}
+	if a.appIcons != nil {
+		a.appIcons.clear()
+	}
+	if len(a.richSpans) > 0 {
+		a.richSpans = nil
 	}
 }
 
@@ -333,9 +365,10 @@ func (a *clipApp) unloadHiddenIdleState() {
 	}
 }
 
-// releaseHiddenMemory prunes caches and trims OS working set pages as needed.
-// Under the 75 MB working set threshold, up to warmThumbCacheLimit (4) recently
-// viewed thumbnails and richSpans are preserved on hide to avoid wake-up CPU spikes.
+// releaseHiddenMemory prunes ephemeral hidden-panel state on hide while keeping
+// up to warmThumbCacheLimit (4) recently viewed thumbnails intact. Over-75 MB
+// trimming is deferred to releaseHiddenHeap() (5s) so transient spikes do not
+// immediately evict warm caches or thrash OS working set pages.
 func (a *clipApp) releaseHiddenMemory() {
 	a.fileMenuStatID = 0
 	a.fileMenuStatPaths = nil
@@ -343,41 +376,11 @@ func (a *clipApp) releaseHiddenMemory() {
 	if strings.TrimSpace(a.query) == "" {
 		a.searchHits = nil
 	}
-
-	overMemory := sys.WorkingSetBytes() > sys.MemoryTrimThresholdBytes
-
 	if a.thumbs != nil {
-		if overMemory {
-			a.thumbs.clear()
-		} else {
-			a.thumbs.setActiveKeys(map[string]struct{}{})
-			if a.thumbs.len() > warmThumbCacheLimit {
-				a.thumbs.pruneTo(warmThumbCacheLimit)
-			}
+		a.thumbs.setActiveKeys(map[string]struct{}{})
+		if a.thumbs.len() > warmThumbCacheLimit {
+			a.thumbs.pruneTo(warmThumbCacheLimit)
 		}
-	}
-	if overMemory && a.appIcons != nil {
-		a.appIcons.clear()
-	}
-	if overMemory && len(a.richSpans) > 0 {
-		a.richSpans = nil
-	}
-
-	if !overMemory {
-		return
-	}
-	if mygo.App.IsReady() && a.memTrimming.CompareAndSwap(false, true) {
-		st := a.store
-		go func() {
-			defer a.memTrimming.Store(false)
-			if st != nil {
-				st.ShrinkMemory()
-			}
-			if sys.WorkingSetBytes() > sys.MemoryTrimThresholdBytes {
-				debug.FreeOSMemory()
-				sys.TrimMemory()
-			}
-		}()
 	}
 }
 

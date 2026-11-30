@@ -1550,6 +1550,30 @@ func TestUnloadHiddenIdleStateAndReload(t *testing.T) {
 	}
 }
 
+func TestReleaseHiddenMemoryPreservesWarmCaches(t *testing.T) {
+	a := newClipApp(nil, nil)
+	for i := 0; i < warmThumbCacheLimit+2; i++ {
+		a.thumbs.put(fmt.Sprintf("t%d", i), &ui.Bitmap{})
+	}
+	a.appIcons.put("i1", &ui.Bitmap{})
+	a.richSpans = map[int64][]ui.Span{1: {{Text: "span"}}}
+
+	// Immediate hide release keeps warm caches intact instead of triggering an instantaneous 75 MB trim.
+	a.releaseHiddenMemory()
+	if a.thumbs.len() != warmThumbCacheLimit {
+		t.Fatalf("expected %d warm thumbnails preserved on hide, got %d", warmThumbCacheLimit, a.thumbs.len())
+	}
+	if a.appIcons.len() != 1 || len(a.richSpans) != 1 {
+		t.Fatalf("expected icons and richSpans preserved on hide, got icons=%d spans=%d", a.appIcons.len(), len(a.richSpans))
+	}
+
+	// Clearing warm caches (invoked only if working set remains >75 MB after 5s FreeOSMemory) evicts them.
+	a.clearHiddenWarmCaches()
+	if a.thumbs.len() != 0 || a.appIcons.len() != 0 || len(a.richSpans) != 0 {
+		t.Fatalf("expected warm caches cleared, got thumbs=%d icons=%d spans=%d", a.thumbs.len(), a.appIcons.len(), len(a.richSpans))
+	}
+}
+
 func TestHiddenPanelSettlesListAndFirstFrameWithoutJump(t *testing.T) {
 	st, err := store.OpenStore(t.TempDir())
 	if err != nil {

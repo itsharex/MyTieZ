@@ -3,6 +3,10 @@
   "identifier": "io.github.llxo.mytiez",
   "version": "0.1.7",
   "out": "build",
+  "resourcesExclude": [
+    "icon.png",
+    "installer.nsh"
+  ],
   "i18n": {
     "dir": "locales",
     "source": "zh-Hans"

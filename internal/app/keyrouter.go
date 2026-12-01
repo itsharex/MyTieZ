@@ -130,7 +130,9 @@ func (a *clipApp) applyRoutedKey(ev sys.RoutedKey) {
 
 	switch ev.VK {
 	case vkEscape:
-		if a.query != "" {
+		if a.multiSelectMode {
+			a.exitMultiSelect()
+		} else if a.query != "" {
 			a.clearSearch(nil)
 			a.routedSearchActive = false
 		} else if a.selected >= 0 {

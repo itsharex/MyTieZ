@@ -123,6 +123,10 @@ func (a *clipApp) setupTray() {
 			mygo.GlobalShortcut.Unregister(a.globalPlainShortcut)
 			a.globalPlainShortcut = ""
 		}
+		if a.seqPasteShortcut != "" && mygo.App.IsReady() {
+			mygo.GlobalShortcut.Unregister(a.seqPasteShortcut)
+			a.seqPasteShortcut = ""
+		}
 		a.stopOutsideClickWatch()
 		a.stopKeyRouting()
 		a.stopEdgeDocking()

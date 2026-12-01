@@ -350,5 +350,44 @@
     "placeholders": {
       "lines": { "type": "String" }
     }
-  }
+  },
+  "headerMultiSelect": "多选",
+  "cardMenuMultiSelect": "选择多条",
+  "multiSelectCount": "已选 {count} 项",
+  "@multiSelectCount": {
+    "placeholders": {
+      "count": { "type": "int", "example": "3" }
+    }
+  },
+  "multiSelectStartQueue": "顺序粘贴",
+  "multiSelectCopy": "合并复制",
+  "multiSelectDelete": "批量删除",
+  "multiSelectCancel": "退出多选",
+  "queueRemaining": "队列剩余 {count} 项",
+  "@queueRemaining": {
+    "placeholders": {
+      "count": { "type": "int", "example": "2" }
+    }
+  },
+  "queuePasteNext": "下一条",
+  "queueClear": "清空队列",
+  "queueStartedToast": "顺序粘贴队列已就绪（{count} 项），按 {hotkey} 依次粘贴",
+  "@queueStartedToast": {
+    "placeholders": {
+      "count": { "type": "int", "example": "3" },
+      "hotkey": { "type": "String", "example": "Alt+Shift+V" }
+    }
+  },
+  "queueStartedNoHotkeyToast": "顺序粘贴队列已就绪（{count} 项），请点击底部「下一条」或在设置中配置快捷键",
+  "@queueStartedNoHotkeyToast": {
+    "placeholders": {
+      "count": { "type": "int", "example": "3" }
+    }
+  },
+  "settingsSequentialPaste": "顺序粘贴模式",
+  "settingsSequentialPasteDesc": "开启后新复制的内容按顺序自动排队，按顺序粘贴快捷键依次输出；重新复制将开启新一轮",
+  "settingsSeqPasteHotkey": "顺序粘贴快捷键",
+  "settingsSeqPasteHotkeyDesc": "开启顺序粘贴模式或手动启动多选队列后生效",
+  "settingsSeqPasteRecA11y": "录制顺序粘贴快捷键",
+  "settingsSeqPasteResetA11y": "恢复默认顺序粘贴快捷键"
 }

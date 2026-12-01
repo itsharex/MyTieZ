@@ -230,6 +230,7 @@ func (a *clipApp) deleteItem(id int64) {
 		return
 	}
 	a.removeTempFilesForID(id)
+	a.removeIDFromQueueAndSelection(id)
 	a.reload()
 }
 
@@ -242,6 +243,7 @@ func (a *clipApp) clearUnpinned() {
 		log.Printf("clear unpinned: %v", err)
 		return
 	}
+	a.exitMultiSelect()
 	a.reload()
 }
 
@@ -255,6 +257,8 @@ func (a *clipApp) clearAll() {
 		return
 	}
 	a.cleanupTempFiles()
+	a.clearPasteQueue()
+	a.exitMultiSelect()
 	a.thumbs.clear()
 	a.richSpans = nil
 	a.reload()
@@ -325,6 +329,8 @@ func (a *clipApp) resetSettings() {
 	}
 	a.syncPlainPasteShortcut()
 	a.syncGlobalPlainPasteHotkey()
+	a.clearPasteQueue()
+	a.exitMultiSelect()
 }
 
 func (a *clipApp) hydrateItem(item store.ClipItem) store.ClipItem {
@@ -553,9 +559,9 @@ func (a *clipApp) onClipboardChanged() {
 		if h, err := store.FilesContentHash(files); err == nil && a.shouldIgnore(h) {
 			return
 		}
-		a.saveAsync(func() (string, error) {
+		a.saveAsync(func() (int64, error) {
 			it, err := a.store.SaveFiles(files, opts)
-			return it.Hash, err
+			return it.ID, err
 		})
 	case transfer.PNG:
 		data, err := mygo.Clipboard.ReadFormat(transfer.PNG)
@@ -567,9 +573,9 @@ func (a *clipApp) onClipboardChanged() {
 		if a.shouldIgnore(h) {
 			return
 		}
-		a.saveAsync(func() (string, error) {
+		a.saveAsync(func() (int64, error) {
 			it, err := a.store.SaveImage(data, opts)
-			return it.Hash, err
+			return it.ID, err
 		})
 	case transfer.HTML, transfer.Text:
 		data, err := mygo.Clipboard.ReadFormat(transfer.Text)
@@ -606,9 +612,9 @@ func (a *clipApp) onClipboardChanged() {
 			kinds:       slices.Clone(a.settings.PrivacyKinds),
 			customRules: a.settings.PrivacyCustomRules,
 		}
-		a.saveAsync(func() (string, error) {
+		a.saveAsync(func() (int64, error) {
 			it, err := a.saveTextWithPrivacySnapshot(text, opts, snap)
-			return it.Hash, err
+			return it.ID, err
 		})
 	}
 }
@@ -658,7 +664,7 @@ func (a *clipApp) shouldIgnore(h string) bool {
 	return a.ignoreHash != "" && h == a.ignoreHash && time.Now().Before(a.ignoreUntil)
 }
 
-func (a *clipApp) saveAsync(fn func() (string, error)) {
+func (a *clipApp) saveAsync(fn func() (int64, error)) {
 	if fn == nil {
 		return
 	}
@@ -687,8 +693,10 @@ func (a *clipApp) drainSaveQueue() {
 		a.saveQueue = a.saveQueue[1:]
 		a.saveMu.Unlock()
 
+		var savedID int64
 		err := runWithTimeout(saveAsyncTimeout, func() error {
-			_, err := fn()
+			id, err := fn()
+			savedID = id
 			return err
 		})
 		if err != nil {
@@ -697,7 +705,9 @@ func (a *clipApp) drainSaveQueue() {
 		}
 		if a.panel != nil {
 			panel := a.panel
+			id := savedID
 			panel.Update(func() {
+				a.onItemSaved(id)
 				if !panel.IsVisible() {
 					if a.loadedRevision != 0 {
 						a.settleHiddenState()

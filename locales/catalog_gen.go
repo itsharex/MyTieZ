@@ -2875,3 +2875,187 @@ func SettingsCopyCleanupInvalid(lines string) string {
 func (msgs Messages) SettingsCopyCleanupInvalid(lines string) string {
 	return Catalog.Format(msgs.locale, "settingsCopyCleanupInvalid", map[string]any{"lines": lines})
 }
+
+// HeaderMultiSelect says "多选"
+// in the language the app shows.
+func HeaderMultiSelect() string { return In(i18n.Locale()).HeaderMultiSelect() }
+
+// HeaderMultiSelect says "多选"
+// in the language of msgs.
+func (msgs Messages) HeaderMultiSelect() string {
+	return Catalog.Format(msgs.locale, "headerMultiSelect", nil)
+}
+
+// CardMenuMultiSelect says "选择多条"
+// in the language the app shows.
+func CardMenuMultiSelect() string { return In(i18n.Locale()).CardMenuMultiSelect() }
+
+// CardMenuMultiSelect says "选择多条"
+// in the language of msgs.
+func (msgs Messages) CardMenuMultiSelect() string {
+	return Catalog.Format(msgs.locale, "cardMenuMultiSelect", nil)
+}
+
+// MultiSelectCount says "已选 {count} 项"
+// in the language the app shows.
+func MultiSelectCount(count int) string { return In(i18n.Locale()).MultiSelectCount(count) }
+
+// MultiSelectCount says "已选 {count} 项"
+// in the language of msgs.
+func (msgs Messages) MultiSelectCount(count int) string {
+	return Catalog.Format(msgs.locale, "multiSelectCount", map[string]any{"count": count})
+}
+
+// MultiSelectStartQueue says "顺序粘贴"
+// in the language the app shows.
+func MultiSelectStartQueue() string { return In(i18n.Locale()).MultiSelectStartQueue() }
+
+// MultiSelectStartQueue says "顺序粘贴"
+// in the language of msgs.
+func (msgs Messages) MultiSelectStartQueue() string {
+	return Catalog.Format(msgs.locale, "multiSelectStartQueue", nil)
+}
+
+// MultiSelectCopy says "合并复制"
+// in the language the app shows.
+func MultiSelectCopy() string { return In(i18n.Locale()).MultiSelectCopy() }
+
+// MultiSelectCopy says "合并复制"
+// in the language of msgs.
+func (msgs Messages) MultiSelectCopy() string {
+	return Catalog.Format(msgs.locale, "multiSelectCopy", nil)
+}
+
+// MultiSelectDelete says "批量删除"
+// in the language the app shows.
+func MultiSelectDelete() string { return In(i18n.Locale()).MultiSelectDelete() }
+
+// MultiSelectDelete says "批量删除"
+// in the language of msgs.
+func (msgs Messages) MultiSelectDelete() string {
+	return Catalog.Format(msgs.locale, "multiSelectDelete", nil)
+}
+
+// MultiSelectCancel says "退出多选"
+// in the language the app shows.
+func MultiSelectCancel() string { return In(i18n.Locale()).MultiSelectCancel() }
+
+// MultiSelectCancel says "退出多选"
+// in the language of msgs.
+func (msgs Messages) MultiSelectCancel() string {
+	return Catalog.Format(msgs.locale, "multiSelectCancel", nil)
+}
+
+// QueueRemaining says "队列剩余 {count} 项"
+// in the language the app shows.
+func QueueRemaining(count int) string { return In(i18n.Locale()).QueueRemaining(count) }
+
+// QueueRemaining says "队列剩余 {count} 项"
+// in the language of msgs.
+func (msgs Messages) QueueRemaining(count int) string {
+	return Catalog.Format(msgs.locale, "queueRemaining", map[string]any{"count": count})
+}
+
+// QueuePasteNext says "下一条"
+// in the language the app shows.
+func QueuePasteNext() string { return In(i18n.Locale()).QueuePasteNext() }
+
+// QueuePasteNext says "下一条"
+// in the language of msgs.
+func (msgs Messages) QueuePasteNext() string {
+	return Catalog.Format(msgs.locale, "queuePasteNext", nil)
+}
+
+// QueueClear says "清空队列"
+// in the language the app shows.
+func QueueClear() string { return In(i18n.Locale()).QueueClear() }
+
+// QueueClear says "清空队列"
+// in the language of msgs.
+func (msgs Messages) QueueClear() string {
+	return Catalog.Format(msgs.locale, "queueClear", nil)
+}
+
+// QueueStartedToast says "顺序粘贴队列已就绪（{count} 项），按 {hotkey} 依次粘贴"
+// in the language the app shows.
+func QueueStartedToast(count int, hotkey string) string {
+	return In(i18n.Locale()).QueueStartedToast(count, hotkey)
+}
+
+// QueueStartedToast says "顺序粘贴队列已就绪（{count} 项），按 {hotkey} 依次粘贴"
+// in the language of msgs.
+func (msgs Messages) QueueStartedToast(count int, hotkey string) string {
+	return Catalog.Format(msgs.locale, "queueStartedToast", map[string]any{"count": count, "hotkey": hotkey})
+}
+
+// QueueStartedNoHotkeyToast says "顺序粘贴队列已就绪（{count} 项），请点击底部「下一条」或在设置中配置快捷键"
+// in the language the app shows.
+func QueueStartedNoHotkeyToast(count int) string {
+	return In(i18n.Locale()).QueueStartedNoHotkeyToast(count)
+}
+
+// QueueStartedNoHotkeyToast says "顺序粘贴队列已就绪（{count} 项），请点击底部「下一条」或在设置中配置快捷键"
+// in the language of msgs.
+func (msgs Messages) QueueStartedNoHotkeyToast(count int) string {
+	return Catalog.Format(msgs.locale, "queueStartedNoHotkeyToast", map[string]any{"count": count})
+}
+
+// SettingsSequentialPaste says "顺序粘贴模式"
+// in the language the app shows.
+func SettingsSequentialPaste() string { return In(i18n.Locale()).SettingsSequentialPaste() }
+
+// SettingsSequentialPaste says "顺序粘贴模式"
+// in the language of msgs.
+func (msgs Messages) SettingsSequentialPaste() string {
+	return Catalog.Format(msgs.locale, "settingsSequentialPaste", nil)
+}
+
+// SettingsSequentialPasteDesc says "开启后新复制的内容按顺序自动排队，按顺序粘贴快捷键依次输出；重新复制将开启新一轮"
+// in the language the app shows.
+func SettingsSequentialPasteDesc() string { return In(i18n.Locale()).SettingsSequentialPasteDesc() }
+
+// SettingsSequentialPasteDesc says "开启后新复制的内容按顺序自动排队，按顺序粘贴快捷键依次输出；重新复制将开启新一轮"
+// in the language of msgs.
+func (msgs Messages) SettingsSequentialPasteDesc() string {
+	return Catalog.Format(msgs.locale, "settingsSequentialPasteDesc", nil)
+}
+
+// SettingsSeqPasteHotkey says "顺序粘贴快捷键"
+// in the language the app shows.
+func SettingsSeqPasteHotkey() string { return In(i18n.Locale()).SettingsSeqPasteHotkey() }
+
+// SettingsSeqPasteHotkey says "顺序粘贴快捷键"
+// in the language of msgs.
+func (msgs Messages) SettingsSeqPasteHotkey() string {
+	return Catalog.Format(msgs.locale, "settingsSeqPasteHotkey", nil)
+}
+
+// SettingsSeqPasteHotkeyDesc says "开启顺序粘贴模式或手动启动多选队列后生效"
+// in the language the app shows.
+func SettingsSeqPasteHotkeyDesc() string { return In(i18n.Locale()).SettingsSeqPasteHotkeyDesc() }
+
+// SettingsSeqPasteHotkeyDesc says "开启顺序粘贴模式或手动启动多选队列后生效"
+// in the language of msgs.
+func (msgs Messages) SettingsSeqPasteHotkeyDesc() string {
+	return Catalog.Format(msgs.locale, "settingsSeqPasteHotkeyDesc", nil)
+}
+
+// SettingsSeqPasteRecA11y says "录制顺序粘贴快捷键"
+// in the language the app shows.
+func SettingsSeqPasteRecA11y() string { return In(i18n.Locale()).SettingsSeqPasteRecA11y() }
+
+// SettingsSeqPasteRecA11y says "录制顺序粘贴快捷键"
+// in the language of msgs.
+func (msgs Messages) SettingsSeqPasteRecA11y() string {
+	return Catalog.Format(msgs.locale, "settingsSeqPasteRecA11y", nil)
+}
+
+// SettingsSeqPasteResetA11y says "恢复默认顺序粘贴快捷键"
+// in the language the app shows.
+func SettingsSeqPasteResetA11y() string { return In(i18n.Locale()).SettingsSeqPasteResetA11y() }
+
+// SettingsSeqPasteResetA11y says "恢复默认顺序粘贴快捷键"
+// in the language of msgs.
+func (msgs Messages) SettingsSeqPasteResetA11y() string {
+	return Catalog.Format(msgs.locale, "settingsSeqPasteResetA11y", nil)
+}

@@ -108,6 +108,7 @@ func (a *clipApp) showPanelWithFocus(focus bool) {
 func (a *clipApp) hidePanel() {
 	a.flushPendingSettingsPersist()
 	a.closeFileMenus()
+	a.exitMultiSelect()
 	a.stopOutsideClickWatch()
 	a.stopKeyRouting()
 	a.edgeDock = dockNone

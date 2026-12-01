@@ -120,6 +120,8 @@ func (a *clipApp) mainView(c *ui.Context) {
 		if a.editingTagsID != 0 && c.Shortcut(0, ui.KeyEscape) {
 			a.editingTagsID = 0
 			a.tagInput = ""
+		} else if a.multiSelectMode && c.Shortcut(0, ui.KeyEscape) {
+			a.exitMultiSelect()
 		} else if a.query != "" && c.Shortcut(0, ui.KeyEscape) {
 			a.clearSearch(c)
 		} else if a.selected >= 0 && c.Shortcut(0, ui.KeyEscape) {
@@ -170,6 +172,9 @@ func (a *clipApp) mainView(c *ui.Context) {
 
 				a.renderHeaderIconBtn(c, iconPin, msgs.HeaderPin(), a.winPinned, false, func() {
 					a.toggleWindowPin()
+				})
+				a.renderHeaderIconBtn(c, iconListChecks, msgs.HeaderMultiSelect(), a.multiSelectMode, false, func() {
+					a.toggleMultiSelectMode()
 				})
 				a.renderHeaderIconBtn(c, iconTrash, msgs.HeaderClearUnpinned(), false, false, func() {
 					a.closeFileMenus()
@@ -319,11 +324,12 @@ func (a *clipApp) mainView(c *ui.Context) {
 				})
 			a.syncThumbWindow(items, firstVisible, lastVisible)
 
-			if plainPastePressed {
+			if plainPastePressed && !a.multiSelectMode {
 				a.pasteSelectedPlainText()
-			} else if enterPressed || list.Submitted() {
+			} else if (enterPressed || list.Submitted()) && !a.multiSelectMode {
 				a.pasteSelected()
 			}
+			a.renderFloatingQueueOrMultiBar(c, t)
 			a.renderScrollTopButton(c, t)
 		})
 
@@ -408,7 +414,9 @@ func (a *clipApp) renderCard(row ui.ListRow, item store.ClipItem, items []store.
 
 	hovered := row.Hovered()
 	pressed := row.Pressed()
-	selected := a.selected >= 0 && a.selected == row.Index
+	multiPos := a.multiSelectPositionOf(item.ID)
+	queuePos := a.queuePositionOf(item.ID)
+	selected := (a.selected >= 0 && a.selected == row.Index) || (a.multiSelectMode && multiPos > 0) || (!a.multiSelectMode && queuePos == 1)
 	bg := t.Surface
 	borderColor := t.Border
 	var translateY float32
@@ -446,7 +454,7 @@ func (a *clipApp) renderCard(row ui.ListRow, item store.ClipItem, items []store.
 		bodySize = 13
 	}
 
-	canDragPinned := item.Pinned && pinnedCount >= 2
+	canDragPinned := item.Pinned && pinnedCount >= 2 && !a.multiSelectMode
 	card := ui.Column(c).Padding(padTop, padX, padBottom, padX).Gap(gap).Radius(radiusCard).
 		Background(bg).Border(1, borderColor).
 		Shadow(0, 4, 12, 0, ui.RGBA(0, 0, 0, shadowAlpha)).
@@ -464,6 +472,11 @@ func (a *clipApp) renderCard(row ui.ListRow, item store.ClipItem, items []store.
 	card.
 		Children(func() {
 			ui.Row(c).MinHeight(cardActionSize).AlignItems(ui.Center).Gap(4).Children(func() {
+				if a.multiSelectMode {
+					a.renderCardOrderBadge(c, t, multiPos, multiPos > 0)
+				} else if queuePos > 0 {
+					a.renderCardOrderBadge(c, t, queuePos, queuePos == 1)
+				}
 				kindIcon, _ := kindMeta(msgs, item.Kind)
 				if a.settings.ShowSourceIcon {
 					if appBmp := a.getOrLoadAppIcon(item.SourcePath); appBmp != nil {
@@ -584,6 +597,10 @@ func (a *clipApp) renderCard(row ui.ListRow, item store.ClipItem, items []store.
 		clicked = card.RowClicked()
 	}
 	if clicked {
+		if a.multiSelectMode {
+			a.toggleMultiSelectItem(item.ID)
+			return
+		}
 		a.selected = row.Index
 		a.pasteSelected()
 		a.selected = -1
@@ -704,8 +721,12 @@ func (a *clipApp) renderScrollTopButton(c *ui.Context, t *ui.Theme) {
 	}
 	sa := shadowAlpha(t, 0.12, 0.32)
 	scrollTopLabel := locales.In(c.Locale()).ScrollTop()
+	bottomOffset := float32(16)
+	if a.hasFloatingBottomBar() {
+		bottomOffset = 64
+	}
 	btn := ui.ButtonBase(c.Key("scroll-top-btn")).
-		Absolute().Right(16).Bottom(16).ZIndex(20).
+		Absolute().Right(16).Bottom(bottomOffset).ZIndex(20).
 		Size(34, 34).Center().Radius(17).Label(scrollTopLabel)
 	a.attachTooltip(c, btn, scrollTopLabel)
 	bg := a.floatingSurface(c, t)

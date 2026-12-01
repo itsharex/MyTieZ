@@ -1144,31 +1144,31 @@ func TestSaveAsyncSerializesAndDeduplicates(t *testing.T) {
 		return func() { active.Add(-1) }
 	}
 
-	a.saveAsync(func() (string, error) {
+	a.saveAsync(func() (int64, error) {
 		defer recordActive()()
 		close(firstStarted)
 		<-releaseFirst
 		it, err := st.SaveText("first-item", store.SaveOptions{Deduplicate: true})
-		return it.Hash, err
+		return it.ID, err
 	})
 	<-firstStarted
 
 	for i := 0; i < 4; i++ {
-		a.saveAsync(func() (string, error) {
+		a.saveAsync(func() (int64, error) {
 			defer recordActive()()
 			it, err := st.SaveText("first-item", store.SaveOptions{Deduplicate: true})
-			return it.Hash, err
+			return it.ID, err
 		})
 	}
 	for i := 0; i < 4; i++ {
 		idx := i
-		a.saveAsync(func() (string, error) {
+		a.saveAsync(func() (int64, error) {
 			defer recordActive()()
 			it, err := st.SaveText("second-item", store.SaveOptions{Deduplicate: true})
 			if idx == 3 {
 				close(done)
 			}
-			return it.Hash, err
+			return it.ID, err
 		})
 	}
 	close(releaseFirst)

@@ -1,0 +1,408 @@
+package app
+
+import (
+	"log"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"mytiez/internal/store"
+	"mytiez/internal/sys"
+	"mytiez/locales"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+)
+
+func (a *clipApp) shouldRegisterSequentialHotkey() bool {
+	return strings.TrimSpace(a.settings.SequentialPasteHotkey) != "" &&
+		(a.settings.SequentialPasteEnabled || len(a.pasteQueue) > 0)
+}
+
+// onItemSaved hooks newly persisted clipboard entries into auto-sequential mode.
+func (a *clipApp) onItemSaved(id int64) {
+	if id == 0 || !a.settings.SequentialPasteEnabled {
+		return
+	}
+	a.enqueueAutoSequentialItem(id)
+}
+
+func (a *clipApp) enqueueAutoSequentialItem(id int64) {
+	if id == 0 {
+		return
+	}
+	if a.queueLastWasPaste {
+		a.pasteQueue = nil
+		a.queueLastWasPaste = false
+	}
+	// Keep FIFO order by moving an already-queued ID to the tail.
+	if idx := slices.Index(a.pasteQueue, id); idx >= 0 {
+		a.pasteQueue = slices.Delete(a.pasteQueue, idx, idx+1)
+	}
+	a.pasteQueue = append(a.pasteQueue, id)
+	a.syncSequentialPasteHotkey()
+}
+
+func (a *clipApp) startManualPasteQueue(ids []int64) {
+	if len(ids) == 0 {
+		return
+	}
+	seen := make(map[int64]struct{}, len(ids))
+	queue := make([]int64, 0, len(ids))
+	for _, id := range ids {
+		if id == 0 {
+			continue
+		}
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		queue = append(queue, id)
+	}
+	if len(queue) == 0 {
+		return
+	}
+	a.pasteQueue = queue
+	a.queueLastWasPaste = false
+	a.exitMultiSelect()
+	a.syncSequentialPasteHotkey()
+
+	hk := strings.TrimSpace(a.settings.SequentialPasteHotkey)
+	if hk != "" {
+		a.setStatus(locales.QueueStartedToast(len(queue), hk))
+	} else {
+		a.setStatus(locales.QueueStartedNoHotkeyToast(len(queue)))
+	}
+	if a.panel != nil && !a.winPinned && hk != "" {
+		a.hidePanel()
+	}
+}
+
+func (a *clipApp) pasteNextInQueue() {
+	if len(a.pasteQueue) == 0 || a.store == nil {
+		a.syncSequentialPasteHotkey()
+		return
+	}
+	var nextItem store.ClipItem
+	found := false
+	for len(a.pasteQueue) > 0 {
+		id := a.pasteQueue[0]
+		a.pasteQueue = a.pasteQueue[1:]
+		it, err := a.store.GetByID(id)
+		if err != nil {
+			continue
+		}
+		nextItem = it
+		found = true
+		break
+	}
+	if !found {
+		a.queueLastWasPaste = false
+		a.syncSequentialPasteHotkey()
+		return
+	}
+	a.queueLastWasPaste = true
+	if len(a.pasteQueue) == 0 {
+		a.syncSequentialPasteHotkey()
+	}
+	panelVisible := a.panel != nil && a.panel.IsVisible()
+	a.pasteItemWithOptions(nextItem, pasteOptions{
+		plainText:      false,
+		forcePaste:     true,
+		fromBackground: !panelVisible,
+	})
+}
+
+func (a *clipApp) clearPasteQueue() {
+	a.pasteQueue = nil
+	a.queueLastWasPaste = false
+	a.syncSequentialPasteHotkey()
+}
+
+func (a *clipApp) queuePositionOf(id int64) int {
+	if id == 0 || len(a.pasteQueue) == 0 {
+		return 0
+	}
+	if idx := slices.Index(a.pasteQueue, id); idx >= 0 {
+		return idx + 1
+	}
+	return 0
+}
+
+func (a *clipApp) toggleMultiSelectMode() {
+	if a.multiSelectMode {
+		a.exitMultiSelect()
+		return
+	}
+	a.closeFileMenus()
+	a.editingTagsID = 0
+	a.tagInput = ""
+	a.multiSelectMode = true
+	a.multiSelected = nil
+}
+
+func (a *clipApp) enterMultiSelectWith(id int64) {
+	a.closeFileMenus()
+	a.editingTagsID = 0
+	a.tagInput = ""
+	a.multiSelectMode = true
+	if id != 0 && !slices.Contains(a.multiSelected, id) {
+		a.multiSelected = append(a.multiSelected, id)
+	}
+}
+
+func (a *clipApp) exitMultiSelect() {
+	a.multiSelectMode = false
+	a.multiSelected = nil
+}
+
+func (a *clipApp) toggleMultiSelectItem(id int64) {
+	if id == 0 {
+		return
+	}
+	if idx := slices.Index(a.multiSelected, id); idx >= 0 {
+		a.multiSelected = slices.Delete(a.multiSelected, idx, idx+1)
+		return
+	}
+	a.multiSelected = append(a.multiSelected, id)
+}
+
+func (a *clipApp) multiSelectPositionOf(id int64) int {
+	if id == 0 || len(a.multiSelected) == 0 {
+		return 0
+	}
+	if idx := slices.Index(a.multiSelected, id); idx >= 0 {
+		return idx + 1
+	}
+	return 0
+}
+
+func (a *clipApp) removeIDFromQueueAndSelection(id int64) {
+	if idx := slices.Index(a.pasteQueue, id); idx >= 0 {
+		a.pasteQueue = slices.Delete(a.pasteQueue, idx, idx+1)
+		if len(a.pasteQueue) == 0 {
+			a.queueLastWasPaste = false
+			a.syncSequentialPasteHotkey()
+		}
+	}
+	if idx := slices.Index(a.multiSelected, id); idx >= 0 {
+		a.multiSelected = slices.Delete(a.multiSelected, idx, idx+1)
+	}
+}
+
+func (a *clipApp) copyMultiSelected() {
+	if len(a.multiSelected) == 0 || a.store == nil {
+		return
+	}
+	var texts []string
+	var files []string
+	var singleImage *store.ClipItem
+	for _, id := range a.multiSelected {
+		it, err := a.store.GetByID(id)
+		if err != nil {
+			continue
+		}
+		switch it.Kind {
+		case store.KindText, store.KindRichText, store.KindURL, store.KindCode:
+			if it.Text != "" {
+				texts = append(texts, it.Text)
+			}
+		case store.KindFile:
+			files = append(files, nonEmptyPaths(it.Files)...)
+		case store.KindImage:
+			if singleImage == nil {
+				cp := it
+				singleImage = &cp
+			}
+		}
+	}
+
+	var combined store.ClipItem
+	switch {
+	case len(texts) > 0:
+		joined := strings.Join(texts, "\n")
+		combined = store.ClipItem{
+			Kind: store.KindText,
+			Text: joined,
+			Hash: store.TextContentHash(joined, ""),
+		}
+	case len(files) > 0:
+		h, _ := store.FilesContentHash(files)
+		combined = store.ClipItem{
+			Kind:  store.KindFile,
+			Files: files,
+			Hash:  h,
+		}
+	case singleImage != nil:
+		combined = *singleImage
+	default:
+		return
+	}
+
+	a.ignoreHash = combined.Hash
+	a.ignoreUntil = time.Now().Add(1500 * time.Millisecond)
+	if mygo.App.IsReady() || writeClipItemFn != nil {
+		if err := writeClipItemFn(combined, true); err != nil {
+			log.Printf("copy multi selected: %v", err)
+			return
+		}
+		if seq := sys.ClipboardSequenceNumber(); seq != 0 {
+			a.ignoreClipSeq = seq
+		}
+	}
+	a.exitMultiSelect()
+	a.setStatus(locales.StatusCopied())
+}
+
+func (a *clipApp) deleteMultiSelected() {
+	if len(a.multiSelected) == 0 || a.store == nil {
+		return
+	}
+	ids := slices.Clone(a.multiSelected)
+	a.closeFileMenus()
+	for _, id := range ids {
+		if err := a.store.Delete(id); err != nil {
+			log.Printf("batch delete item %d: %v", id, err)
+			continue
+		}
+		a.removeTempFilesForID(id)
+		a.removeIDFromQueueAndSelection(id)
+	}
+	a.exitMultiSelect()
+	a.reload()
+}
+
+func (a *clipApp) hasFloatingBottomBar() bool {
+	return a.multiSelectMode || len(a.pasteQueue) > 0
+}
+
+func (a *clipApp) renderFloatingQueueOrMultiBar(c *ui.Context, t *ui.Theme) {
+	if !a.hasFloatingBottomBar() {
+		return
+	}
+	msgs := locales.In(c.Locale())
+	sa := shadowAlpha(t, 0.14, 0.36)
+
+	ui.Row(c.Key("floating-batch-wrap")).
+		Absolute().Left(16).Right(16).Bottom(14).ZIndex(25).
+		Justify(ui.Center).
+		Children(func() {
+			bar := ui.Row(c.Key("floating-batch-bar")).
+				Height(40).Padding(0, 10).Gap(6).AlignItems(ui.Center).
+				Radius(20).Background(a.floatingSurface(c, t)).Border(1, t.Border).
+				Shadow(0, 6, 18, 0, ui.RGBA(0, 0, 0, sa))
+
+			if a.multiSelectMode {
+				count := len(a.multiSelected)
+				bar.Children(func() {
+					ui.Text(c, msgs.MultiSelectCount(count)).FontSize(12.5).FontWeight(600).
+						TextColor(t.Text).Padding(0, 4).SingleLine()
+
+					if count > 0 {
+						a.renderFloatingBarActionBtn(c, "start-queue", iconPlay, msgs.MultiSelectStartQueue(), true, false, func() {
+							a.startManualPasteQueue(a.multiSelected)
+						})
+						a.renderFloatingBarIconBtn(c, "batch-copy", iconCopy, msgs.MultiSelectCopy(), false, func() {
+							a.copyMultiSelected()
+						})
+						a.renderFloatingBarIconBtn(c, "batch-delete", iconTrash, msgs.MultiSelectDelete(), true, func() {
+							a.deleteMultiSelected()
+						})
+					}
+					a.renderFloatingBarIconBtn(c, "exit-multi", iconClear, msgs.MultiSelectCancel(), false, func() {
+						a.exitMultiSelect()
+					})
+				})
+				return
+			}
+
+			// Active sequential paste queue indicator bar.
+			rem := len(a.pasteQueue)
+			hk := strings.TrimSpace(a.settings.SequentialPasteHotkey)
+			label := msgs.QueueRemaining(rem)
+			if hk != "" {
+				label += " · " + hk
+			}
+			bar.Children(func() {
+				ui.Box(c).Size(8, 8).Radius(4).Background(t.Accent)
+				ui.Text(c, label).FontSize(12).FontWeight(500).TextColor(t.Text).SingleLine()
+
+				a.renderFloatingBarActionBtn(c, "paste-next", iconPlay, msgs.QueuePasteNext(), true, false, func() {
+					a.pasteNextInQueue()
+				})
+				a.renderFloatingBarIconBtn(c, "clear-queue", iconClear, msgs.QueueClear(), false, func() {
+					a.clearPasteQueue()
+				})
+			})
+		})
+}
+
+func (a *clipApp) renderFloatingBarActionBtn(c *ui.Context, key string, icon *ui.SVG, label string, accent, danger bool, onClick func()) {
+	t := c.Theme()
+	btn := ui.ButtonBase(c.Key("bar-"+key)).Height(28).Padding(0, 10).Radius(14).
+		Row().AlignItems(ui.Center).Gap(4).Label(label)
+	bg, fg := t.Surface, t.Text
+	if accent {
+		bg, fg = t.Accent, t.AccentText
+		if btn.Hovered() {
+			bg = t.AccentHover
+		}
+	} else if danger {
+		if btn.Hovered() {
+			bg = t.Danger.Alpha(0.14)
+		}
+		fg = t.Danger
+	} else if btn.Hovered() {
+		bg = t.SurfaceHover
+	}
+	btn.Background(bg).Transition(colorTransition).
+		OnClick(onClick).
+		Children(func() {
+			ui.Icon(c, icon).FontSize(12.5).TextColor(fg)
+			ui.Text(c, label).FontSize(12).FontWeight(600).TextColor(fg).SingleLine()
+		})
+}
+
+func (a *clipApp) renderFloatingBarIconBtn(c *ui.Context, key string, icon *ui.SVG, label string, danger bool, onClick func()) {
+	t := c.Theme()
+	btn := ui.ButtonBase(c.Key("bar-"+key)).Size(28, 28).Center().Radius(14).Label(label)
+	a.attachTooltip(c, btn, label)
+	bg := ui.Transparent
+	fg := t.TextMuted
+	if btn.Hovered() {
+		if danger {
+			bg = t.Danger.Alpha(0.14)
+			fg = t.Danger
+		} else {
+			bg = t.SurfaceHover
+			fg = t.Text
+		}
+	}
+	btn.Background(bg).Transition(colorTransition).
+		OnClick(onClick).
+		Children(func() {
+			ui.Icon(c, icon).FontSize(14).TextColor(fg)
+		})
+}
+
+func (a *clipApp) renderCardOrderBadge(c *ui.Context, t *ui.Theme, pos int, highlighted bool) {
+	bg := t.SurfaceHover
+	border := t.Border
+	fg := t.TextMuted
+	if highlighted {
+		bg = t.Accent
+		border = t.Accent
+		fg = t.AccentText
+	} else if pos > 0 {
+		bg = t.Accent.Alpha(0.16)
+		border = t.Accent.Alpha(0.45)
+		fg = t.Accent
+	}
+	ui.Box(c).Size(18, 18).Center().Radius(9).Background(bg).Border(1, border).
+		Children(func() {
+			if pos > 0 {
+				ui.Text(c, strconv.Itoa(pos)).FontSize(10.5).Bold().TextColor(fg).SingleLine()
+			}
+		})
+}

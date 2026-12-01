@@ -41,6 +41,7 @@ type clipApp struct {
 	trayOpenItem      *mygo.MenuItem
 	shortcut            string
 	globalPlainShortcut string
+	seqPasteShortcut    string
 	stopWatch           func()
 	stopTrack         func()
 	items             []store.ClipItem
@@ -129,16 +130,21 @@ type clipApp struct {
 	copyRuleAppInput    string
 	copyRuleAppHandle   ui.Handle
 	recordingHotkey     bool
-	recordingTarget     string // "" | "global" | "plain_paste" | "global_plain_paste"
+	recordingTarget     string // "" | "global" | "plain_paste" | "global_plain_paste" | "seq_paste"
 	hotkeyFocusPending  bool
 	hotkeyMods          ui.Modifiers
 	hotkeyHandle        ui.Handle
 	plainShortcutHandle ui.Handle
 	globalPlainHandle   ui.Handle
+	seqHotkeyHandle     ui.Handle
+	pasteQueue          []int64
+	queueLastWasPaste   bool
+	multiSelectMode     bool
+	multiSelected       []int64
 	pendingToast        string
 	memTrimming         atomic.Bool
 	saveMu              sync.Mutex
-	saveQueue           []func() (string, error)
+	saveQueue           []func() (int64, error)
 	saveRunning         bool
 	backupDialogOpen    bool
 	backupDialogMode    string // "export" | "import"
@@ -478,6 +484,7 @@ func (a *clipApp) ready() {
 		a.registerFallbackHotkey()
 	}
 	a.syncGlobalPlainPasteHotkey()
+	a.syncSequentialPasteHotkey()
 
 	a.setupTray()
 	a.stopWatch = mygo.Clipboard.OnChanged(a.onClipboardChanged)

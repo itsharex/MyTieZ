@@ -29,6 +29,8 @@ type Settings struct {
 	QuickPasteModifier       string        `json:"quick_paste_modifier"`      // "none" | "alt" | "ctrl"
 	PlainPasteShortcut       string        `json:"plain_paste_shortcut"`      // e.g. "Shift+Enter" (panel-only)
 	GlobalPlainPasteHotkey   string        `json:"global_plain_paste_hotkey"` // e.g. "Ctrl+Shift+V" (global, ""=disabled)
+	SequentialPasteEnabled   bool          `json:"sequential_paste_enabled"`  // auto-enqueue newly copied items
+	SequentialPasteHotkey    string        `json:"sequential_paste_hotkey"`   // e.g. "Alt+Shift+V" (global when active)
 	PrivacyProtection        bool          `json:"privacy_protection"`
 	PrivacyKinds             []string      `json:"privacy_kinds"`
 	PrivacyCustomRules       string        `json:"privacy_custom_rules"`
@@ -73,8 +75,9 @@ func DefaultSettings() Settings {
 		MoveToTopOnPaste:    true,
 		DeleteAfterPaste:    false,
 		PasteMethod:         "auto",
-		QuickPasteModifier:  "none",
-		PlainPasteShortcut:  "Shift+Enter",
+		QuickPasteModifier:    "none",
+		PlainPasteShortcut:    "Shift+Enter",
+		SequentialPasteHotkey: "Alt+Shift+V",
 		PrivacyProtection:   true,
 		PrivacyKinds:        DefaultPrivacyKinds(),
 		SensitiveMaskPrefix: 3,
@@ -137,6 +140,7 @@ func (s *Store) LoadSettings() (Settings, error) {
 		cfg.PasteMethod = "auto"
 	}
 	cfg.GlobalPlainPasteHotkey = strings.TrimSpace(cfg.GlobalPlainPasteHotkey)
+	cfg.SequentialPasteHotkey = strings.TrimSpace(cfg.SequentialPasteHotkey)
 	if cfg.QuickPasteModifier != "none" && cfg.QuickPasteModifier != "alt" && cfg.QuickPasteModifier != "ctrl" {
 		cfg.QuickPasteModifier = "none"
 	}

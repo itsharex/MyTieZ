@@ -1,0 +1,160 @@
+package app
+
+import (
+	"testing"
+
+	"mytiez/internal/store"
+	"mytiez/locales"
+
+	"github.com/egoist/mygo/ui"
+)
+
+func TestAutoSequentialPasteQueueLifecycle(t *testing.T) {
+	writes := stubWriteClipItem(t)
+	st, err := store.OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	it1, err := st.UpsertText("first")
+	if err != nil {
+		t.Fatal(err)
+	}
+	it2, err := st.UpsertText("second")
+	if err != nil {
+		t.Fatal(err)
+	}
+	it3, err := st.UpsertText("third")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	a := newClipApp(st, nil)
+	a.settings.SequentialPasteEnabled = true
+	a.reload()
+
+	// Auto-enqueue in copy order: first -> second.
+	a.onItemSaved(it1.ID)
+	a.onItemSaved(it2.ID)
+	if len(a.pasteQueue) != 2 || a.pasteQueue[0] != it1.ID || a.pasteQueue[1] != it2.ID {
+		t.Fatalf("unexpected queue after auto-enqueue: %v", a.pasteQueue)
+	}
+
+	// Paste first item in FIFO order.
+	a.pasteNextInQueue()
+	if len(*writes) != 1 || (*writes)[0].item.Text != "first" {
+		t.Fatalf("expected 'first' pasted, got %+v", *writes)
+	}
+	if len(a.pasteQueue) != 1 || !a.queueLastWasPaste {
+		t.Fatalf("expected 1 remaining item and queueLastWasPaste=true, got len=%d last=%v", len(a.pasteQueue), a.queueLastWasPaste)
+	}
+
+	// Starting a new copy after pasting resets the old queue and begins a fresh round.
+	a.onItemSaved(it3.ID)
+	if len(a.pasteQueue) != 1 || a.pasteQueue[0] != it3.ID || a.queueLastWasPaste {
+		t.Fatalf("expected fresh round with [third], got queue=%v last=%v", a.pasteQueue, a.queueLastWasPaste)
+	}
+
+	a.pasteNextInQueue()
+	if len(*writes) != 2 || (*writes)[1].item.Text != "third" || len(a.pasteQueue) != 0 {
+		t.Fatalf("expected 'third' pasted and queue empty, writes=%+v queue=%v", *writes, a.pasteQueue)
+	}
+}
+
+func TestMultiSelectQueueCopyAndDelete(t *testing.T) {
+	writes := stubWriteClipItem(t)
+	st, err := store.OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	itA, _ := st.UpsertText("alpha")
+	itB, _ := st.UpsertText("beta")
+	itC, _ := st.UpsertText("gamma")
+
+	a := newClipApp(st, nil)
+	a.reload()
+
+	// Enter multi-select via item B, then pick item A (order: B -> A).
+	a.enterMultiSelectWith(itB.ID)
+	a.toggleMultiSelectItem(itA.ID)
+	if a.multiSelectPositionOf(itB.ID) != 1 || a.multiSelectPositionOf(itA.ID) != 2 {
+		t.Fatalf("expected order B=1, A=2, got %v", a.multiSelected)
+	}
+
+	// Render multi-select view and floating action bar without panic.
+	tt := ui.NewTester(a.view, panelWidth, panelHeight)
+	tt.Frame()
+
+	// Merge & copy preserves selection order.
+	a.copyMultiSelected()
+	if a.multiSelectMode {
+		t.Fatalf("expected copyMultiSelected to exit multi-select mode")
+	}
+	if len(*writes) != 1 || (*writes)[0].item.Text != "beta\nalpha" {
+		t.Fatalf("expected merged text 'beta\\nalpha', got %+v", *writes)
+	}
+
+	// Start manual sequential paste queue with C -> A.
+	a.enterMultiSelectWith(itC.ID)
+	a.toggleMultiSelectItem(itA.ID)
+	a.startManualPasteQueue(a.multiSelected)
+	if a.multiSelectMode {
+		t.Fatalf("expected startManualPasteQueue to exit multi-select mode")
+	}
+	if len(a.pasteQueue) != 2 || a.pasteQueue[0] != itC.ID || a.pasteQueue[1] != itA.ID {
+		t.Fatalf("unexpected manual queue: %v", a.pasteQueue)
+	}
+	// Render active queue floating bar.
+	tt.Frame()
+
+	// Deleting queued item C removes it from queue so pasteNext skips directly to A.
+	a.enterMultiSelectWith(itC.ID)
+	a.deleteMultiSelected()
+	if len(a.pasteQueue) != 1 || a.pasteQueue[0] != itA.ID {
+		t.Fatalf("expected deleted item removed from queue, got %v", a.pasteQueue)
+	}
+
+	a.pasteNextInQueue()
+	if len(*writes) != 2 || (*writes)[1].item.Text != "alpha" {
+		t.Fatalf("expected 'alpha' pasted after C deleted, got %+v", *writes)
+	}
+}
+
+func TestSeqPasteHotkeyValidationAndSettingsRender(t *testing.T) {
+	st, err := store.OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	a := newClipApp(st, nil)
+	a.settings.Hotkey = "Alt+V"
+	a.shortcut = "Alt+V"
+
+	// Conflict with main hotkey must be rejected.
+	a.startSeqPasteHotkeyRecording()
+	a.handleHotkeyInput(ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyV, Mods: ui.Alt})
+	if a.settings.SequentialPasteHotkey != "Alt+Shift+V" {
+		t.Fatalf("expected conflicting Alt+V rejected, got %q", a.settings.SequentialPasteHotkey)
+	}
+
+	// Custom valid hotkey succeeds.
+	a.startSeqPasteHotkeyRecording()
+	a.handleHotkeyInput(ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyQ, Mods: ui.Ctrl | ui.Alt})
+	if a.settings.SequentialPasteHotkey != "Ctrl+Alt+Q" {
+		t.Fatalf("expected Ctrl+Alt+Q saved, got %q", a.settings.SequentialPasteHotkey)
+	}
+
+	// Render settings view with sequential paste controls.
+	a.showSettings = true
+	a.expanded.clipboard = true
+	tt := ui.NewTester(a.view, panelWidth, 1400)
+	tt.Frame()
+	msgs := locales.In("zh-Hans")
+	if !tt.HasText(msgs.SettingsSequentialPaste()) || !tt.HasText("Ctrl+Alt+Q") {
+		t.Fatalf("expected sequential paste settings visible, texts=%q", tt.Texts())
+	}
+}

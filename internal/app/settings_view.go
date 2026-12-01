@@ -193,6 +193,14 @@ func (a *clipApp) settingsView(c *ui.Context) {
 					})
 					a.renderPlainPasteShortcutRecorder(c)
 					a.renderGlobalPlainPasteHotkeyRecorder(c)
+					a.renderSwitchRow(c, msgs.SettingsSequentialPaste(), msgs.SettingsSequentialPasteDesc(), &a.settings.SequentialPasteEnabled, func(on bool) {
+						if !on {
+							a.queueLastWasPaste = false
+						}
+						a.syncSequentialPasteHotkey()
+						a.persistSettings()
+					})
+					a.renderSeqPasteHotkeyRecorder(c)
 				})
 
 				// 3. 界面设置
@@ -1195,6 +1203,72 @@ func (a *clipApp) renderGlobalPlainPasteHotkeyRecorder(c *ui.Context) {
 			recBtn.Background(bg).Border(borderW, border).Transition(colorTransition).
 				OnClick(func() {
 					a.startGlobalPlainHotkeyRecording()
+				}).
+				Children(func() {
+					ui.Text(c, labelText).FontSize(14).FontWeight(500).TextColor(fg)
+				})
+		})
+	})
+}
+
+func (a *clipApp) renderSeqPasteHotkeyRecorder(c *ui.Context) {
+	t := c.Theme()
+	msgs := locales.In(c.Locale())
+	defaultHotkey := store.DefaultSettings().SequentialPasteHotkey
+	recording := a.recordingHotkey && a.recordingTarget == recordTargetSeqPaste
+
+	if recording && a.hotkeyFocusPending {
+		a.hotkeyFocusPending = false
+		a.seqHotkeyHandle.Focus(c)
+	} else if recording && !a.seqHotkeyHandle.Focused(c) {
+		a.cancelHotkeyRecording()
+		recording = false
+	}
+
+	desc := msgs.SettingsSeqPasteHotkeyDesc()
+	if recording {
+		desc = msgs.SettingsPlainPasteDescRecording()
+	}
+
+	a.renderSettingRow(c, msgs.SettingsSeqPasteHotkey(), desc, func() {
+		ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
+			if recording {
+				a.renderSettingIconBtn(c, iconClear, msgs.SettingsHotkeyCancelA11y(), msgs.SettingsHotkeyCancel(), func() {
+					a.cancelHotkeyRecording()
+				})
+			} else if a.settings.SequentialPasteHotkey != defaultHotkey {
+				a.renderSettingIconBtn(c, iconRotateCcw, msgs.SettingsSeqPasteResetA11y(), msgs.SettingsHotkeyReset(), func() {
+					a.applySequentialPasteHotkey(defaultHotkey)
+				})
+			}
+
+			labelText := a.settings.SequentialPasteHotkey
+			if labelText == "" {
+				labelText = msgs.SettingsQuickPasteOff()
+			}
+			if recording {
+				labelText = recordingHotkeyLabel(msgs, a.hotkeyMods)
+			}
+
+			recBtn := ui.ButtonBase(c.Key("seq-paste-hotkey-recorder")).Bind(&a.seqHotkeyHandle).
+				Height(pillHeight).MinWidth(108).Padding(0, 12).Radius(radiusGroup).
+				Center().Label(msgs.SettingsSeqPasteRecA11y()).
+				HandleInput(a.handleHotkeyInput)
+
+			bg, border, borderW, fg := t.Surface, t.Border.Alpha(0.7), float32(1), t.Text
+			if recording {
+				bg = t.Surface.Mix(t.Accent, 0.12)
+				border = t.Accent
+				borderW = 1.5
+				fg = t.Accent
+			} else if recBtn.Hovered() {
+				bg = t.SurfaceHover
+				border = t.Border
+			}
+
+			recBtn.Background(bg).Border(borderW, border).Transition(colorTransition).
+				OnClick(func() {
+					a.startSeqPasteHotkeyRecording()
 				}).
 				Children(func() {
 					ui.Text(c, labelText).FontSize(14).FontWeight(500).TextColor(fg)

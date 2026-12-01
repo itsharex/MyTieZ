@@ -2585,3 +2585,227 @@ func SettingsPlainPasteNeedMod() string { return In(i18n.Locale()).SettingsPlain
 func (msgs Messages) SettingsPlainPasteNeedMod() string {
 	return Catalog.Format(msgs.locale, "settingsPlainPasteNeedMod", nil)
 }
+
+// SettingsCopyRules says "复制规则"
+// in the language the app shows.
+func SettingsCopyRules() string { return In(i18n.Locale()).SettingsCopyRules() }
+
+// SettingsCopyRules says "复制规则"
+// in the language of msgs.
+func (msgs Messages) SettingsCopyRules() string {
+	return Catalog.Format(msgs.locale, "settingsCopyRules", nil)
+}
+
+// SettingsCopyRulesDesc says "按来源应用忽略记录，或在入库前自动正则清洗文本"
+// in the language the app shows.
+func SettingsCopyRulesDesc() string { return In(i18n.Locale()).SettingsCopyRulesDesc() }
+
+// SettingsCopyRulesDesc says "按来源应用忽略记录，或在入库前自动正则清洗文本"
+// in the language of msgs.
+func (msgs Messages) SettingsCopyRulesDesc() string {
+	return Catalog.Format(msgs.locale, "settingsCopyRulesDesc", nil)
+}
+
+// SettingsCopyAppRules says "应用规则（黑名单 / 清洗）"
+// in the language the app shows.
+func SettingsCopyAppRules() string { return In(i18n.Locale()).SettingsCopyAppRules() }
+
+// SettingsCopyAppRules says "应用规则（黑名单 / 清洗）"
+// in the language of msgs.
+func (msgs Messages) SettingsCopyAppRules() string {
+	return Catalog.Format(msgs.locale, "settingsCopyAppRules", nil)
+}
+
+// SettingsCopyAppRulesDesc says "按程序路径或进程名匹配来源应用，设为「不记录」将跳过该应用的全部内容"
+// in the language the app shows.
+func SettingsCopyAppRulesDesc() string { return In(i18n.Locale()).SettingsCopyAppRulesDesc() }
+
+// SettingsCopyAppRulesDesc says "按程序路径或进程名匹配来源应用，设为「不记录」将跳过该应用的全部内容"
+// in the language of msgs.
+func (msgs Messages) SettingsCopyAppRulesDesc() string {
+	return Catalog.Format(msgs.locale, "settingsCopyAppRulesDesc", nil)
+}
+
+// SettingsCopyAppInputPlaceholder says "输入进程名，如 KeePass.exe"
+// in the language the app shows.
+func SettingsCopyAppInputPlaceholder() string {
+	return In(i18n.Locale()).SettingsCopyAppInputPlaceholder()
+}
+
+// SettingsCopyAppInputPlaceholder says "输入进程名，如 KeePass.exe"
+// in the language of msgs.
+func (msgs Messages) SettingsCopyAppInputPlaceholder() string {
+	return Catalog.Format(msgs.locale, "settingsCopyAppInputPlaceholder", nil)
+}
+
+// SettingsCopyAppInputLabel says "来源应用名称"
+// in the language the app shows.
+func SettingsCopyAppInputLabel() string { return In(i18n.Locale()).SettingsCopyAppInputLabel() }
+
+// SettingsCopyAppInputLabel says "来源应用名称"
+// in the language of msgs.
+func (msgs Messages) SettingsCopyAppInputLabel() string {
+	return Catalog.Format(msgs.locale, "settingsCopyAppInputLabel", nil)
+}
+
+// SettingsCopyAppAddBtn says "添加"
+// in the language the app shows.
+func SettingsCopyAppAddBtn() string { return In(i18n.Locale()).SettingsCopyAppAddBtn() }
+
+// SettingsCopyAppAddBtn says "添加"
+// in the language of msgs.
+func (msgs Messages) SettingsCopyAppAddBtn() string {
+	return Catalog.Format(msgs.locale, "settingsCopyAppAddBtn", nil)
+}
+
+// SettingsCopyAppPickBtn says "选择程序"
+// in the language the app shows.
+func SettingsCopyAppPickBtn() string { return In(i18n.Locale()).SettingsCopyAppPickBtn() }
+
+// SettingsCopyAppPickBtn says "选择程序"
+// in the language of msgs.
+func (msgs Messages) SettingsCopyAppPickBtn() string {
+	return Catalog.Format(msgs.locale, "settingsCopyAppPickBtn", nil)
+}
+
+// SettingsCopyAppPickTitle says "选择来源应用程序"
+// in the language the app shows.
+func SettingsCopyAppPickTitle() string { return In(i18n.Locale()).SettingsCopyAppPickTitle() }
+
+// SettingsCopyAppPickTitle says "选择来源应用程序"
+// in the language of msgs.
+func (msgs Messages) SettingsCopyAppPickTitle() string {
+	return Catalog.Format(msgs.locale, "settingsCopyAppPickTitle", nil)
+}
+
+// SettingsCopyAppPresetPwdMgr says "添加常见密码管理器"
+// in the language the app shows.
+func SettingsCopyAppPresetPwdMgr() string { return In(i18n.Locale()).SettingsCopyAppPresetPwdMgr() }
+
+// SettingsCopyAppPresetPwdMgr says "添加常见密码管理器"
+// in the language of msgs.
+func (msgs Messages) SettingsCopyAppPresetPwdMgr() string {
+	return Catalog.Format(msgs.locale, "settingsCopyAppPresetPwdMgr", nil)
+}
+
+// SettingsCopyAppEmpty says "暂无应用规则，可输入进程名或选择程序添加"
+// in the language the app shows.
+func SettingsCopyAppEmpty() string { return In(i18n.Locale()).SettingsCopyAppEmpty() }
+
+// SettingsCopyAppEmpty says "暂无应用规则，可输入进程名或选择程序添加"
+// in the language of msgs.
+func (msgs Messages) SettingsCopyAppEmpty() string {
+	return Catalog.Format(msgs.locale, "settingsCopyAppEmpty", nil)
+}
+
+// SettingsCopyAppToggleA11y says "启用或停用 {app} 规则"
+// in the language the app shows.
+func SettingsCopyAppToggleA11y(app string) string {
+	return In(i18n.Locale()).SettingsCopyAppToggleA11y(app)
+}
+
+// SettingsCopyAppToggleA11y says "启用或停用 {app} 规则"
+// in the language of msgs.
+func (msgs Messages) SettingsCopyAppToggleA11y(app string) string {
+	return Catalog.Format(msgs.locale, "settingsCopyAppToggleA11y", map[string]any{"app": app})
+}
+
+// SettingsCopyActionIgnore says "不记录"
+// in the language the app shows.
+func SettingsCopyActionIgnore() string { return In(i18n.Locale()).SettingsCopyActionIgnore() }
+
+// SettingsCopyActionIgnore says "不记录"
+// in the language of msgs.
+func (msgs Messages) SettingsCopyActionIgnore() string {
+	return Catalog.Format(msgs.locale, "settingsCopyActionIgnore", nil)
+}
+
+// SettingsCopyActionClean says "清洗文本"
+// in the language the app shows.
+func SettingsCopyActionClean() string { return In(i18n.Locale()).SettingsCopyActionClean() }
+
+// SettingsCopyActionClean says "清洗文本"
+// in the language of msgs.
+func (msgs Messages) SettingsCopyActionClean() string {
+	return Catalog.Format(msgs.locale, "settingsCopyActionClean", nil)
+}
+
+// SettingsCopyActionToggleA11y says "切换 {app} 的处理方式"
+// in the language the app shows.
+func SettingsCopyActionToggleA11y(app string) string {
+	return In(i18n.Locale()).SettingsCopyActionToggleA11y(app)
+}
+
+// SettingsCopyActionToggleA11y says "切换 {app} 的处理方式"
+// in the language of msgs.
+func (msgs Messages) SettingsCopyActionToggleA11y(app string) string {
+	return Catalog.Format(msgs.locale, "settingsCopyActionToggleA11y", map[string]any{"app": app})
+}
+
+// SettingsCopyAppDeleteA11y says "删除 {app} 规则"
+// in the language the app shows.
+func SettingsCopyAppDeleteA11y(app string) string {
+	return In(i18n.Locale()).SettingsCopyAppDeleteA11y(app)
+}
+
+// SettingsCopyAppDeleteA11y says "删除 {app} 规则"
+// in the language of msgs.
+func (msgs Messages) SettingsCopyAppDeleteA11y(app string) string {
+	return Catalog.Format(msgs.locale, "settingsCopyAppDeleteA11y", map[string]any{"app": app})
+}
+
+// SettingsCopyAppCleanupA11y says "{app} 专属清洗规则"
+// in the language the app shows.
+func SettingsCopyAppCleanupA11y(app string) string {
+	return In(i18n.Locale()).SettingsCopyAppCleanupA11y(app)
+}
+
+// SettingsCopyAppCleanupA11y says "{app} 专属清洗规则"
+// in the language of msgs.
+func (msgs Messages) SettingsCopyAppCleanupA11y(app string) string {
+	return Catalog.Format(msgs.locale, "settingsCopyAppCleanupA11y", map[string]any{"app": app})
+}
+
+// SettingsCopyCleanupRules says "全局文本清洗规则"
+// in the language the app shows.
+func SettingsCopyCleanupRules() string { return In(i18n.Locale()).SettingsCopyCleanupRules() }
+
+// SettingsCopyCleanupRules says "全局文本清洗规则"
+// in the language of msgs.
+func (msgs Messages) SettingsCopyCleanupRules() string {
+	return Catalog.Format(msgs.locale, "settingsCopyCleanupRules", nil)
+}
+
+// SettingsCopyCleanupRulesDesc says "每行一条：正则 => 替换文本（# 开头注释，支持 $1、\\n、\\t）"
+// in the language the app shows.
+func SettingsCopyCleanupRulesDesc() string { return In(i18n.Locale()).SettingsCopyCleanupRulesDesc() }
+
+// SettingsCopyCleanupRulesDesc says "每行一条：正则 => 替换文本（# 开头注释，支持 $1、\\n、\\t）"
+// in the language of msgs.
+func (msgs Messages) SettingsCopyCleanupRulesDesc() string {
+	return Catalog.Format(msgs.locale, "settingsCopyCleanupRulesDesc", nil)
+}
+
+// SettingsCopyCleanupPlaceholder says "例如：([?&])utm_[^=&]+=[^&]* => \n(?i)(token\\s*[:=]\\s*)\\S+ => $1[REDACTED]"
+// in the language the app shows.
+func SettingsCopyCleanupPlaceholder() string {
+	return In(i18n.Locale()).SettingsCopyCleanupPlaceholder()
+}
+
+// SettingsCopyCleanupPlaceholder says "例如：([?&])utm_[^=&]+=[^&]* => \n(?i)(token\\s*[:=]\\s*)\\S+ => $1[REDACTED]"
+// in the language of msgs.
+func (msgs Messages) SettingsCopyCleanupPlaceholder() string {
+	return Catalog.Format(msgs.locale, "settingsCopyCleanupPlaceholder", nil)
+}
+
+// SettingsCopyCleanupInvalid says "第 {lines} 行清洗规则无效，已自动忽略"
+// in the language the app shows.
+func SettingsCopyCleanupInvalid(lines string) string {
+	return In(i18n.Locale()).SettingsCopyCleanupInvalid(lines)
+}
+
+// SettingsCopyCleanupInvalid says "第 {lines} 行清洗规则无效，已自动忽略"
+// in the language of msgs.
+func (msgs Messages) SettingsCopyCleanupInvalid(lines string) string {
+	return Catalog.Format(msgs.locale, "settingsCopyCleanupInvalid", map[string]any{"lines": lines})
+}

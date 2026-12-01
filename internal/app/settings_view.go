@@ -22,11 +22,13 @@ type settingsGroupExpanded struct {
 	openApps       bool
 	appearance     bool
 	data           bool
-	privacyKinds   bool
-	privacyRules   bool
-	privacyMasking bool
-	accentPicker   bool
-	fontPicker     bool
+	privacyKinds     bool
+	privacyRules     bool
+	privacyMasking   bool
+	copyRulesApps    bool
+	copyRulesCleanup bool
+	accentPicker     bool
+	fontPicker       bool
 }
 
 func (a *clipApp) closeSettings() {
@@ -37,6 +39,9 @@ func (a *clipApp) closeSettings() {
 	a.expanded.privacyKinds = false
 	a.expanded.privacyRules = false
 	a.expanded.privacyMasking = false
+	a.expanded.copyRulesApps = false
+	a.expanded.copyRulesCleanup = false
+	a.copyRuleAppInput = ""
 	a.settingsScroll = ui.ScrollState{}
 	a.fontQuery = ""
 	a.confirmClearAllOpen = false
@@ -179,6 +184,7 @@ func (a *clipApp) settingsView(c *ui.Context) {
 						a.persistSettings()
 					})
 					a.renderPrivacySettings(c, msgs)
+					a.renderCopyRulesSettings(c, msgs)
 					a.renderPasteMethodGroup(c, msgs)
 					a.renderChoiceGroup(c, msgs.SettingsQuickPaste(), []choiceOption{
 						{label: msgs.SettingsQuickPasteOff(), a11y: msgs.SettingsQuickPasteOffA11y(), active: a.settings.QuickPasteModifier == "none", onClick: func() { a.setQuickPasteModifier("none") }},

@@ -298,5 +298,51 @@
   "settingsPlainPasteDescRecording": "请按下新的快捷键，按 Backspace 关闭，Esc 取消",
   "settingsPlainPasteRecA11y": "录制纯文本粘贴快捷键",
   "settingsPlainPasteResetA11y": "恢复默认纯文本粘贴快捷键",
-  "settingsPlainPasteNeedMod": "请使用 Ctrl/Alt 组合、Shift+Enter 或 F1~F12"
+  "settingsPlainPasteNeedMod": "请使用 Ctrl/Alt 组合、Shift+Enter 或 F1~F12",
+  "settingsCopyRules": "复制规则",
+  "settingsCopyRulesDesc": "按来源应用忽略记录，或在入库前自动正则清洗文本",
+  "settingsCopyAppRules": "应用规则（黑名单 / 清洗）",
+  "settingsCopyAppRulesDesc": "按程序路径或进程名匹配来源应用，设为「不记录」将跳过该应用的全部内容",
+  "settingsCopyAppInputPlaceholder": "输入进程名，如 KeePass.exe",
+  "settingsCopyAppInputLabel": "来源应用名称",
+  "settingsCopyAppAddBtn": "添加",
+  "settingsCopyAppPickBtn": "选择程序",
+  "settingsCopyAppPickTitle": "选择来源应用程序",
+  "settingsCopyAppPresetPwdMgr": "添加常见密码管理器",
+  "settingsCopyAppEmpty": "暂无应用规则，可输入进程名或选择程序添加",
+  "settingsCopyAppToggleA11y": "启用或停用 {app} 规则",
+  "@settingsCopyAppToggleA11y": {
+    "placeholders": {
+      "app": { "type": "String" }
+    }
+  },
+  "settingsCopyActionIgnore": "不记录",
+  "settingsCopyActionClean": "清洗文本",
+  "settingsCopyActionToggleA11y": "切换 {app} 的处理方式",
+  "@settingsCopyActionToggleA11y": {
+    "placeholders": {
+      "app": { "type": "String" }
+    }
+  },
+  "settingsCopyAppDeleteA11y": "删除 {app} 规则",
+  "@settingsCopyAppDeleteA11y": {
+    "placeholders": {
+      "app": { "type": "String" }
+    }
+  },
+  "settingsCopyAppCleanupA11y": "{app} 专属清洗规则",
+  "@settingsCopyAppCleanupA11y": {
+    "placeholders": {
+      "app": { "type": "String" }
+    }
+  },
+  "settingsCopyCleanupRules": "全局文本清洗规则",
+  "settingsCopyCleanupRulesDesc": "每行一条：正则 => 替换文本（# 开头注释，支持 $1、\\n、\\t）",
+  "settingsCopyCleanupPlaceholder": "例如：([?&])utm_[^=&]+=[^&]* => \n(?i)(token\\s*[:=]\\s*)\\S+ => $1[REDACTED]",
+  "settingsCopyCleanupInvalid": "第 {lines} 行清洗规则无效，已自动忽略",
+  "@settingsCopyCleanupInvalid": {
+    "placeholders": {
+      "lines": { "type": "String" }
+    }
+  }
 }

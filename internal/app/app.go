@@ -125,6 +125,8 @@ type clipApp struct {
 	fontQuery           string
 	systemFonts         []ui.FontFamily
 	systemFontsLoaded   bool
+	copyRuleAppInput    string
+	copyRuleAppHandle   ui.Handle
 	recordingHotkey     bool
 	recordingTarget     string // "" | "global" | "plain_paste"
 	hotkeyFocusPending  bool

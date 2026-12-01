@@ -28,12 +28,15 @@ type Settings struct {
 	PasteMethod              string   `json:"paste_method"`         // "shift_insert" | "ctrl_v" | "game_mode"
 	QuickPasteModifier       string   `json:"quick_paste_modifier"` // "none" | "alt" | "ctrl"
 	PlainPasteShortcut       string   `json:"plain_paste_shortcut"` // e.g. "Shift+Enter" (panel-only)
-	PrivacyProtection        bool     `json:"privacy_protection"`
-	PrivacyKinds             []string `json:"privacy_kinds"`
-	PrivacyCustomRules       string   `json:"privacy_custom_rules"`
-	SensitiveMaskPrefix      int      `json:"sensitive_mask_prefix"`
-	SensitiveMaskSuffix      int      `json:"sensitive_mask_suffix"`
-	SensitiveMaskEmailDomain bool     `json:"sensitive_mask_email_domain"`
+	PrivacyProtection        bool          `json:"privacy_protection"`
+	PrivacyKinds             []string      `json:"privacy_kinds"`
+	PrivacyCustomRules       string        `json:"privacy_custom_rules"`
+	SensitiveMaskPrefix      int           `json:"sensitive_mask_prefix"`
+	SensitiveMaskSuffix      int           `json:"sensitive_mask_suffix"`
+	SensitiveMaskEmailDomain bool          `json:"sensitive_mask_email_domain"`
+	CopyRulesEnabled         bool          `json:"copy_rules_enabled"`
+	CleanupRules             string        `json:"cleanup_rules"`
+	AppCopyRules             []AppCopyRule `json:"app_copy_rules"`
 	ColorMode                string   `json:"color_mode"`    // "system" | "light" | "dark"
 	BackdropMode             string   `json:"backdrop_mode"` // "solid" | "mica" | "mica_alt" | "acrylic_base" | "acrylic"
 	AccentColor              string   `json:"accent_color"`  // "" (default blue) or "#rrggbb"
@@ -136,6 +139,7 @@ func (s *Store) LoadSettings() (Settings, error) {
 	if cfg.PrivacyKinds == nil {
 		cfg.PrivacyKinds = DefaultPrivacyKinds()
 	}
+	cfg.AppCopyRules = NormalizeAppCopyRules(cfg.AppCopyRules)
 	cfg.SensitiveMaskPrefix = max(0, min(cfg.SensitiveMaskPrefix, 12))
 	cfg.SensitiveMaskSuffix = max(0, min(cfg.SensitiveMaskSuffix, 12))
 	if cfg.Hotkey == "" {

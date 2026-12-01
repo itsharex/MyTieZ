@@ -484,6 +484,15 @@ func (a *clipApp) onClipboardChanged() {
 	}
 
 	sourceApp, sourcePath := sys.CaptureClipboardSource()
+	ignoredSource, appCleanupRaws := store.EvaluateCopySource(
+		a.settings.CopyRulesEnabled,
+		a.settings.AppCopyRules,
+		sourceApp,
+		sourcePath,
+	)
+	if ignoredSource {
+		return
+	}
 	opts := store.SaveOptions{
 		Deduplicate: a.settings.Deduplicate,
 		MaxHistory:  a.settings.MaxHistory,
@@ -540,6 +549,16 @@ func (a *clipApp) onClipboardChanged() {
 		if a.shouldIgnore(h) {
 			return
 		}
+		if a.settings.CopyRulesEnabled {
+			var skip bool
+			text, htmlStr, skip = a.applyCopyRulesToText(text, htmlStr, appCleanupRaws)
+			if skip {
+				return
+			}
+			if cleanedHash := store.TextContentHash(text, htmlStr); cleanedHash != h && a.shouldIgnore(cleanedHash) {
+				return
+			}
+		}
 		opts.HTML = htmlStr
 		snap := privacySnapshot{
 			enabled:     a.settings.PrivacyProtection,
@@ -580,6 +599,18 @@ func (a *clipApp) saveTextWithPrivacySnapshot(text string, opts store.SaveOption
 		opts.Tags = append(opts.Tags, store.SensitiveTag)
 	}
 	return a.store.SaveText(text, opts)
+}
+
+func (a *clipApp) applyCopyRulesToText(text, htmlStr string, appCleanupRaws []string) (outText, outHTML string, skip bool) {
+	cleaned, changed := store.ApplyCleanupRules(text, a.settings.CleanupRules, appCleanupRaws...)
+	if !changed {
+		return text, htmlStr, false
+	}
+	if strings.TrimSpace(cleaned) == "" {
+		return "", "", true
+	}
+	// 文本已被清洗规则改写时丢弃原 HTML，避免带格式粘贴把已清除的敏感或追踪信息带回
+	return cleaned, "", false
 }
 
 func (a *clipApp) shouldIgnore(h string) bool {

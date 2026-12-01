@@ -240,6 +240,30 @@ func (a *clipApp) floatingSurface(c *ui.Context, t *ui.Theme) ui.Color {
 	return myTiezLightTheme.Surface.Alpha(0.94)
 }
 
+func (a *clipApp) attachTooltip(c *ui.Context, anchor ui.Element, tip string) {
+	if tip == "" {
+		return
+	}
+	ui.TooltipBase(c, anchor, func(el ui.Element) {
+		t := c.Theme()
+		var bg, border ui.Color
+		if t.Dark {
+			bg = myTiezDarkTheme.Surface.Mix(t.Accent, 0.16)
+			border = t.Accent.Alpha(0.36)
+		} else {
+			bg = myTiezLightTheme.Surface.Mix(t.Accent, 0.08)
+			border = t.Accent.Alpha(0.28)
+		}
+		el.Padding(5, 10).Radius(10).MaxWidth(240).
+			Background(bg).
+			Border(1, border).
+			Shadow(0, 4, 14, 0, ui.RGBA(0, 0, 0, shadowAlpha(t, 0.08, 0.30))).
+			Children(func() {
+				ui.Text(c, tip).FontSize(13).FontWeight(500).TextColor(t.Text).Wrap()
+			})
+	})
+}
+
 var applyThemeSourceFn = func(source mygo.ThemeSource) {
 	if mygo.App.IsReady() {
 		mygo.Theme.SetSource(source)

@@ -24,7 +24,8 @@ const (
 
 func (a *clipApp) renderHeaderIconBtn(c *ui.Context, icon *ui.SVG, label string, active, danger bool, onClick func()) {
 	t := c.Theme()
-	btn := ui.ButtonBase(c).Size(headerBtnSize, headerBtnSize).Center().Radius(headerBtnRadius).Label(label).Tooltip(label)
+	btn := ui.ButtonBase(c).Size(headerBtnSize, headerBtnSize).Center().Radius(headerBtnRadius).Label(label)
+	a.attachTooltip(c, btn, label)
 	bg := t.Surface
 	border := t.Border
 	fg := t.Text
@@ -696,7 +697,8 @@ func (a *clipApp) renderScrollTopButton(c *ui.Context, t *ui.Theme) {
 	scrollTopLabel := locales.In(c.Locale()).ScrollTop()
 	btn := ui.ButtonBase(c.Key("scroll-top-btn")).
 		Absolute().Right(16).Bottom(16).ZIndex(20).
-		Size(34, 34).Center().Radius(17).Label(scrollTopLabel).Tooltip(scrollTopLabel)
+		Size(34, 34).Center().Radius(17).Label(scrollTopLabel)
+	a.attachTooltip(c, btn, scrollTopLabel)
 	bg := a.floatingSurface(c, t)
 	fg := t.Text
 	if btn.Hovered() {
@@ -796,7 +798,8 @@ func (a *clipApp) handleListWheel(ev ui.InputEvent) bool {
 
 func (a *clipApp) renderCardActionBtn(c *ui.Context, icon *ui.SVG, label string, active bool, onClick func()) {
 	t := c.Theme()
-	btn := ui.ButtonBase(c).Size(cardActionSize, cardActionSize).Center().Radius(cardActionSize / 2).Label(label).Tooltip(label)
+	btn := ui.ButtonBase(c).Size(cardActionSize, cardActionSize).Center().Radius(cardActionSize / 2).Label(label)
+	a.attachTooltip(c, btn, label)
 	bg := t.Surface
 	border := t.Border
 	fg := t.Text.Mix(t.TextMuted, 0.55)

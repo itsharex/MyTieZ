@@ -461,7 +461,8 @@ func (a *clipApp) renderFileOpenMenuBtn(c *ui.Context, item store.ClipItem, acti
 	label := msgs.CardActionOpenFiles()
 	btn := ui.ButtonBase(c.Key("file-open-menu")).
 		Size(cardActionSize, cardActionSize).Center().Radius(cardActionSize / 2).
-		Label(label).Tooltip(label)
+		Label(label)
+	a.attachTooltip(c, btn, label)
 	bg := t.Surface
 	border := t.Border
 	fg := t.Text.Mix(t.TextMuted, 0.55)

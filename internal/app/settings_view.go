@@ -707,7 +707,8 @@ func (a *clipApp) renderAccentColorSection(c *ui.Context, msgs locales.Messages)
 				item := preset
 				selected := curHex == item.hex
 				btn := ui.ButtonBase(c).Size(28, 28).Radius(14).Center().
-					Label(item.a11y).Tooltip(item.a11y)
+					Label(item.a11y)
+				a.attachTooltip(c, btn, item.a11y)
 				ringColor := ui.Transparent
 				if selected {
 					ringColor = t.Text
@@ -726,7 +727,8 @@ func (a *clipApp) renderAccentColorSection(c *ui.Context, msgs locales.Messages)
 
 			// 第 8 个：彩虹渐变圆点（仅自定义非预设色时显示高亮白圈，避免出现双圈）
 			customBtn := ui.ButtonBase(c).Size(28, 28).Radius(14).Center().
-				Label(msgs.SettingsAccentCustom()).Tooltip(msgs.SettingsAccentCustom())
+				Label(msgs.SettingsAccentCustom())
+			a.attachTooltip(c, customBtn, msgs.SettingsAccentCustom())
 			customRing := ui.Transparent
 			if !isPreset {
 				customRing = t.Text
@@ -806,7 +808,8 @@ func (a *clipApp) renderHelpTooltip(c *ui.Context, tip string) {
 		return
 	}
 	t := c.Theme()
-	badge := ui.Box(c).Size(18, 18).Shrink(0).Center().Radius(9).Role(ui.RoleImage).Tooltip(tip)
+	badge := ui.Box(c).Size(18, 18).Shrink(0).Center().Radius(9).Role(ui.RoleImage).Description(tip)
+	a.attachTooltip(c, badge, tip)
 	fg := t.TextMuted
 	if badge.Hovered() {
 		fg = t.Text
@@ -917,7 +920,8 @@ func (a *clipApp) renderChoicePill(c *ui.Context, text, a11yLabel, tooltip strin
 	t := c.Theme()
 	pill := ui.ButtonBase(c).Grow(1).Shrink(0).Padding(0, 12).Height(32).Center().Radius(radiusGroup).Label(a11yLabel)
 	if tooltip != "" {
-		pill.Tooltip(tooltip)
+		pill.Description(tooltip)
+		a.attachTooltip(c, pill, tooltip)
 	}
 	bg, border, fg := t.Surface, t.Border.Alpha(0.65), t.Text
 	if active {
@@ -979,7 +983,13 @@ func (a *clipApp) renderOpenAppRow(c *ui.Context, title string, target *string) 
 
 func (a *clipApp) renderSettingIconBtn(c *ui.Context, icon *ui.SVG, a11y, tooltip string, onClick func()) {
 	t := c.Theme()
-	btn := ui.ButtonBase(c).Size(pillHeight, pillHeight).Radius(radiusGroup).Center().Label(a11y).Tooltip(tooltip)
+	btn := ui.ButtonBase(c).Size(pillHeight, pillHeight).Radius(radiusGroup).Center().Label(a11y)
+	if tooltip != "" {
+		if tooltip != a11y {
+			btn.Description(tooltip)
+		}
+		a.attachTooltip(c, btn, tooltip)
+	}
 	fg := t.TextMuted
 	if btn.Hovered() {
 		fg = t.Text

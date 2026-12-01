@@ -25,9 +25,10 @@ type Settings struct {
 	ClickCopyOnly            bool     `json:"click_copy_only"`
 	MoveToTopOnPaste         bool     `json:"move_to_top_on_paste"`
 	DeleteAfterPaste         bool     `json:"delete_after_paste"`
-	PasteMethod              string   `json:"paste_method"`         // "shift_insert" | "ctrl_v" | "game_mode"
-	QuickPasteModifier       string   `json:"quick_paste_modifier"` // "none" | "alt" | "ctrl"
-	PlainPasteShortcut       string   `json:"plain_paste_shortcut"` // e.g. "Shift+Enter" (panel-only)
+	PasteMethod              string        `json:"paste_method"`              // "auto" | "shift_insert" | "ctrl_v" | "game_mode"
+	QuickPasteModifier       string        `json:"quick_paste_modifier"`      // "none" | "alt" | "ctrl"
+	PlainPasteShortcut       string        `json:"plain_paste_shortcut"`      // e.g. "Shift+Enter" (panel-only)
+	GlobalPlainPasteHotkey   string        `json:"global_plain_paste_hotkey"` // e.g. "Ctrl+Shift+V" (global, ""=disabled)
 	PrivacyProtection        bool          `json:"privacy_protection"`
 	PrivacyKinds             []string      `json:"privacy_kinds"`
 	PrivacyCustomRules       string        `json:"privacy_custom_rules"`
@@ -71,7 +72,7 @@ func DefaultSettings() Settings {
 		ClickCopyOnly:       false,
 		MoveToTopOnPaste:    true,
 		DeleteAfterPaste:    false,
-		PasteMethod:         "shift_insert",
+		PasteMethod:         "auto",
 		QuickPasteModifier:  "none",
 		PlainPasteShortcut:  "Shift+Enter",
 		PrivacyProtection:   true,
@@ -130,9 +131,12 @@ func (s *Store) LoadSettings() (Settings, error) {
 	}
 	cfg.AccentColor = NormalizeHexColor(cfg.AccentColor)
 	cfg.FontFamily = strings.TrimSpace(cfg.FontFamily)
-	if cfg.PasteMethod != "shift_insert" && cfg.PasteMethod != "ctrl_v" && cfg.PasteMethod != "game_mode" {
-		cfg.PasteMethod = "shift_insert"
+	switch cfg.PasteMethod {
+	case "auto", "shift_insert", "ctrl_v", "game_mode":
+	default:
+		cfg.PasteMethod = "auto"
 	}
+	cfg.GlobalPlainPasteHotkey = strings.TrimSpace(cfg.GlobalPlainPasteHotkey)
 	if cfg.QuickPasteModifier != "none" && cfg.QuickPasteModifier != "alt" && cfg.QuickPasteModifier != "ctrl" {
 		cfg.QuickPasteModifier = "none"
 	}

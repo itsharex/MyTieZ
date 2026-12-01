@@ -119,6 +119,10 @@ func (a *clipApp) setupTray() {
 	mygo.App.OnWillQuit(func(*mygo.QuitEvent) {
 		sys.CancelGameModePaste()
 		sys.StopGlobalHotkeyHook()
+		if a.globalPlainShortcut != "" && mygo.App.IsReady() {
+			mygo.GlobalShortcut.Unregister(a.globalPlainShortcut)
+			a.globalPlainShortcut = ""
+		}
 		a.stopOutsideClickWatch()
 		a.stopKeyRouting()
 		a.stopEdgeDocking()

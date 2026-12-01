@@ -3,6 +3,7 @@
 package sys
 
 import (
+	"os"
 	"sync/atomic"
 	"time"
 	"unicode/utf16"
@@ -88,18 +89,39 @@ func CancelGameModePaste() {
 }
 
 // SendPasteWith simulates pasting into the currently focused window using the
-// specified method ("shift_insert", "ctrl_v", or "game_mode").
+// specified method ("auto", "shift_insert", "ctrl_v", "ctrl_shift_v", or "game_mode").
 func SendPasteWith(method, text string, isTextKind bool) error {
 	seq := gameModeSeq.Add(1)
 	releaseModifiers()
 	time.Sleep(50 * time.Millisecond)
 
 	effective := method
+	if effective == "auto" {
+		effective = ResolveAutoPasteMethod(foregroundProcessName())
+	}
 	if effective == "game_mode" && (!isTextKind || text == "") {
 		effective = "ctrl_v"
 	}
 
 	switch effective {
+	case "ctrl_shift_v":
+		ctrlScan := scanCode(vkControl)
+		shiftScan := scanCode(vkShift)
+		vScan := scanCode(vkV)
+		if err := sendInputs(
+			inputStruct{inputType: inputKeyboard, ki: keyboardInput{wScan: ctrlScan, dwFlags: keyeventfScancode}},
+			inputStruct{inputType: inputKeyboard, ki: keyboardInput{wScan: shiftScan, dwFlags: keyeventfScancode}},
+			inputStruct{inputType: inputKeyboard, ki: keyboardInput{wScan: vScan, dwFlags: keyeventfScancode}},
+		); err != nil {
+			return err
+		}
+		time.Sleep(50 * time.Millisecond)
+		return sendInputs(
+			inputStruct{inputType: inputKeyboard, ki: keyboardInput{wScan: vScan, dwFlags: keyeventfScancode | keyeventfKeyUp}},
+			inputStruct{inputType: inputKeyboard, ki: keyboardInput{wScan: shiftScan, dwFlags: keyeventfScancode | keyeventfKeyUp}},
+			inputStruct{inputType: inputKeyboard, ki: keyboardInput{wScan: ctrlScan, dwFlags: keyeventfScancode | keyeventfKeyUp}},
+		)
+
 	case "ctrl_v":
 		ctrlScan := scanCode(vkControl)
 		vScan := scanCode(vkV)
@@ -143,6 +165,15 @@ func SendPasteWith(method, text string, isTextKind bool) error {
 			inputStruct{inputType: inputKeyboard, ki: keyboardInput{wVk: vkShift, wScan: shiftScan, dwFlags: keyeventfKeyUp | keyeventfScancode}},
 		)
 	}
+}
+
+func foregroundProcessName() string {
+	hwnd, _, _ := procGetForegroundWindow.Call()
+	if hwnd == 0 {
+		return ""
+	}
+	name, _ := resolveWindowProcess(hwnd, uint32(os.Getpid()), false)
+	return name
 }
 
 func sendGameModeText(text string, seq uint64) error {

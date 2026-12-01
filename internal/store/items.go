@@ -237,6 +237,17 @@ FROM clip_items WHERE id = ?
 	return scanItem(row)
 }
 
+// LatestItem returns the most recently updated clipboard item regardless of pin state.
+func (s *Store) LatestItem() (ClipItem, error) {
+	row := s.db.QueryRow(`
+SELECT id, kind, content_hash, text_content, html_content, image_path, files_json, preview, source_app, source_path, byte_size, pinned, tags_json, created_at, updated_at
+FROM clip_items
+ORDER BY updated_at DESC, id DESC
+LIMIT 1
+`)
+	return scanItem(row)
+}
+
 func (s *Store) List(query string, kind ClipKind, limit int) ([]ClipItem, error) {
 	return s.listItems(query, kind, limit, false)
 }

@@ -132,3 +132,64 @@ func TestPlainPasteShortcutRecordingAndValidation(t *testing.T) {
 		t.Fatalf("expected reset to restore Shift+Enter, got %q", a.settings.PlainPasteShortcut)
 	}
 }
+
+func TestGlobalPlainPasteHotkeyAndLatestItem(t *testing.T) {
+	writes := stubWriteClipItem(t)
+	st, err := store.OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	pinned, err := st.SaveText("pinned old item", store.SaveOptions{Deduplicate: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.TogglePin(pinned.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.SaveText("latest rich item", store.SaveOptions{
+		Deduplicate: true,
+		HTML:        "<p><b>latest</b> rich item</p>",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	a := newClipApp(st, nil)
+	a.settings.ClickCopyOnly = true
+	a.reload()
+
+	// When panel is hidden (nil in unit test), global plain paste must pick the
+	// most recently updated item (not the older pinned item) and strip HTML.
+	a.pasteLatestPlainTextGlobal()
+	if len(*writes) != 1 || !(*writes)[0].plainText || (*writes)[0].item.Text != "latest rich item" {
+		t.Fatalf("expected latest rich item written as plain text, got %+v", *writes)
+	}
+
+	// Recording global plain paste hotkey: reject conflict with main hotkey.
+	a.settings.Hotkey = "Alt+V"
+	a.shortcut = "Alt+V"
+	a.startGlobalPlainHotkeyRecording()
+	a.handleHotkeyInput(ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyV, Mods: ui.Alt})
+	if a.settings.GlobalPlainPasteHotkey != "" {
+		t.Fatalf("expected conflicting Alt+V rejected, got %q", a.settings.GlobalPlainPasteHotkey)
+	}
+
+	// Valid combo Ctrl+Shift+V succeeds, then Backspace disables it.
+	a.startGlobalPlainHotkeyRecording()
+	a.handleHotkeyInput(ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyV, Mods: ui.Ctrl | ui.Shift})
+	if a.recordingHotkey || a.settings.GlobalPlainPasteHotkey != "Ctrl+Shift+V" {
+		t.Fatalf("expected Ctrl+Shift+V saved, recording=%v got=%q", a.recordingHotkey, a.settings.GlobalPlainPasteHotkey)
+	}
+	a.startGlobalPlainHotkeyRecording()
+	a.handleHotkeyInput(ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyBackspace})
+	if a.recordingHotkey || a.settings.GlobalPlainPasteHotkey != "" {
+		t.Fatalf("expected Backspace to clear global plain paste hotkey, got %q", a.settings.GlobalPlainPasteHotkey)
+	}
+
+	// Verify settings UI renders with Auto paste method and global plain paste recorder.
+	a.showSettings = true
+	a.expanded.clipboard = true
+	tt := ui.NewTester(a.view, panelWidth, 1400)
+	tt.Frame()
+}

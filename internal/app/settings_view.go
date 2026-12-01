@@ -192,6 +192,7 @@ func (a *clipApp) settingsView(c *ui.Context) {
 						{label: "Ctrl+1~9", a11y: msgs.SettingsQuickPasteCtrlA11y(), active: a.settings.QuickPasteModifier == "ctrl", onClick: func() { a.setQuickPasteModifier("ctrl") }},
 					})
 					a.renderPlainPasteShortcutRecorder(c)
+					a.renderGlobalPlainPasteHotkeyRecorder(c)
 				})
 
 				// 3. 界面设置
@@ -616,26 +617,22 @@ func (a *clipApp) togglePrivacyKind(kind string) {
 }
 
 func (a *clipApp) renderPasteMethodGroup(c *ui.Context, msgs locales.Messages) {
-	desc := msgs.SettingsPasteMethodShiftInsertDesc()
+	desc := msgs.SettingsPasteMethodAutoDesc()
 	switch a.settings.PasteMethod {
+	case "shift_insert":
+		desc = msgs.SettingsPasteMethodShiftInsertDesc()
 	case "ctrl_v":
 		desc = msgs.SettingsPasteMethodCtrlVDesc()
 	case "game_mode":
 		desc = msgs.SettingsPasteMethodGameModeDesc()
 	}
 	opts := []choiceOption{
+		{label: msgs.SettingsPasteMethodAuto(), a11y: msgs.SettingsPasteMethodAuto(), tooltip: msgs.SettingsPasteMethodAutoDesc(), active: a.settings.PasteMethod == "auto", onClick: func() { a.setPasteMethod("auto") }},
 		{label: msgs.SettingsPasteMethodShiftInsert(), a11y: msgs.SettingsPasteMethodShiftInsert(), tooltip: msgs.SettingsPasteMethodShiftInsertDesc(), active: a.settings.PasteMethod == "shift_insert", onClick: func() { a.setPasteMethod("shift_insert") }},
 		{label: msgs.SettingsPasteMethodCtrlV(), a11y: msgs.SettingsPasteMethodCtrlV(), tooltip: msgs.SettingsPasteMethodCtrlVDesc(), active: a.settings.PasteMethod == "ctrl_v", onClick: func() { a.setPasteMethod("ctrl_v") }},
 		{label: msgs.SettingsPasteMethodGameMode(), a11y: msgs.SettingsPasteMethodGameMode(), tooltip: msgs.SettingsPasteMethodGameModeDesc(), active: a.settings.PasteMethod == "game_mode", onClick: func() { a.setPasteMethod("game_mode") }},
 	}
-	ui.Column(c).FillWidth().Padding(8, 16).Gap(8).Children(func() {
-		a.renderSettingTitle(c, msgs.SettingsPasteMethod(), desc)
-		ui.Row(c).FillWidth().Gap(8).Children(func() {
-			for _, opt := range opts {
-				a.renderChoicePill(c, opt.label, opt.a11y, opt.tooltip, opt.active, opt.onClick)
-			}
-		})
-	})
+	a.renderChoiceGridWithDesc(c, msgs.SettingsPasteMethod(), desc, 2, opts)
 }
 
 func (a *clipApp) setLanguage(locale string) {
@@ -1133,6 +1130,71 @@ func (a *clipApp) renderPlainPasteShortcutRecorder(c *ui.Context) {
 			recBtn.Background(bg).Border(borderW, border).Transition(colorTransition).
 				OnClick(func() {
 					a.startPlainShortcutRecording()
+				}).
+				Children(func() {
+					ui.Text(c, labelText).FontSize(14).FontWeight(500).TextColor(fg)
+				})
+		})
+	})
+}
+
+func (a *clipApp) renderGlobalPlainPasteHotkeyRecorder(c *ui.Context) {
+	t := c.Theme()
+	msgs := locales.In(c.Locale())
+	recording := a.recordingHotkey && a.recordingTarget == recordTargetGlobalPlain
+
+	if recording && a.hotkeyFocusPending {
+		a.hotkeyFocusPending = false
+		a.globalPlainHandle.Focus(c)
+	} else if recording && !a.globalPlainHandle.Focused(c) {
+		a.cancelHotkeyRecording()
+		recording = false
+	}
+
+	desc := msgs.SettingsGlobalPlainPasteDesc()
+	if recording {
+		desc = msgs.SettingsPlainPasteDescRecording()
+	}
+
+	a.renderSettingRow(c, msgs.SettingsGlobalPlainPasteHotkey(), desc, func() {
+		ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
+			if recording {
+				a.renderSettingIconBtn(c, iconClear, msgs.SettingsHotkeyCancelA11y(), msgs.SettingsHotkeyCancel(), func() {
+					a.cancelHotkeyRecording()
+				})
+			} else if a.settings.GlobalPlainPasteHotkey != "" {
+				a.renderSettingIconBtn(c, iconClear, msgs.SettingsGlobalPlainPasteClearA11y(), msgs.SettingsQuickPasteOff(), func() {
+					a.applyGlobalPlainPasteHotkey("")
+				})
+			}
+
+			labelText := a.settings.GlobalPlainPasteHotkey
+			if labelText == "" {
+				labelText = msgs.SettingsQuickPasteOff()
+			}
+			if recording {
+				labelText = recordingHotkeyLabel(msgs, a.hotkeyMods)
+			}
+
+			recBtn := ui.ButtonBase(c.Key("global-plain-paste-recorder")).Bind(&a.globalPlainHandle).
+				Height(pillHeight).MinWidth(108).Padding(0, 12).Radius(radiusGroup).
+				Center().Label(msgs.SettingsGlobalPlainPasteRecA11y()).
+				HandleInput(a.handleHotkeyInput)
+
+			bg, border, borderW, fg := t.Surface, t.Border.Alpha(0.7), float32(1), t.Text
+			if recording {
+				bg = t.Surface.Mix(t.Accent, 0.12)
+				border = t.Accent
+				borderW = 1.5
+				fg = t.Accent
+			} else if recBtn.Hovered() {
+				bg = t.SurfaceHover
+				border = t.Border
+			}
+
+			recBtn.Background(bg).Border(borderW, border).Transition(colorTransition).
+				OnClick(func() {
+					a.startGlobalPlainHotkeyRecording()
 				}).
 				Children(func() {
 					ui.Text(c, labelText).FontSize(14).FontWeight(500).TextColor(fg)

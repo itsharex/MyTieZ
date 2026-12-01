@@ -324,6 +324,7 @@ func (a *clipApp) resetSettings() {
 		a.panel.SetSize(a.settings.WindowWidth, a.settings.WindowHeight)
 	}
 	a.syncPlainPasteShortcut()
+	a.syncGlobalPlainPasteHotkey()
 }
 
 func (a *clipApp) hydrateItem(item store.ClipItem) store.ClipItem {
@@ -361,7 +362,41 @@ func (a *clipApp) pasteSelectedWith(plainText bool) {
 	a.pasteItem(a.items[idx], plainText)
 }
 
+type pasteOptions struct {
+	plainText      bool
+	forcePaste     bool
+	fromBackground bool
+}
+
+func (a *clipApp) pasteLatestPlainTextGlobal() {
+	panelVisible := a.panel != nil && a.panel.IsVisible()
+	if panelVisible && a.selected >= 0 && a.selected < len(a.items) {
+		a.pasteItemWithOptions(a.items[a.selected], pasteOptions{
+			plainText:  true,
+			forcePaste: true,
+		})
+		return
+	}
+	if a.store == nil {
+		return
+	}
+	item, err := a.store.LatestItem()
+	if err != nil {
+		return
+	}
+	a.pasteItemWithOptions(item, pasteOptions{
+		plainText:      true,
+		forcePaste:     true,
+		fromBackground: !panelVisible,
+	})
+}
+
 func (a *clipApp) pasteItem(raw store.ClipItem, plainText bool) {
+	a.pasteItemWithOptions(raw, pasteOptions{plainText: plainText})
+}
+
+func (a *clipApp) pasteItemWithOptions(raw store.ClipItem, opts pasteOptions) {
+	plainText := opts.plainText
 	item := a.hydrateItem(raw)
 	if plainText && item.HTML != "" {
 		a.ignoreHash = store.TextContentHash(item.Text, "")
@@ -382,7 +417,8 @@ func (a *clipApp) pasteItem(raw store.ClipItem, plainText bool) {
 			a.releaseImagePasteMemory()
 		}
 	}
-	if !a.settings.ClickCopyOnly && a.settings.DeleteAfterPaste && a.store != nil {
+	copyOnly := a.settings.ClickCopyOnly && !opts.forcePaste
+	if !copyOnly && a.settings.DeleteAfterPaste && a.store != nil {
 		if err := a.store.Delete(item.ID); err != nil {
 			log.Printf("delete after paste: %v", err)
 		} else {
@@ -395,23 +431,28 @@ func (a *clipApp) pasteItem(raw store.ClipItem, plainText bool) {
 			a.reload()
 		}
 	}
-	if a.settings.ClickCopyOnly {
+	if copyOnly {
 		a.setStatus(locales.StatusCopied())
 		return
 	}
 	wasNoActivate := a.panelNoActivate
-	restoreFocus := a.winPinned && !wasNoActivate
-	if a.panel != nil && !a.winPinned {
-		a.hidePanel()
-	} else if a.winPinned && a.settings.NoFocusMode && !wasNoActivate {
-		a.setPanelNoActivate(true)
+	restoreFocus := !opts.fromBackground && a.winPinned && !wasNoActivate
+	if !opts.fromBackground {
+		if a.panel != nil && !a.winPinned {
+			a.hidePanel()
+		} else if a.winPinned && a.settings.NoFocusMode && !wasNoActivate {
+			a.setPanelNoActivate(true)
+		}
 	}
 	if mygo.App.IsReady() {
 		method := a.settings.PasteMethod
 		text := item.Text
 		isTextKind := item.Kind == store.KindText || item.Kind == store.KindRichText || item.Kind == store.KindURL || item.Kind == store.KindCode
+		fromBackground := opts.fromBackground
 		go func() {
-			if restoreFocus {
+			if fromBackground {
+				time.Sleep(30 * time.Millisecond)
+			} else if restoreFocus {
 				sys.RestoreForegroundWindow()
 				time.Sleep(70 * time.Millisecond)
 			} else if wasNoActivate {

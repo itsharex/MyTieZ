@@ -1366,6 +1366,16 @@ func (msgs Messages) SettingsPasteMethod() string {
 	return Catalog.Format(msgs.locale, "settingsPasteMethod", nil)
 }
 
+// SettingsPasteMethodAuto says "自动 (推荐)"
+// in the language the app shows.
+func SettingsPasteMethodAuto() string { return In(i18n.Locale()).SettingsPasteMethodAuto() }
+
+// SettingsPasteMethodAuto says "自动 (推荐)"
+// in the language of msgs.
+func (msgs Messages) SettingsPasteMethodAuto() string {
+	return Catalog.Format(msgs.locale, "settingsPasteMethodAuto", nil)
+}
+
 // SettingsPasteMethodShiftInsert says "Shift+Insert"
 // in the language the app shows.
 func SettingsPasteMethodShiftInsert() string {
@@ -1398,13 +1408,23 @@ func (msgs Messages) SettingsPasteMethodGameMode() string {
 	return Catalog.Format(msgs.locale, "settingsPasteMethodGameMode", nil)
 }
 
-// SettingsPasteMethodShiftInsertDesc says "标准粘贴方式，兼容性最强 (推荐)"
+// SettingsPasteMethodAutoDesc says "按目标窗口自动选择：聊天软件和浏览器用 Ctrl+V，现代终端用 Ctrl+Shift+V，其余用 Shift+Insert"
+// in the language the app shows.
+func SettingsPasteMethodAutoDesc() string { return In(i18n.Locale()).SettingsPasteMethodAutoDesc() }
+
+// SettingsPasteMethodAutoDesc says "按目标窗口自动选择：聊天软件和浏览器用 Ctrl+V，现代终端用 Ctrl+Shift+V，其余用 Shift+Insert"
+// in the language of msgs.
+func (msgs Messages) SettingsPasteMethodAutoDesc() string {
+	return Catalog.Format(msgs.locale, "settingsPasteMethodAutoDesc", nil)
+}
+
+// SettingsPasteMethodShiftInsertDesc says "标准粘贴方式，兼容性最强"
 // in the language the app shows.
 func SettingsPasteMethodShiftInsertDesc() string {
 	return In(i18n.Locale()).SettingsPasteMethodShiftInsertDesc()
 }
 
-// SettingsPasteMethodShiftInsertDesc says "标准粘贴方式，兼容性最强 (推荐)"
+// SettingsPasteMethodShiftInsertDesc says "标准粘贴方式，兼容性最强"
 // in the language of msgs.
 func (msgs Messages) SettingsPasteMethodShiftInsertDesc() string {
 	return Catalog.Format(msgs.locale, "settingsPasteMethodShiftInsertDesc", nil)
@@ -2584,6 +2604,52 @@ func SettingsPlainPasteNeedMod() string { return In(i18n.Locale()).SettingsPlain
 // in the language of msgs.
 func (msgs Messages) SettingsPlainPasteNeedMod() string {
 	return Catalog.Format(msgs.locale, "settingsPlainPasteNeedMod", nil)
+}
+
+// SettingsGlobalPlainPasteHotkey says "全局纯文本粘贴"
+// in the language the app shows.
+func SettingsGlobalPlainPasteHotkey() string {
+	return In(i18n.Locale()).SettingsGlobalPlainPasteHotkey()
+}
+
+// SettingsGlobalPlainPasteHotkey says "全局纯文本粘贴"
+// in the language of msgs.
+func (msgs Messages) SettingsGlobalPlainPasteHotkey() string {
+	return Catalog.Format(msgs.locale, "settingsGlobalPlainPasteHotkey", nil)
+}
+
+// SettingsGlobalPlainPasteDesc says "在任意应用中直接将最新一条记录去格式粘贴；面板打开时粘贴选中项"
+// in the language the app shows.
+func SettingsGlobalPlainPasteDesc() string { return In(i18n.Locale()).SettingsGlobalPlainPasteDesc() }
+
+// SettingsGlobalPlainPasteDesc says "在任意应用中直接将最新一条记录去格式粘贴；面板打开时粘贴选中项"
+// in the language of msgs.
+func (msgs Messages) SettingsGlobalPlainPasteDesc() string {
+	return Catalog.Format(msgs.locale, "settingsGlobalPlainPasteDesc", nil)
+}
+
+// SettingsGlobalPlainPasteRecA11y says "录制全局纯文本粘贴快捷键"
+// in the language the app shows.
+func SettingsGlobalPlainPasteRecA11y() string {
+	return In(i18n.Locale()).SettingsGlobalPlainPasteRecA11y()
+}
+
+// SettingsGlobalPlainPasteRecA11y says "录制全局纯文本粘贴快捷键"
+// in the language of msgs.
+func (msgs Messages) SettingsGlobalPlainPasteRecA11y() string {
+	return Catalog.Format(msgs.locale, "settingsGlobalPlainPasteRecA11y", nil)
+}
+
+// SettingsGlobalPlainPasteClearA11y says "关闭全局纯文本粘贴快捷键"
+// in the language the app shows.
+func SettingsGlobalPlainPasteClearA11y() string {
+	return In(i18n.Locale()).SettingsGlobalPlainPasteClearA11y()
+}
+
+// SettingsGlobalPlainPasteClearA11y says "关闭全局纯文本粘贴快捷键"
+// in the language of msgs.
+func (msgs Messages) SettingsGlobalPlainPasteClearA11y() string {
+	return Catalog.Format(msgs.locale, "settingsGlobalPlainPasteClearA11y", nil)
 }
 
 // SettingsCopyRules says "复制规则"

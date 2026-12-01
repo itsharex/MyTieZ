@@ -42,17 +42,14 @@
 
 ## 开发与测试
 
-环境要求：Go `1.27+`，并安装 [MyGo CLI](https://github.com/egoist/mygo)：
+环境要求：Go `1.27+`（项目已通过 `go.mod` 锁定 [MyGo CLI](https://github.com/egoist/mygo) 版本，无需全局安装）：
 
 ```powershell
-# 安装 mygo CLI
-go install github.com/egoist/mygo/cmd/mygo@latest
-
 # 开发预览
-mygo dev
+go tool mygo dev
 
 # 修改 locales/*.json 后重新生成多语言目录
-mygo generate
+go tool mygo generate
 
 # 运行单元测试
 go test -count=1 ./internal/...
@@ -61,7 +58,7 @@ go test -count=1 ./internal/...
 go tool mygo vet .
 
 # 打包发布
-mygo build
+go tool mygo build
 ```
 
 ## 目录结构
@@ -78,7 +75,7 @@ mygo build
 
 ## 致谢
 
-- 界面设计与核心交互参考自 [jimuzhe/tiez-clipboard](https://github.com/jimuzhe/tiez-clipboard)，在此基础上使用 MyGo 原生 UI 重新实现。
+- 界面设计与交互灵感源自 [jimuzhe/tiez-clipboard](https://github.com/jimuzhe/tiez-clipboard)，感谢原作者的优秀设计。
 - 感谢 [egoist/mygo](https://github.com/egoist/mygo) 提供的 Go 原生桌面 UI 与系统集成框架。
 
 ## License

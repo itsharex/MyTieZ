@@ -42,17 +42,14 @@ A lightweight desktop clipboard manager built with Go and the native UI framewor
 
 ## Development & Testing
 
-Requires Go `1.27+` and the [MyGo CLI](https://github.com/egoist/mygo):
+Requires Go `1.27+` (the [MyGo CLI](https://github.com/egoist/mygo) version is pinned via `go.mod`, no global installation needed):
 
 ```powershell
-# Install mygo CLI
-go install github.com/egoist/mygo/cmd/mygo@latest
-
 # Run in development mode
-mygo dev
+go tool mygo dev
 
 # Regenerate i18n catalog after editing locales/*.json
-mygo generate
+go tool mygo generate
 
 # Run unit tests
 go test -count=1 ./internal/...
@@ -61,7 +58,7 @@ go test -count=1 ./internal/...
 go tool mygo vet .
 
 # Build release package
-mygo build
+go tool mygo build
 ```
 
 ## Project Structure
@@ -78,7 +75,7 @@ mygo build
 
 ## Acknowledgements
 
-- UI design and core interactions are inspired by [jimuzhe/tiez-clipboard](https://github.com/jimuzhe/tiez-clipboard), reimplemented with MyGo native UI.
+- UI design and interaction inspiration come from [jimuzhe/tiez-clipboard](https://github.com/jimuzhe/tiez-clipboard); thanks to the original author for the great design.
 - Thanks to [egoist/mygo](https://github.com/egoist/mygo) for the Go native desktop UI and system integration framework.
 
 ## License

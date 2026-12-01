@@ -986,6 +986,20 @@ func (a *clipApp) renderOpenAppRow(c *ui.Context, title string, target *string) 
 	})
 }
 
+func (a *clipApp) renderHotkeyActionIcon(c *ui.Context, icon *ui.SVG, a11y, tooltip string, onClick func()) {
+	t := c.Theme()
+	btn := ui.ButtonBase(c).Size(pillHeight, pillHeight).Radius(radiusGroup).Center().Label(a11y).Tooltip(tooltip)
+	fg := t.TextMuted
+	if btn.Hovered() {
+		fg = t.Text
+	}
+	btn.Background(surfaceBg(t, btn.Hovered())).Border(1, t.Border.Alpha(0.7)).Transition(colorTransition).
+		OnClick(onClick).
+		Children(func() {
+			ui.Icon(c, icon).FontSize(14.5).TextColor(fg)
+		})
+}
+
 func (a *clipApp) renderHotkeyRecorder(c *ui.Context) {
 	t := c.Theme()
 	msgs := locales.In(c.Locale())
@@ -1008,23 +1022,13 @@ func (a *clipApp) renderHotkeyRecorder(c *ui.Context) {
 	a.renderSettingRow(c, msgs.SettingsHotkey(), desc, func() {
 		ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
 			if recording {
-				cancelBtn := ui.ButtonBase(c).Height(pillHeight).Padding(0, 10).Radius(radiusGroup).Label(msgs.SettingsHotkeyCancelA11y())
-				cancelBtn.Background(surfaceBg(t, cancelBtn.Hovered())).Border(1, t.Border.Alpha(0.7)).Transition(colorTransition).
-					OnClick(func() {
-						a.cancelHotkeyRecording()
-					}).
-					Children(func() {
-						ui.Text(c, msgs.SettingsHotkeyCancel()).FontSize(12).FontWeight(400).TextColor(t.TextMuted)
-					})
+				a.renderHotkeyActionIcon(c, iconClear, msgs.SettingsHotkeyCancelA11y(), msgs.SettingsHotkeyCancel(), func() {
+					a.cancelHotkeyRecording()
+				})
 			} else if a.settings.Hotkey != defaultHotkey {
-				resetBtn := ui.ButtonBase(c).Height(pillHeight).Padding(0, 10).Radius(radiusGroup).Label(msgs.SettingsHotkeyResetA11y())
-				resetBtn.Background(surfaceBg(t, resetBtn.Hovered())).Border(1, t.Border.Alpha(0.7)).Transition(colorTransition).
-					OnClick(func() {
-						a.applyHotkey(defaultHotkey)
-					}).
-					Children(func() {
-						ui.Text(c, msgs.SettingsHotkeyReset()).FontSize(12).FontWeight(400).TextColor(t.TextMuted)
-					})
+				a.renderHotkeyActionIcon(c, iconRotateCcw, msgs.SettingsHotkeyResetA11y(), msgs.SettingsHotkeyReset(), func() {
+					a.applyHotkey(defaultHotkey)
+				})
 			}
 
 			labelText := a.settings.Hotkey
@@ -1036,7 +1040,7 @@ func (a *clipApp) renderHotkeyRecorder(c *ui.Context) {
 			}
 
 			recBtn := ui.ButtonBase(c.Key("hotkey-recorder")).Bind(&a.hotkeyHandle).
-				Height(pillHeight).MinWidth(132).Padding(0, 12).Radius(radiusGroup).
+				Height(pillHeight).MinWidth(108).Padding(0, 12).Radius(radiusGroup).
 				Center().Label(msgs.SettingsHotkeyRecA11y()).
 				HandleInput(a.handleHotkeyInput)
 
@@ -1056,7 +1060,7 @@ func (a *clipApp) renderHotkeyRecorder(c *ui.Context) {
 					a.startHotkeyRecording()
 				}).
 				Children(func() {
-					ui.Text(c, labelText).FontSize(13).FontWeight(500).TextColor(fg)
+					ui.Text(c, labelText).FontSize(14).FontWeight(500).TextColor(fg)
 				})
 		})
 	})
@@ -1084,23 +1088,13 @@ func (a *clipApp) renderPlainPasteShortcutRecorder(c *ui.Context) {
 	a.renderSettingRow(c, msgs.SettingsPlainPasteShortcut(), desc, func() {
 		ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
 			if recording {
-				cancelBtn := ui.ButtonBase(c).Height(pillHeight).Padding(0, 10).Radius(radiusGroup).Label(msgs.SettingsHotkeyCancelA11y())
-				cancelBtn.Background(surfaceBg(t, cancelBtn.Hovered())).Border(1, t.Border.Alpha(0.7)).Transition(colorTransition).
-					OnClick(func() {
-						a.cancelHotkeyRecording()
-					}).
-					Children(func() {
-						ui.Text(c, msgs.SettingsHotkeyCancel()).FontSize(12).FontWeight(400).TextColor(t.TextMuted)
-					})
+				a.renderHotkeyActionIcon(c, iconClear, msgs.SettingsHotkeyCancelA11y(), msgs.SettingsHotkeyCancel(), func() {
+					a.cancelHotkeyRecording()
+				})
 			} else if a.settings.PlainPasteShortcut != defaultShortcut {
-				resetBtn := ui.ButtonBase(c).Height(pillHeight).Padding(0, 10).Radius(radiusGroup).Label(msgs.SettingsPlainPasteResetA11y())
-				resetBtn.Background(surfaceBg(t, resetBtn.Hovered())).Border(1, t.Border.Alpha(0.7)).Transition(colorTransition).
-					OnClick(func() {
-						a.applyPlainPasteShortcut(defaultShortcut)
-					}).
-					Children(func() {
-						ui.Text(c, msgs.SettingsHotkeyReset()).FontSize(12).FontWeight(400).TextColor(t.TextMuted)
-					})
+				a.renderHotkeyActionIcon(c, iconRotateCcw, msgs.SettingsPlainPasteResetA11y(), msgs.SettingsHotkeyReset(), func() {
+					a.applyPlainPasteShortcut(defaultShortcut)
+				})
 			}
 
 			labelText := a.settings.PlainPasteShortcut
@@ -1112,7 +1106,7 @@ func (a *clipApp) renderPlainPasteShortcutRecorder(c *ui.Context) {
 			}
 
 			recBtn := ui.ButtonBase(c.Key("plain-paste-shortcut-recorder")).Bind(&a.plainShortcutHandle).
-				Height(pillHeight).MinWidth(132).Padding(0, 12).Radius(radiusGroup).
+				Height(pillHeight).MinWidth(108).Padding(0, 12).Radius(radiusGroup).
 				Center().Label(msgs.SettingsPlainPasteRecA11y()).
 				HandleInput(a.handleHotkeyInput)
 
@@ -1132,7 +1126,7 @@ func (a *clipApp) renderPlainPasteShortcutRecorder(c *ui.Context) {
 					a.startPlainShortcutRecording()
 				}).
 				Children(func() {
-					ui.Text(c, labelText).FontSize(13).FontWeight(500).TextColor(fg)
+					ui.Text(c, labelText).FontSize(14).FontWeight(500).TextColor(fg)
 				})
 		})
 	})

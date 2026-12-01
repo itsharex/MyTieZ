@@ -1,13 +1,40 @@
-﻿LangString MYTIEZ_DELETE_DATA_PROMPT ${LANG_SIMPCHINESE} "是否同时删除 MyTieZ 的本地数据（剪贴板历史、图片与设置）？$\n$\n保留数据可方便日后重新安装时恢复。"
-LangString MYTIEZ_DELETE_DATA_PROMPT ${LANG_TRADCHINESE} "是否同時刪除 MyTieZ 的本機資料（剪貼簿歷史、圖片與設定）？$\n$\n保留資料可方便日後重新安裝時恢復。"
-LangString MYTIEZ_DELETE_DATA_PROMPT ${LANG_ENGLISH} "Also remove MyTieZ local data (clipboard history, images, and settings)?$\n$\nKeeping your data allows restoring it if you reinstall later."
+﻿!include "LogicLib.nsh"
+!include "nsDialogs.nsh"
+
+LangString MYTIEZ_UNPAGE_TITLE ${LANG_SIMPCHINESE} "卸载选项"
+LangString MYTIEZ_UNPAGE_TITLE ${LANG_TRADCHINESE} "解除安裝選項"
+LangString MYTIEZ_UNPAGE_TITLE ${LANG_ENGLISH} "Uninstall Options"
+
+LangString MYTIEZ_DELETE_DATA_CHECK ${LANG_SIMPCHINESE} "同时删除 MyTieZ 的数据"
+LangString MYTIEZ_DELETE_DATA_CHECK ${LANG_TRADCHINESE} "同時刪除 MyTieZ 的資料"
+LangString MYTIEZ_DELETE_DATA_CHECK ${LANG_ENGLISH} "Also remove MyTieZ data"
+
+Var MyTieZRemoveData
+Var MyTieZRemoveDataBox
+
+!macro customUnPage
+  IfFileExists "$LOCALAPPDATA\MyTieZ\*.*" +2 0
+    Abort
+  !insertmacro MUI_HEADER_TEXT "$(MYTIEZ_UNPAGE_TITLE)" ""
+  nsDialogs::Create 1018
+  Pop $0
+  ${If} $0 == error
+    Abort
+  ${EndIf}
+  ${NSD_CreateCheckbox} 0 8u 100% 14u "$(MYTIEZ_DELETE_DATA_CHECK)"
+  Pop $MyTieZRemoveDataBox
+  ${If} $MyTieZRemoveData == ${BST_CHECKED}
+    ${NSD_Check} $MyTieZRemoveDataBox
+  ${EndIf}
+  nsDialogs::Show
+!macroend
+
+!macro customUnPageLeave
+  ${NSD_GetState} $MyTieZRemoveDataBox $MyTieZRemoveData
+!macroend
 
 !macro customUnInstall
-  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "io.github.llxo.mytiez"
-  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "io.github.llxo.mytiez"
-  IfSilent mytiez_skip_delete_data
-  IfFileExists "$LOCALAPPDATA\MyTieZ\*.*" 0 mytiez_skip_delete_data
-    MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "$(MYTIEZ_DELETE_DATA_PROMPT)" /SD IDNO IDNO mytiez_skip_delete_data
+  ${If} $MyTieZRemoveData == ${BST_CHECKED}
     RMDir /r "$LOCALAPPDATA\MyTieZ"
-  mytiez_skip_delete_data:
+  ${EndIf}
 !macroend

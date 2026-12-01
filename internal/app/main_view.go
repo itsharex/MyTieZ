@@ -127,6 +127,15 @@ func (a *clipApp) mainView(c *ui.Context) {
 		} else if c.Shortcut(0, ui.KeyEscape) && a.panel != nil {
 			a.hidePanel()
 		}
+		if c.Shortcut(ui.Ctrl, ui.KeyF) {
+			a.controlsCollapsed = false
+			a.upScrollAccum = 0
+			if a.panelNoActivate {
+				a.onSearchBoxPointerDown()
+			} else {
+				a.searchHandle.Focus(c)
+			}
+		}
 		if c.Shortcut(0, ui.KeyDown) {
 			a.moveSelection(1)
 		}
@@ -664,7 +673,7 @@ func (a *clipApp) clearSearch(c *ui.Context) {
 }
 
 func (a *clipApp) canAutoCollapseControls() bool {
-	return !a.settings.PinSearchBox && len(a.items) > 0 && strings.TrimSpace(a.query) == ""
+	return len(a.items) > 0 && strings.TrimSpace(a.query) == ""
 }
 
 func (a *clipApp) handleQuickPasteShortcut(c *ui.Context) {
@@ -711,7 +720,7 @@ func (a *clipApp) renderScrollTopButton(c *ui.Context, t *ui.Theme) {
 		OnClick(func() {
 			a.listScroll.Y = 0
 			a.atTop = true
-			a.controlsCollapsed = false
+			a.controlsCollapsed = a.defaultControlsCollapsed()
 			a.upScrollAccum = 0
 			if len(a.items) > 0 {
 				a.list.ScrollTo(0, ui.Start)

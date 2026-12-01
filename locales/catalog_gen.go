@@ -950,14 +950,24 @@ func (msgs Messages) SettingsEdgeDockingDesc() string {
 	return Catalog.Format(msgs.locale, "settingsEdgeDockingDesc", nil)
 }
 
-// SettingsPinSearchBox says "固定显示搜索栏"
+// SettingsPinSearchBox says "显示搜索栏"
 // in the language the app shows.
 func SettingsPinSearchBox() string { return In(i18n.Locale()).SettingsPinSearchBox() }
 
-// SettingsPinSearchBox says "固定显示搜索栏"
+// SettingsPinSearchBox says "显示搜索栏"
 // in the language of msgs.
 func (msgs Messages) SettingsPinSearchBox() string {
 	return Catalog.Format(msgs.locale, "settingsPinSearchBox", nil)
+}
+
+// SettingsPinSearchBoxDesc says "开启后默认显示搜索栏，下滑自动收起；关闭后默认隐藏，在列表顶部上滑打开、下滑隐藏"
+// in the language the app shows.
+func SettingsPinSearchBoxDesc() string { return In(i18n.Locale()).SettingsPinSearchBoxDesc() }
+
+// SettingsPinSearchBoxDesc says "开启后默认显示搜索栏，下滑自动收起；关闭后默认隐藏，在列表顶部上滑打开、下滑隐藏"
+// in the language of msgs.
+func (msgs Messages) SettingsPinSearchBoxDesc() string {
+	return Catalog.Format(msgs.locale, "settingsPinSearchBoxDesc", nil)
 }
 
 // SettingsScrollTopBtn says "显示回到顶部按钮"

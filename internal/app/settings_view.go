@@ -107,9 +107,11 @@ func (a *clipApp) settingsView(c *ui.Context) {
 						a.syncEdgeDocking()
 						a.persistSettings()
 					})
-					a.renderSwitchRow(c, msgs.SettingsPinSearchBox(), "", &a.settings.PinSearchBox, func(on bool) {
+					a.renderSwitchRow(c, msgs.SettingsPinSearchBox(), msgs.SettingsPinSearchBoxDesc(), &a.settings.PinSearchBox, func(on bool) {
 						if on {
 							a.controlsCollapsed = false
+						} else {
+							a.controlsCollapsed = a.defaultControlsCollapsed()
 						}
 						a.persistSettings()
 					})

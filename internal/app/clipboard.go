@@ -45,11 +45,19 @@ func (a *clipApp) stopSearchTimer() {
 	}
 }
 
-func (a *clipApp) resetScrollToTop() {
-	a.controlsCollapsed = false
+func (a *clipApp) defaultControlsCollapsed() bool {
+	return !a.settings.PinSearchBox && strings.TrimSpace(a.query) == ""
+}
+
+func (a *clipApp) resetScrollPosition() {
 	a.atTop = true
 	a.upScrollAccum = 0
 	a.listScroll.Y = 0
+}
+
+func (a *clipApp) resetScrollToTop() {
+	a.controlsCollapsed = a.defaultControlsCollapsed()
+	a.resetScrollPosition()
 }
 
 func (a *clipApp) scrollListToTop() {
@@ -85,7 +93,7 @@ func (a *clipApp) applyActiveTabFilter() {
 func (a *clipApp) onTabChanged() {
 	a.closeFileMenus()
 	a.selected = -1
-	a.resetScrollToTop()
+	a.resetScrollPosition()
 	if strings.TrimSpace(a.query) != "" && a.searchTimer == nil && a.searchHits != nil {
 		// 搜索态下切 Tab 直接在全局命中结果内按类别过滤，无需重复查库
 		a.applyActiveTabFilter()
@@ -99,7 +107,7 @@ func (a *clipApp) onTabChanged() {
 func (a *clipApp) runSearchReload() {
 	a.searchTimer = nil
 	a.selected = -1
-	a.resetScrollToTop()
+	a.resetScrollPosition()
 	a.reload()
 	a.scrollListToTop()
 }
@@ -303,6 +311,7 @@ func (a *clipApp) resetSettings() {
 	}
 	a.applyAutoHide(a.settings.AutoHideOnBlur)
 	a.applyNoFocusMode(a.settings.NoFocusMode)
+	a.controlsCollapsed = a.defaultControlsCollapsed()
 	a.applyBackdrop()
 	a.applyColorMode()
 	if mygo.App.IsReady() {

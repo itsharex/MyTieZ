@@ -109,11 +109,20 @@ func TestSettingsAndQuickPaste(t *testing.T) {
 	if a.settings.AutoHideOnBlur || !a.winPinned {
 		t.Fatalf("expected AutoHideOnBlur=false and winPinned=true, got autoHide=%v winPinned=%v", a.settings.AutoHideOnBlur, a.winPinned)
 	}
-	if err := tt.Click("切换固定显示搜索栏"); err != nil {
+	if !a.settings.PinSearchBox {
+		t.Fatal("expected PinSearchBox default true")
+	}
+	if err := tt.Click("切换显示搜索栏"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.settings.PinSearchBox {
-		t.Fatal("expected PinSearchBox toggled to true")
+	if a.settings.PinSearchBox || !a.controlsCollapsed {
+		t.Fatalf("expected PinSearchBox toggled off and controls collapsed, pin=%v collapsed=%v", a.settings.PinSearchBox, a.controlsCollapsed)
+	}
+	if err := tt.Click("切换显示搜索栏"); err != nil {
+		t.Fatal(err)
+	}
+	if !a.settings.PinSearchBox || a.controlsCollapsed {
+		t.Fatalf("expected PinSearchBox toggled back on and controls expanded, pin=%v collapsed=%v", a.settings.PinSearchBox, a.controlsCollapsed)
 	}
 	if err := tt.Click("常规设置"); err != nil {
 		t.Fatal(err)
@@ -201,22 +210,30 @@ func TestSettingsAndQuickPaste(t *testing.T) {
 		t.Fatalf("expected OpenAppText cleared after reset, got %q", a.settings.OpenAppText)
 	}
 
-	// 返回主列表：验证 PinSearchBox、回到顶部按钮与 Alt+2 快捷粘贴删除
+	// 返回主列表：验证开启显示搜索栏时滚动仍自动收起、回到顶部按钮及 Alt+2 快捷粘贴删除
 	if err := tt.Click("返回"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(250 * time.Millisecond)
+	if a.controlsCollapsed {
+		t.Fatalf("expected controls visible by default when PinSearchBox=true")
+	}
+	tt.Wheel(panelWidth/2, panelHeight/2, 0, 200)
+	tt.Advance(250 * time.Millisecond)
+	if !a.controlsCollapsed {
+		t.Fatalf("expected controls auto-collapsed on downward scroll even when PinSearchBox=true")
+	}
 	tt.Wheel(panelWidth/2, panelHeight/2, 0, 260)
 	tt.Advance(250 * time.Millisecond)
-	if a.controlsCollapsed || !tt.HasText("回到顶部") {
-		t.Fatalf("expected pinned controls and scroll-top button visible, collapsed=%v", a.controlsCollapsed)
+	if !tt.HasText("回到顶部") {
+		t.Fatalf("expected scroll-top button visible after scrolling down")
 	}
 	if err := tt.Click("回到顶部"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.listScroll.Y != 0 || !a.atTop {
-		t.Fatalf("expected scrolled back to top, scrollY=%v atTop=%v", a.listScroll.Y, a.atTop)
+	if a.listScroll.Y != 0 || !a.atTop || a.controlsCollapsed {
+		t.Fatalf("expected scrolled back to top with controls expanded, scrollY=%v atTop=%v collapsed=%v", a.listScroll.Y, a.atTop, a.controlsCollapsed)
 	}
 
 	secondText := a.items[1].Text
@@ -242,9 +259,27 @@ func TestScrollRevealControls(t *testing.T) {
 		}
 	}
 
+	cfg := store.DefaultSettings()
+	cfg.PinSearchBox = false
+	if err := st.SaveSettings(cfg); err != nil {
+		t.Fatal(err)
+	}
+
 	a := newClipApp(st, nil)
 	a.reload()
 	tt := ui.NewTester(a.view, panelWidth, panelHeight)
+
+	// 关闭显示搜索栏后默认收起
+	if !a.controlsCollapsed || a.listScroll.Y != 0 {
+		t.Fatalf("expected controls collapsed by default when PinSearchBox=false, got collapsed=%v scrollY=%v", a.controlsCollapsed, a.listScroll.Y)
+	}
+
+	// 在顶部向上滚动：展开搜索栏
+	tt.Wheel(panelWidth/2, panelHeight/2, 0, -40)
+	tt.Advance(250 * time.Millisecond)
+	if a.controlsCollapsed || a.listScroll.Y != 0 {
+		t.Fatalf("expected controls expanded after upward scroll at top, got collapsed=%v scrollY=%v", a.controlsCollapsed, a.listScroll.Y)
+	}
 
 	// 首次在顶部向下滚动：仅收起搜索栏并拦截本次列表滚动
 	tt.Wheel(panelWidth/2, panelHeight/2, 0, 200)
@@ -270,6 +305,18 @@ func TestScrollRevealControls(t *testing.T) {
 	tt.Advance(250 * time.Millisecond)
 	if a.controlsCollapsed || a.listScroll.Y != 0 {
 		t.Fatalf("expected controls expanded at Y=0, got collapsed=%v scrollY=%v", a.controlsCollapsed, a.listScroll.Y)
+	}
+
+	// 再次下滑收起后，Ctrl+F 可直接展开搜索栏
+	tt.Wheel(panelWidth/2, panelHeight/2, 0, 200)
+	tt.Advance(250 * time.Millisecond)
+	if !a.controlsCollapsed {
+		t.Fatalf("expected controls collapsed before Ctrl+F")
+	}
+	tt.Key(ui.Ctrl, ui.KeyF)
+	tt.Advance(250 * time.Millisecond)
+	if a.controlsCollapsed {
+		t.Fatalf("expected Ctrl+F to expand search controls")
 	}
 }
 
@@ -1592,6 +1639,7 @@ func TestHiddenPanelSettlesListAndFirstFrameWithoutJump(t *testing.T) {
 	}
 
 	a := newClipApp(st, nil)
+	a.settings.PinSearchBox = false
 	a.settings.MoveToTopOnPaste = true
 	a.reload()
 	tt := ui.NewTester(a.view, panelWidth, panelHeight)
@@ -1625,8 +1673,8 @@ func TestHiddenPanelSettlesListAndFirstFrameWithoutJump(t *testing.T) {
 	if len(a.items) == 0 || a.items[0].ID != target.ID {
 		t.Fatalf("expected pasted item %d settled at top while hidden, got %+v", target.ID, a.items[0])
 	}
-	if a.filterIdx != 0 || a.listScroll.Y != 0 || !a.atTop || a.controlsCollapsed || a.selected != -1 {
-		t.Fatalf("expected hidden state reset to top/all tab, filter=%d scrollY=%v atTop=%v collapsed=%v selected=%d",
+	if a.filterIdx != 0 || a.listScroll.Y != 0 || !a.atTop || !a.controlsCollapsed || a.selected != -1 {
+		t.Fatalf("expected hidden state reset to top/all tab with controls collapsed, filter=%d scrollY=%v atTop=%v collapsed=%v selected=%d",
 			a.filterIdx, a.listScroll.Y, a.atTop, a.controlsCollapsed, a.selected)
 	}
 
@@ -1644,8 +1692,8 @@ func TestHiddenPanelSettlesListAndFirstFrameWithoutJump(t *testing.T) {
 
 	// First frame on reopen must already be in its final settled state with no pending animations or position jumps.
 	tt.Frame()
-	if a.listScroll.Y != 0 || !a.atTop || a.controlsCollapsed || a.snapNextFrame || a.listResetPending {
-		t.Fatalf("expected first frame settled at top, scrollY=%v atTop=%v collapsed=%v snap=%v reset=%v",
+	if a.listScroll.Y != 0 || !a.atTop || !a.controlsCollapsed || a.snapNextFrame || a.listResetPending {
+		t.Fatalf("expected first frame settled at top with controls collapsed, scrollY=%v atTop=%v collapsed=%v snap=%v reset=%v",
 			a.listScroll.Y, a.atTop, a.controlsCollapsed, a.snapNextFrame, a.listResetPending)
 	}
 	if tt.FramePending() {

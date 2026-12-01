@@ -58,7 +58,7 @@ func DefaultSettings() Settings {
 		NoFocusMode:         false,
 		AutoHideOnBlur:      true,
 		EdgeDocking:         false,
-		PinSearchBox:        false,
+		PinSearchBox:        true,
 		ScrollTopButton:     true,
 		Hotkey:              "Alt+V",
 		Deduplicate:         true,

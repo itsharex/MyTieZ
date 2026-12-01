@@ -304,6 +304,7 @@ func (a *clipApp) resetSettings() {
 	a.applyAutoHide(a.settings.AutoHideOnBlur)
 	a.applyNoFocusMode(a.settings.NoFocusMode)
 	a.applyBackdrop()
+	a.applyColorMode()
 	if mygo.App.IsReady() {
 		if err := mygo.App.SetOpenAtLogin(a.settings.AutoStart); err != nil {
 			log.Printf("reset open at login: %v", err)

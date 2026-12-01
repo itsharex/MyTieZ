@@ -186,6 +186,7 @@ func Run(iconPNG []byte) {
 	defer st.Close()
 
 	app := newClipApp(st, iconPNG)
+	mygo.Theme.SetSource(themeSourceFor(app.settings.ColorMode))
 	mygo.App.OnSecondInstance(func([]string, string) {
 		app.showPanel()
 	})
@@ -415,6 +416,7 @@ func (a *clipApp) saveWindowSize() {
 
 func (a *clipApp) ready() {
 	a.settings.AutoStart = mygo.App.OpenAtLogin()
+	a.applyColorMode()
 	winW := max(minPanelWidth, a.settings.WindowWidth)
 	winH := max(minPanelHeight, a.settings.WindowHeight)
 

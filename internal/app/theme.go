@@ -240,6 +240,27 @@ func (a *clipApp) floatingSurface(c *ui.Context, t *ui.Theme) ui.Color {
 	return myTiezLightTheme.Surface.Alpha(0.94)
 }
 
+var applyThemeSourceFn = func(source mygo.ThemeSource) {
+	if mygo.App.IsReady() {
+		mygo.Theme.SetSource(source)
+	}
+}
+
+func themeSourceFor(mode string) mygo.ThemeSource {
+	switch mode {
+	case "dark":
+		return mygo.ThemeDark
+	case "light":
+		return mygo.ThemeLight
+	default:
+		return mygo.ThemeSystem
+	}
+}
+
+func (a *clipApp) applyColorMode() {
+	applyThemeSourceFn(themeSourceFor(a.settings.ColorMode))
+}
+
 func (a *clipApp) applyBackdrop() {
 	if a.panel == nil {
 		return

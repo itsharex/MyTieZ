@@ -637,7 +637,11 @@ func (a *clipApp) setLanguage(locale string) {
 }
 
 func (a *clipApp) setColorMode(mode string) {
+	if a.settings.ColorMode == mode {
+		return
+	}
 	a.settings.ColorMode = mode
+	a.applyColorMode()
 	a.persistSettings()
 }
 

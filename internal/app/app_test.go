@@ -1844,3 +1844,29 @@ func TestFontPickerLazyAndPersistence(t *testing.T) {
 	}
 }
 
+func TestColorModeSyncsThemeSource(t *testing.T) {
+	if themeSourceFor("dark") != mygo.ThemeDark || themeSourceFor("light") != mygo.ThemeLight || themeSourceFor("system") != mygo.ThemeSystem || themeSourceFor("") != mygo.ThemeSystem {
+		t.Fatalf("unexpected themeSourceFor mapping")
+	}
+
+	var got mygo.ThemeSource
+	orig := applyThemeSourceFn
+	applyThemeSourceFn = func(s mygo.ThemeSource) { got = s }
+	t.Cleanup(func() { applyThemeSourceFn = orig })
+
+	_, a := newTestAppWithStore(t)
+	a.setColorMode("dark")
+	if got != mygo.ThemeDark {
+		t.Fatalf("expected ThemeDark, got %q", got)
+	}
+	a.setColorMode("light")
+	if got != mygo.ThemeLight {
+		t.Fatalf("expected ThemeLight, got %q", got)
+	}
+	a.resetSettings()
+	if a.settings.ColorMode != "system" || got != mygo.ThemeSystem {
+		t.Fatalf("expected system after reset, mode=%q got=%q", a.settings.ColorMode, got)
+	}
+}
+
+

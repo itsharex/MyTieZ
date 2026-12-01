@@ -696,7 +696,7 @@ func (a *clipApp) renderAccentColorSection(c *ui.Context, msgs locales.Messages)
 						a.setAccentColor("")
 					}).
 					Children(func() {
-						ui.Text(c, msgs.SettingsAccentReset()).FontSize(11.5).FontWeight(500).TextColor(t.TextMuted).SingleLine()
+						ui.Text(c, msgs.SettingsAccentReset()).FontSize(12).FontWeight(500).TextColor(t.TextMuted).SingleLine()
 					})
 			}
 		})
@@ -953,21 +953,12 @@ func (a *clipApp) renderOpenAppRow(c *ui.Context, title string, target *string) 
 		ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
 			ui.Text(c, openAppDisplayName(msgs, current)).MaxWidth(120).FontSize(12).TextColor(t.TextMuted).SingleLine()
 			if current != "" {
-				resetBtn := ui.ButtonBase(c).Height(pillHeight).Padding(0, 10).Radius(radiusGroup).Label(msgs.OpenAppResetA11y(title))
-				rBg := t.Surface
-				if resetBtn.Hovered() {
-					rBg = t.SurfaceHover
-				}
-				resetBtn.Background(rBg).Border(1, t.Border.Alpha(0.7)).Transition(colorTransition).
-					OnClick(func() {
-						if target != nil {
-							*target = ""
-							a.persistSettings()
-						}
-					}).
-					Children(func() {
-						ui.Text(c, msgs.OpenAppResetBtn()).FontSize(12).FontWeight(400).TextColor(t.TextMuted)
-					})
+				a.renderSettingIconBtn(c, iconRotateCcw, msgs.OpenAppResetA11y(title), msgs.OpenAppResetBtn(), func() {
+					if target != nil {
+						*target = ""
+						a.persistSettings()
+					}
+				})
 			}
 
 			pickBtn := ui.ButtonBase(c).Height(pillHeight).Padding(0, 12).Radius(radiusGroup).Label(msgs.OpenAppPickA11y(title))
@@ -986,7 +977,7 @@ func (a *clipApp) renderOpenAppRow(c *ui.Context, title string, target *string) 
 	})
 }
 
-func (a *clipApp) renderHotkeyActionIcon(c *ui.Context, icon *ui.SVG, a11y, tooltip string, onClick func()) {
+func (a *clipApp) renderSettingIconBtn(c *ui.Context, icon *ui.SVG, a11y, tooltip string, onClick func()) {
 	t := c.Theme()
 	btn := ui.ButtonBase(c).Size(pillHeight, pillHeight).Radius(radiusGroup).Center().Label(a11y).Tooltip(tooltip)
 	fg := t.TextMuted
@@ -1022,11 +1013,11 @@ func (a *clipApp) renderHotkeyRecorder(c *ui.Context) {
 	a.renderSettingRow(c, msgs.SettingsHotkey(), desc, func() {
 		ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
 			if recording {
-				a.renderHotkeyActionIcon(c, iconClear, msgs.SettingsHotkeyCancelA11y(), msgs.SettingsHotkeyCancel(), func() {
+				a.renderSettingIconBtn(c, iconClear, msgs.SettingsHotkeyCancelA11y(), msgs.SettingsHotkeyCancel(), func() {
 					a.cancelHotkeyRecording()
 				})
 			} else if a.settings.Hotkey != defaultHotkey {
-				a.renderHotkeyActionIcon(c, iconRotateCcw, msgs.SettingsHotkeyResetA11y(), msgs.SettingsHotkeyReset(), func() {
+				a.renderSettingIconBtn(c, iconRotateCcw, msgs.SettingsHotkeyResetA11y(), msgs.SettingsHotkeyReset(), func() {
 					a.applyHotkey(defaultHotkey)
 				})
 			}
@@ -1088,11 +1079,11 @@ func (a *clipApp) renderPlainPasteShortcutRecorder(c *ui.Context) {
 	a.renderSettingRow(c, msgs.SettingsPlainPasteShortcut(), desc, func() {
 		ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
 			if recording {
-				a.renderHotkeyActionIcon(c, iconClear, msgs.SettingsHotkeyCancelA11y(), msgs.SettingsHotkeyCancel(), func() {
+				a.renderSettingIconBtn(c, iconClear, msgs.SettingsHotkeyCancelA11y(), msgs.SettingsHotkeyCancel(), func() {
 					a.cancelHotkeyRecording()
 				})
 			} else if a.settings.PlainPasteShortcut != defaultShortcut {
-				a.renderHotkeyActionIcon(c, iconRotateCcw, msgs.SettingsPlainPasteResetA11y(), msgs.SettingsHotkeyReset(), func() {
+				a.renderSettingIconBtn(c, iconRotateCcw, msgs.SettingsPlainPasteResetA11y(), msgs.SettingsHotkeyReset(), func() {
 					a.applyPlainPasteShortcut(defaultShortcut)
 				})
 			}

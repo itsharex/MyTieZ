@@ -104,9 +104,23 @@ type trayHandle interface {
 
 var (
 	appIsReadyFn = func() bool { return mygo.App.IsReady() }
-	isDevFn      = mygo.IsDev
-	newTrayFn    = func(opts mygo.TrayOptions) (trayHandle, error) { return mygo.NewTray(opts) }
+	appQuitFn    = func() {
+		if appIsReadyFn() {
+			mygo.App.Quit()
+		}
+	}
+	isDevFn   = mygo.IsDev
+	newTrayFn = func(opts mygo.TrayOptions) (trayHandle, error) { return mygo.NewTray(opts) }
 )
+
+func (a *clipApp) quitApp() {
+	if a.quitting {
+		return
+	}
+	a.quitting = true
+	a.closeAllStickers()
+	appQuitFn()
+}
 
 func (a *clipApp) setupAppLifecycle() {
 	mygo.App.OnLocaleChanged(func(string) {
@@ -175,6 +189,7 @@ func (a *clipApp) ensureTray() {
 	})
 	if err != nil {
 		log.Printf("create tray: %v", err)
+		a.setStatus(locales.SettingsTrayCreateErr(err.Error()))
 		return
 	}
 	a.tray = tray

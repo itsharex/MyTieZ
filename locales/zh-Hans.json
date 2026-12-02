@@ -138,6 +138,13 @@
   "settingsAutostartErr": "设置开机自启动失败: {err}",
   "settingsHideTrayIcon": "隐藏托盘图标",
   "settingsHideTrayIconDesc": "隐藏后不会在系统托盘显示图标，仍可通过快捷键或再次打开应用图标呼出主界面",
+  "settingsTrayCreateErr": "创建系统托盘图标失败: {err}",
+  "@settingsTrayCreateErr": {
+    "placeholders": {
+      "err": { "type": "String" }
+    }
+  },
+  "settingsQuitApp": "退出应用",
   "settingsOff": "关闭",
   "settingsFollowMouse": "跟随鼠标位置呼出",
   "settingsFollowMouseDesc": "选择窗口相对鼠标指针的对齐位置，空间不足时自动翻转；关闭时在屏幕居中呼出",
@@ -437,7 +444,6 @@
     }
   },
   "settingsElevatedAutostart": "以管理员身份开机自启",
-  "settingsElevatedAutostartDesc": "通过任务计划程序在登录时自动提权静默启动，开启后将自动关闭普通开机自启",
   "settingsElevatedAutostartErr": "设置管理员开机自启失败: {err}",
   "@settingsElevatedAutostartErr": {
     "placeholders": {

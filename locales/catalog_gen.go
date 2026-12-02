@@ -1040,6 +1040,26 @@ func (msgs Messages) SettingsHideTrayIconDesc() string {
 	return Catalog.Format(msgs.locale, "settingsHideTrayIconDesc", nil)
 }
 
+// SettingsTrayCreateErr says "创建系统托盘图标失败: {err}"
+// in the language the app shows.
+func SettingsTrayCreateErr(err string) string { return In(i18n.Locale()).SettingsTrayCreateErr(err) }
+
+// SettingsTrayCreateErr says "创建系统托盘图标失败: {err}"
+// in the language of msgs.
+func (msgs Messages) SettingsTrayCreateErr(err string) string {
+	return Catalog.Format(msgs.locale, "settingsTrayCreateErr", map[string]any{"err": err})
+}
+
+// SettingsQuitApp says "退出应用"
+// in the language the app shows.
+func SettingsQuitApp() string { return In(i18n.Locale()).SettingsQuitApp() }
+
+// SettingsQuitApp says "退出应用"
+// in the language of msgs.
+func (msgs Messages) SettingsQuitApp() string {
+	return Catalog.Format(msgs.locale, "settingsQuitApp", nil)
+}
+
 // SettingsOff says "关闭"
 // in the language the app shows.
 func SettingsOff() string { return In(i18n.Locale()).SettingsOff() }
@@ -3370,16 +3390,6 @@ func SettingsElevatedAutostart() string { return In(i18n.Locale()).SettingsEleva
 // in the language of msgs.
 func (msgs Messages) SettingsElevatedAutostart() string {
 	return Catalog.Format(msgs.locale, "settingsElevatedAutostart", nil)
-}
-
-// SettingsElevatedAutostartDesc says "通过任务计划程序在登录时自动提权静默启动，开启后将自动关闭普通开机自启"
-// in the language the app shows.
-func SettingsElevatedAutostartDesc() string { return In(i18n.Locale()).SettingsElevatedAutostartDesc() }
-
-// SettingsElevatedAutostartDesc says "通过任务计划程序在登录时自动提权静默启动，开启后将自动关闭普通开机自启"
-// in the language of msgs.
-func (msgs Messages) SettingsElevatedAutostartDesc() string {
-	return Catalog.Format(msgs.locale, "settingsElevatedAutostartDesc", nil)
 }
 
 // SettingsElevatedAutostartErr says "设置管理员开机自启失败: {err}"

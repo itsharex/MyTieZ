@@ -58,7 +58,8 @@ func TestCopyRulesUIManagementAndRender(t *testing.T) {
 	a.expanded.copyRulesCleanup = true
 
 	a.addAppCopyRuleByName("KeePass.exe")
-	a.addAppCopyRuleByName("keepass") // duplicate should be ignored
+	a.addAppCopyRuleByName("keepass")     // duplicate should be ignored
+	a.addAppCopyRuleByName("KEEPASS.EXE") // uppercase suffix duplicate should be ignored
 	if len(a.settings.AppCopyRules) != 1 {
 		t.Fatalf("expected 1 deduplicated rule, got %d", len(a.settings.AppCopyRules))
 	}

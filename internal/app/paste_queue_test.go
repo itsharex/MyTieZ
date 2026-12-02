@@ -121,6 +121,34 @@ func TestMultiSelectQueueCopyAndDelete(t *testing.T) {
 	if len(*writes) != 2 || (*writes)[1].item.Text != "alpha" {
 		t.Fatalf("expected 'alpha' pasted after C deleted, got %+v", *writes)
 	}
+
+	// clearUnpinned must prune deleted unpinned items from pasteQueue while keeping pinned ones.
+	itPinned, _ := st.UpsertText("stay-pinned")
+	_, _ = st.TogglePin(itPinned.ID)
+	itDrop, _ := st.UpsertText("drop-unpinned")
+	a.startManualPasteQueue([]int64{itDrop.ID, itPinned.ID})
+	a.clearUnpinned()
+	if len(a.pasteQueue) != 1 || a.pasteQueue[0] != itPinned.ID {
+		t.Fatalf("expected clearUnpinned to keep only pinned queued item, got %v", a.pasteQueue)
+	}
+
+	// DeleteAfterPaste must also remove the pasted item from pasteQueue.
+	a.settings.DeleteAfterPaste = true
+	a.pasteItem(itPinned, false)
+	if len(a.pasteQueue) != 0 {
+		t.Fatalf("expected DeleteAfterPaste to prune pasteQueue, got %v", a.pasteQueue)
+	}
+	a.settings.DeleteAfterPaste = false
+
+	// Mixed selection (text + image) reports partial copy count in toast.
+	itTxt, _ := st.UpsertText("only-text")
+	itImg := saveTestImage(t, st)
+	a.enterMultiSelectWith(itTxt.ID)
+	a.toggleMultiSelectItem(itImg.ID)
+	a.copyMultiSelected()
+	if a.pendingToast != locales.MultiSelectCopiedPartial(1, 2) {
+		t.Fatalf("expected partial copy toast %q, got %q", locales.MultiSelectCopiedPartial(1, 2), a.pendingToast)
+	}
 }
 
 func TestSeqPasteHotkeyValidationAndSettingsRender(t *testing.T) {
@@ -147,6 +175,21 @@ func TestSeqPasteHotkeyValidationAndSettingsRender(t *testing.T) {
 	if a.settings.SequentialPasteHotkey != "Ctrl+Alt+Q" {
 		t.Fatalf("expected Ctrl+Alt+Q saved, got %q", a.settings.SequentialPasteHotkey)
 	}
+
+	// When SequentialPasteHotkey conflicts with GlobalPlainPasteHotkey, starting a manual queue
+	// must report no active hotkey instead of advertising the conflicting combo.
+	a.settings.SequentialPasteEnabled = false
+	a.applyGlobalPlainPasteHotkey("Ctrl+Alt+Q")
+	if a.settings.GlobalPlainPasteHotkey != "Ctrl+Alt+Q" {
+		t.Fatalf("expected global plain paste allowed while sequential mode off, got %q", a.settings.GlobalPlainPasteHotkey)
+	}
+	it, _ := st.UpsertText("queued-item")
+	a.startManualPasteQueue([]int64{it.ID})
+	if a.activeSequentialPasteHotkey() != "" || a.pendingToast != locales.QueueStartedNoHotkeyToast(1) {
+		t.Fatalf("expected conflict fallback toast, active=%q toast=%q", a.activeSequentialPasteHotkey(), a.pendingToast)
+	}
+	a.clearPasteQueue()
+	a.applyGlobalPlainPasteHotkey("")
 
 	// Render settings view with sequential paste controls.
 	a.showSettings = true

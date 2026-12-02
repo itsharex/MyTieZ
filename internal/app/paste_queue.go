@@ -20,6 +20,17 @@ func (a *clipApp) shouldRegisterSequentialHotkey() bool {
 		(a.settings.SequentialPasteEnabled || len(a.pasteQueue) > 0)
 }
 
+func (a *clipApp) activeSequentialPasteHotkey() string {
+	hk := strings.TrimSpace(a.settings.SequentialPasteHotkey)
+	if hk == "" || a.conflictsWithGlobalHotkey(recordTargetSeqPaste, hk) {
+		return ""
+	}
+	if mygo.App.IsReady() {
+		return a.seqPasteShortcut
+	}
+	return hk
+}
+
 // onItemSaved hooks newly persisted clipboard entries into auto-sequential mode.
 func (a *clipApp) onItemSaved(id int64) {
 	if id == 0 || !a.settings.SequentialPasteEnabled {
@@ -68,7 +79,7 @@ func (a *clipApp) startManualPasteQueue(ids []int64) {
 	a.exitMultiSelect()
 	a.syncSequentialPasteHotkey()
 
-	hk := strings.TrimSpace(a.settings.SequentialPasteHotkey)
+	hk := a.activeSequentialPasteHotkey()
 	if hk != "" {
 		a.setStatus(locales.QueueStartedToast(len(queue), hk))
 	} else {
@@ -191,25 +202,53 @@ func (a *clipApp) removeIDFromQueueAndSelection(id int64) {
 	}
 }
 
+func (a *clipApp) pruneDeletedQueueItems() {
+	if a.store == nil || len(a.pasteQueue) == 0 {
+		return
+	}
+	kept := a.pasteQueue[:0]
+	for _, id := range a.pasteQueue {
+		if _, err := a.store.GetByID(id); err == nil {
+			kept = append(kept, id)
+		}
+	}
+	if len(kept) == len(a.pasteQueue) {
+		return
+	}
+	if len(kept) == 0 {
+		a.pasteQueue = nil
+		a.queueLastWasPaste = false
+		a.syncSequentialPasteHotkey()
+		return
+	}
+	a.pasteQueue = kept
+}
+
 func (a *clipApp) copyMultiSelected() {
 	if len(a.multiSelected) == 0 || a.store == nil {
 		return
 	}
 	var texts []string
 	var files []string
+	var fileItemCount int
 	var singleImage *store.ClipItem
+	var totalItems int
 	for _, id := range a.multiSelected {
 		it, err := a.store.GetByID(id)
 		if err != nil {
 			continue
 		}
+		totalItems++
 		switch it.Kind {
 		case store.KindText, store.KindRichText, store.KindURL, store.KindCode:
 			if it.Text != "" {
 				texts = append(texts, it.Text)
 			}
 		case store.KindFile:
-			files = append(files, nonEmptyPaths(it.Files)...)
+			if paths := nonEmptyPaths(it.Files); len(paths) > 0 {
+				files = append(files, paths...)
+				fileItemCount++
+			}
 		case store.KindImage:
 			if singleImage == nil {
 				cp := it
@@ -219,6 +258,7 @@ func (a *clipApp) copyMultiSelected() {
 	}
 
 	var combined store.ClipItem
+	var copiedItems int
 	switch {
 	case len(texts) > 0:
 		joined := strings.Join(texts, "\n")
@@ -227,6 +267,7 @@ func (a *clipApp) copyMultiSelected() {
 			Text: joined,
 			Hash: store.TextContentHash(joined, ""),
 		}
+		copiedItems = len(texts)
 	case len(files) > 0:
 		h, _ := store.FilesContentHash(files)
 		combined = store.ClipItem{
@@ -234,8 +275,10 @@ func (a *clipApp) copyMultiSelected() {
 			Files: files,
 			Hash:  h,
 		}
+		copiedItems = fileItemCount
 	case singleImage != nil:
 		combined = *singleImage
+		copiedItems = 1
 	default:
 		return
 	}
@@ -252,7 +295,11 @@ func (a *clipApp) copyMultiSelected() {
 		}
 	}
 	a.exitMultiSelect()
-	a.setStatus(locales.StatusCopied())
+	if copiedItems < totalItems {
+		a.setStatus(locales.MultiSelectCopiedPartial(copiedItems, totalItems))
+	} else {
+		a.setStatus(locales.StatusCopied())
+	}
 }
 
 func (a *clipApp) deleteMultiSelected() {
@@ -319,7 +366,7 @@ func (a *clipApp) renderFloatingQueueOrMultiBar(c *ui.Context, t *ui.Theme) {
 
 			// Active sequential paste queue indicator bar.
 			rem := len(a.pasteQueue)
-			hk := strings.TrimSpace(a.settings.SequentialPasteHotkey)
+			hk := a.activeSequentialPasteHotkey()
 			label := msgs.QueueRemaining(rem)
 			if hk != "" {
 				label += " · " + hk

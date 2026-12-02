@@ -29,9 +29,12 @@ const (
 	elevatedLoginArg              = "--mygo-opened-at-login"
 	installElevatedAutostartArg   = "--install-elevated-autostart"
 	uninstallElevatedAutostartArg = "--uninstall-elevated-autostart"
+	targetUserSIDArgPrefix        = "--target-user-sid="
+	helperErrorFileArgPrefix      = "--error-file="
 	elevatedHelperTimeout         = 60 * time.Second
 	seeMaskNoCloseProcess         = 0x00000040
 	swHide                        = 0
+	cpOEMCP                       = 1
 )
 
 var (
@@ -39,6 +42,7 @@ var (
 	procShellExecuteW            = shell32.NewProc("ShellExecuteW")
 	procShellExecuteExW          = shell32.NewProc("ShellExecuteExW")
 	procAllowSetForegroundWindow = user32.NewProc("AllowSetForegroundWindow")
+	procMultiByteToWideChar      = kernel32.NewProc("MultiByteToWideChar")
 )
 
 type shellExecuteInfoW struct {
@@ -50,13 +54,11 @@ type shellExecuteInfoW struct {
 	lpParameters *uint16
 	lpDirectory  *uint16
 	nShow        int32
-	_            uint32
 	hInstApp     uintptr
 	lpIDList     uintptr
 	lpClass      *uint16
 	hkeyClass    uintptr
 	dwHotKey     uint32
-	_            uint32
 	hIcon        uintptr
 	hProcess     windows.Handle
 }
@@ -192,15 +194,32 @@ func HandleElevatedAutostartCLI() (handled bool, exitCode int) {
 	return handleElevatedAutostartArgs(os.Args[1:], installElevatedAutoStartTask, uninstallElevatedAutoStartTask)
 }
 
-func handleElevatedAutostartArgs(args []string, installFn, uninstallFn func() error) (bool, int) {
+func handleElevatedAutostartArgs(args []string, installFn func(targetUserID string) error, uninstallFn func() error) (bool, int) {
+	var targetSID, errFile string
+	for _, arg := range args {
+		if raw, ok := strings.CutPrefix(arg, targetUserSIDArgPrefix); ok {
+			if _, err := windows.StringToSid(raw); err == nil {
+				targetSID = raw
+			}
+		} else if raw, ok := strings.CutPrefix(arg, helperErrorFileArgPrefix); ok {
+			errFile = strings.TrimSpace(raw)
+		}
+	}
+	writeErr := func(err error) {
+		if errFile != "" && err != nil {
+			_ = os.WriteFile(errFile, []byte(err.Error()), 0o600)
+		}
+	}
 	switch {
 	case slices.Contains(args, installElevatedAutostartArg):
-		if err := installFn(); err != nil {
+		if err := installFn(targetSID); err != nil {
+			writeErr(err)
 			return true, 1
 		}
 		return true, 0
 	case slices.Contains(args, uninstallElevatedAutostartArg):
 		if err := uninstallFn(); err != nil {
+			writeErr(err)
 			return true, 1
 		}
 		return true, 0
@@ -209,9 +228,49 @@ func handleElevatedAutostartArgs(args []string, installFn, uninstallFn func() er
 	}
 }
 
+func schtasksPath() string {
+	if sysDir, err := windows.GetSystemDirectory(); err == nil && sysDir != "" {
+		return filepath.Join(sysDir, "schtasks.exe")
+	}
+	if root := strings.TrimSpace(os.Getenv("SystemRoot")); root != "" {
+		return filepath.Join(root, "System32", "schtasks.exe")
+	}
+	return `C:\Windows\System32\schtasks.exe`
+}
+
+func decodeOEMOutput(b []byte) string {
+	if len(b) == 0 {
+		return ""
+	}
+	n, _, _ := procMultiByteToWideChar.Call(
+		cpOEMCP,
+		0,
+		uintptr(unsafe.Pointer(&b[0])),
+		uintptr(len(b)),
+		0,
+		0,
+	)
+	if n == 0 {
+		return strings.TrimSpace(string(b))
+	}
+	wbuf := make([]uint16, n)
+	r, _, _ := procMultiByteToWideChar.Call(
+		cpOEMCP,
+		0,
+		uintptr(unsafe.Pointer(&b[0])),
+		uintptr(len(b)),
+		uintptr(unsafe.Pointer(&wbuf[0])),
+		n,
+	)
+	if r == 0 {
+		return strings.TrimSpace(string(b))
+	}
+	return strings.TrimSpace(windows.UTF16ToString(wbuf[:r]))
+}
+
 // IsElevatedAutoStartEnabled reports whether the Windows Task Scheduler logon task exists.
 func IsElevatedAutoStartEnabled() bool {
-	cmd := exec.Command("schtasks", "/Query", "/TN", elevatedTaskName)
+	cmd := exec.Command(schtasksPath(), "/Query", "/TN", elevatedTaskName)
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	return cmd.Run() == nil
 }
@@ -221,17 +280,25 @@ func IsElevatedAutoStartEnabled() bool {
 func SetElevatedAutoStart(enabled bool) error {
 	if IsAdmin() {
 		if enabled {
-			return installElevatedAutoStartTask()
+			return installElevatedAutoStartTask("")
 		}
 		return uninstallElevatedAutoStartTask()
-	}
-	if !enabled && !IsElevatedAutoStartEnabled() {
-		return nil
 	}
 	return runElevatedAutostartHelper(enabled)
 }
 
+func currentWindowsUserSID() string {
+	tu, err := windows.GetCurrentProcessToken().GetTokenUser()
+	if err != nil || tu == nil || tu.User.Sid == nil {
+		return ""
+	}
+	return tu.User.Sid.String()
+}
+
 func currentWindowsUserID() string {
+	if sid := currentWindowsUserSID(); sid != "" {
+		return sid
+	}
 	if u, err := user.Current(); err == nil && strings.TrimSpace(u.Username) != "" {
 		return u.Username
 	}
@@ -309,12 +376,15 @@ func encodeUTF16LEWithBOM(s string) []byte {
 	return buf
 }
 
-func installElevatedAutoStartTask() error {
+func installElevatedAutoStartTask(targetUserID string) error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	userID := currentWindowsUserID()
+	userID := strings.TrimSpace(targetUserID)
+	if userID == "" {
+		userID = currentWindowsUserID()
+	}
 	if userID == "" {
 		return fmt.Errorf("cannot determine current Windows user")
 	}
@@ -333,10 +403,10 @@ func installElevatedAutoStartTask() error {
 		return err
 	}
 
-	cmd := exec.Command("schtasks", "/Create", "/TN", elevatedTaskName, "/XML", xmlPath, "/F")
+	cmd := exec.Command(schtasksPath(), "/Create", "/TN", elevatedTaskName, "/XML", xmlPath, "/F")
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	if out, err := cmd.CombinedOutput(); err != nil {
-		msg := strings.TrimSpace(string(out))
+		msg := decodeOEMOutput(out)
 		if msg != "" {
 			return fmt.Errorf("schtasks create failed: %w (%s)", err, msg)
 		}
@@ -349,10 +419,10 @@ func uninstallElevatedAutoStartTask() error {
 	if !IsElevatedAutoStartEnabled() {
 		return nil
 	}
-	cmd := exec.Command("schtasks", "/Delete", "/TN", elevatedTaskName, "/F")
+	cmd := exec.Command(schtasksPath(), "/Delete", "/TN", elevatedTaskName, "/F")
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	if out, err := cmd.CombinedOutput(); err != nil {
-		msg := strings.TrimSpace(string(out))
+		msg := decodeOEMOutput(out)
 		if msg != "" {
 			return fmt.Errorf("schtasks delete failed: %w (%s)", err, msg)
 		}
@@ -366,10 +436,21 @@ func runElevatedAutostartHelper(install bool) error {
 	if err != nil {
 		return err
 	}
-	arg := uninstallElevatedAutostartArg
+	args := []string{uninstallElevatedAutostartArg}
 	if install {
-		arg = installElevatedAutostartArg
+		args = []string{installElevatedAutostartArg}
+		if sid := currentWindowsUserSID(); sid != "" {
+			args = append(args, targetUserSIDArgPrefix+sid)
+		}
 	}
+	var errPath string
+	if ef, err := os.CreateTemp("", "mytiez-autostart-err-*.txt"); err == nil {
+		errPath = ef.Name()
+		_ = ef.Close()
+		defer func() { _ = os.Remove(errPath) }()
+		args = append(args, helperErrorFileArgPrefix+errPath)
+	}
+
 	verbPtr, err := syscall.UTF16PtrFromString("runas")
 	if err != nil {
 		return err
@@ -378,7 +459,7 @@ func runElevatedAutostartHelper(install bool) error {
 	if err != nil {
 		return err
 	}
-	paramsPtr, err := syscall.UTF16PtrFromString(arg)
+	paramsPtr, err := syscall.UTF16PtrFromString(windows.ComposeCommandLine(args))
 	if err != nil {
 		return err
 	}
@@ -420,6 +501,13 @@ func runElevatedAutostartHelper(install bool) error {
 		return err
 	}
 	if exitCode != 0 {
+		if errPath != "" {
+			if raw, err := os.ReadFile(errPath); err == nil {
+				if msg := strings.TrimSpace(string(raw)); msg != "" {
+					return fmt.Errorf("%s", msg)
+				}
+			}
+		}
 		return fmt.Errorf("elevated autostart helper exited with code %d", exitCode)
 	}
 	return nil

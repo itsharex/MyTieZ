@@ -211,6 +211,9 @@ func (a *clipApp) saveTextEditor() {
 
 func (a *clipApp) renderTextEditorDialog(c *ui.Context) {
 	if !a.textEditorOpen {
+		if a.textEditorItemID != 0 || a.textEditorContent != "" {
+			a.closeTextEditor()
+		}
 		return
 	}
 	msgs := locales.In(c.Locale())

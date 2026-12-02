@@ -17,49 +17,29 @@ const (
 )
 
 func (a *clipApp) startHotkeyRecording() {
-	a.activatePanelForInput()
-	if a.recordingHotkey && a.recordingTarget == recordTargetGlobal {
-		a.hotkeyFocusPending = true
-		return
-	}
-	a.cancelHotkeyRecording()
-	if mygo.App.IsReady() && a.shortcut != "" {
-		mygo.GlobalShortcut.Unregister(a.shortcut)
-	}
-	a.recordingHotkey = true
-	a.recordingTarget = recordTargetGlobal
-	a.hotkeyFocusPending = true
-	a.hotkeyMods = 0
+	a.startHotkeyRecordingFor(recordTargetGlobal, a.shortcut)
 }
 
 func (a *clipApp) startGlobalPlainHotkeyRecording() {
-	a.activatePanelForInput()
-	if a.recordingHotkey && a.recordingTarget == recordTargetGlobalPlain {
-		a.hotkeyFocusPending = true
-		return
-	}
-	a.cancelHotkeyRecording()
-	if mygo.App.IsReady() && a.globalPlainShortcut != "" {
-		mygo.GlobalShortcut.Unregister(a.globalPlainShortcut)
-	}
-	a.recordingHotkey = true
-	a.recordingTarget = recordTargetGlobalPlain
-	a.hotkeyFocusPending = true
-	a.hotkeyMods = 0
+	a.startHotkeyRecordingFor(recordTargetGlobalPlain, a.globalPlainShortcut)
 }
 
 func (a *clipApp) startSeqPasteHotkeyRecording() {
+	a.startHotkeyRecordingFor(recordTargetSeqPaste, a.seqPasteShortcut)
+}
+
+func (a *clipApp) startHotkeyRecordingFor(target, registered string) {
 	a.activatePanelForInput()
-	if a.recordingHotkey && a.recordingTarget == recordTargetSeqPaste {
+	if a.recordingHotkey && a.recordingTarget == target {
 		a.hotkeyFocusPending = true
 		return
 	}
 	a.cancelHotkeyRecording()
-	if mygo.App.IsReady() && a.seqPasteShortcut != "" {
-		mygo.GlobalShortcut.Unregister(a.seqPasteShortcut)
+	if mygo.App.IsReady() && registered != "" {
+		mygo.GlobalShortcut.Unregister(registered)
 	}
 	a.recordingHotkey = true
-	a.recordingTarget = recordTargetSeqPaste
+	a.recordingTarget = target
 	a.hotkeyFocusPending = true
 	a.hotkeyMods = 0
 }
@@ -117,7 +97,7 @@ func (a *clipApp) conflictsWithGlobalHotkey(target, combo string) bool {
 	if target != recordTargetGlobal && strings.EqualFold(combo, a.activeMainHotkey()) {
 		return true
 	}
-	if target != recordTargetGlobalPlain && a.settings.GlobalPlainPasteHotkey != "" && strings.EqualFold(combo, a.settings.GlobalPlainPasteHotkey) {
+	if target != recordTargetGlobalPlain && strings.TrimSpace(a.settings.GlobalPlainPasteHotkey) != "" && strings.EqualFold(combo, a.settings.GlobalPlainPasteHotkey) {
 		return true
 	}
 	if target != recordTargetSeqPaste && a.shouldRegisterSequentialHotkey() && strings.EqualFold(combo, a.settings.SequentialPasteHotkey) {

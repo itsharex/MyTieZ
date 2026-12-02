@@ -219,17 +219,48 @@ func TestElevatedAutostartTaskXMLAndHelpers(t *testing.T) {
 		t.Fatalf("UTF-16LE roundtrip mismatch")
 	}
 
+	if p := schtasksPath(); !strings.HasSuffix(strings.ToLower(p), `\schtasks.exe`) || !strings.Contains(p, `:\`) {
+		t.Fatalf("expected absolute schtasks.exe path, got %q", p)
+	}
+	if got := decodeOEMOutput([]byte("  ERROR: access denied \r\n")); got != "ERROR: access denied" {
+		t.Fatalf("decodeOEMOutput = %q", got)
+	}
+
 	var installCalls, uninstallCalls int
-	handled, code := handleElevatedAutostartArgs([]string{"--other"}, func() error { installCalls++; return nil }, func() error { uninstallCalls++; return nil })
+	var gotSID string
+	handled, code := handleElevatedAutostartArgs([]string{"--other"}, func(string) error { installCalls++; return nil }, func() error { uninstallCalls++; return nil })
 	if handled || code != 0 || installCalls != 0 || uninstallCalls != 0 {
 		t.Fatalf("expected normal args unhandled, got handled=%v code=%d", handled, code)
 	}
-	handled, code = handleElevatedAutostartArgs([]string{installElevatedAutostartArg}, func() error { installCalls++; return nil }, func() error { uninstallCalls++; return nil })
-	if !handled || code != 0 || installCalls != 1 {
-		t.Fatalf("expected install arg handled=true code=0, got handled=%v code=%d calls=%d", handled, code, installCalls)
+	wantSID := "S-1-5-21-3623811015-3361044348-30300820-1013"
+	handled, code = handleElevatedAutostartArgs(
+		[]string{installElevatedAutostartArg, targetUserSIDArgPrefix + wantSID},
+		func(sid string) error { installCalls++; gotSID = sid; return nil },
+		func() error { uninstallCalls++; return nil },
+	)
+	if !handled || code != 0 || installCalls != 1 || gotSID != wantSID {
+		t.Fatalf("expected install arg with valid SID handled=true code=0 sid=%q, got handled=%v code=%d calls=%d sid=%q", wantSID, handled, code, installCalls, gotSID)
 	}
-	handled, code = handleElevatedAutostartArgs([]string{uninstallElevatedAutostartArg}, func() error { return nil }, func() error { uninstallCalls++; return os.ErrPermission })
+	// Invalid SID must be ignored rather than injected into XML.
+	gotSID = "unchanged"
+	handled, code = handleElevatedAutostartArgs(
+		[]string{installElevatedAutostartArg, targetUserSIDArgPrefix + "not-a-sid"},
+		func(sid string) error { gotSID = sid; return nil },
+		func() error { return nil },
+	)
+	if !handled || code != 0 || gotSID != "" {
+		t.Fatalf("expected invalid SID ignored, got handled=%v code=%d sid=%q", handled, code, gotSID)
+	}
+	errFile := t.TempDir() + `\helper.err`
+	handled, code = handleElevatedAutostartArgs(
+		[]string{uninstallElevatedAutostartArg, helperErrorFileArgPrefix + errFile},
+		func(string) error { return nil },
+		func() error { uninstallCalls++; return os.ErrPermission },
+	)
 	if !handled || code != 1 || uninstallCalls != 1 {
 		t.Fatalf("expected failing uninstall arg handled=true code=1, got handled=%v code=%d calls=%d", handled, code, uninstallCalls)
+	}
+	if b, err := os.ReadFile(errFile); err != nil || !strings.Contains(string(b), "permission") {
+		t.Fatalf("expected error written to helper error file, got %q (err=%v)", string(b), err)
 	}
 }

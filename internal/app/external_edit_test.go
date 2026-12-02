@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -241,5 +242,22 @@ func TestExternalEditWatchStoppedOnLaunchErrorAndCleanup(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(os.TempDir(), "MyTieZ_entry_999999.txt")); err == nil {
 		t.Fatal("unexpected temp file")
+	}
+
+	// If the DB row was deleted externally before writeback runs, applyExternalEdit removes the temp file too.
+	orphan, err := st.SaveText("will vanish", store.SaveOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.openItem(orphan)
+	orphanTmp := filepath.Join(os.TempDir(), fmt.Sprintf("MyTieZ_entry_%d.txt", orphan.ID))
+	if err := st.Delete(orphan.ID); err != nil {
+		t.Fatal(err)
+	}
+	if ok := a.applyExternalEdit(orphan.ID, orphanTmp, "edited after vanish"); ok {
+		t.Fatal("expected applyExternalEdit to return false for deleted item")
+	}
+	if _, err := os.Stat(orphanTmp); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("expected temp file removed when item is gone, stat err=%v", err)
 	}
 }

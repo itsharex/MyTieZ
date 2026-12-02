@@ -222,4 +222,13 @@ func TestEditContentAndNewTextSnippetDialogs(t *testing.T) {
 	if a.textEditorOpen {
 		t.Fatalf("expected Escape to close text editor")
 	}
+
+	// Closing via backdrop (DialogBase toggling textEditorOpen to false) must clear stale editor state.
+	a.openEditTextEditor(newest)
+	tt.Frame()
+	a.textEditorOpen = false
+	tt.Frame()
+	if a.textEditorItemID != 0 || a.textEditorContent != "" {
+		t.Fatalf("expected backdrop close to clear editor state, got id=%d content=%q", a.textEditorItemID, a.textEditorContent)
+	}
 }

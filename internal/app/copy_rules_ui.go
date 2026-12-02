@@ -15,6 +15,8 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+var openAppRuleDialogFn = mygo.Dialog.Open
+
 func (a *clipApp) renderCopyRulesSettings(c *ui.Context, msgs locales.Messages) {
 	t := c.Theme()
 	a.renderSwitchRow(c, msgs.SettingsCopyRules(), msgs.SettingsCopyRulesDesc(), &a.settings.CopyRulesEnabled, func(bool) {
@@ -238,7 +240,7 @@ func (a *clipApp) addAppCopyRule(appName, appPath string) {
 		if appPath != "" && existing.AppPath != "" && strings.EqualFold(filepath.Clean(existing.AppPath), filepath.Clean(appPath)) {
 			return
 		}
-		if appPath == "" && existing.AppPath == "" && strings.EqualFold(strings.TrimSuffix(existing.AppName, ".exe"), strings.TrimSuffix(appName, ".exe")) {
+		if appPath == "" && existing.AppPath == "" && store.SameAppCopyRuleName(existing.AppName, appName) {
 			return
 		}
 	}
@@ -258,7 +260,7 @@ func (a *clipApp) addCommonPasswordManagerRules() {
 	for _, name := range store.CommonPasswordManagerApps {
 		exists := false
 		for _, existing := range a.settings.AppCopyRules {
-			if existing.AppPath == "" && strings.EqualFold(strings.TrimSuffix(existing.AppName, ".exe"), strings.TrimSuffix(name, ".exe")) {
+			if existing.AppPath == "" && store.SameAppCopyRuleName(existing.AppName, name) {
 				exists = true
 				break
 			}
@@ -305,26 +307,40 @@ func (a *clipApp) deleteAppCopyRule(ruleID string) {
 }
 
 func (a *clipApp) pickAppCopyRuleExe() {
+	if a.pickingApp {
+		return
+	}
 	var filters []mygo.FileFilter
 	if runtime.GOOS == "windows" {
 		filters = []mygo.FileFilter{{Name: locales.OpenAppFilterExe(), Extensions: []string{"exe"}}}
 	}
-	a.pickingApp = true
-	defer func() {
-		a.pickingApp = false
-	}()
-	paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
-		Parent:  a.panel,
+	panel := a.panel
+	opts := mygo.OpenDialogOptions{
+		Parent:  panel,
 		Title:   locales.SettingsCopyAppPickTitle(),
 		Filters: filters,
-	})
-	if err != nil {
-		a.setStatus(locales.OpenAppPickErr(err.Error()))
+	}
+	a.pickingApp = true
+
+	apply := func(paths []string, err error) {
+		a.pickingApp = false
+		if err != nil {
+			a.setStatus(locales.OpenAppPickErr(err.Error()))
+			return
+		}
+		if len(paths) == 0 || strings.TrimSpace(paths[0]) == "" {
+			return
+		}
+		p := strings.TrimSpace(paths[0])
+		a.addAppCopyRule(filepath.Base(p), p)
+	}
+
+	if panel == nil {
+		apply(openAppRuleDialogFn(opts))
 		return
 	}
-	if len(paths) == 0 || strings.TrimSpace(paths[0]) == "" {
-		return
-	}
-	p := strings.TrimSpace(paths[0])
-	a.addAppCopyRule(filepath.Base(p), p)
+	go func() {
+		paths, err := openAppRuleDialogFn(opts)
+		panel.Update(func() { apply(paths, err) })
+	}()
 }

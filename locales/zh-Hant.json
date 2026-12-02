@@ -291,6 +291,7 @@
   "multiSelectCopy": "合併複製",
   "multiSelectDelete": "批次刪除",
   "multiSelectCancel": "結束多選",
+  "multiSelectCopiedPartial": "已複製 {copied}/{total} 項（已略過不相容類型）",
   "queueRemaining": "佇列剩餘 {count} 項",
   "queuePasteNext": "下一筆",
   "queueClear": "清空佇列",

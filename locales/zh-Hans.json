@@ -358,6 +358,13 @@
   "multiSelectCopy": "合并复制",
   "multiSelectDelete": "批量删除",
   "multiSelectCancel": "退出多选",
+  "multiSelectCopiedPartial": "已复制 {copied}/{total} 项（已跳过不兼容类型）",
+  "@multiSelectCopiedPartial": {
+    "placeholders": {
+      "copied": { "type": "int", "example": "2" },
+      "total": { "type": "int", "example": "3" }
+    }
+  },
   "queueRemaining": "队列剩余 {count} 项",
   "@queueRemaining": {
     "placeholders": {

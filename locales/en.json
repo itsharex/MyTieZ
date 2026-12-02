@@ -291,6 +291,7 @@
   "multiSelectCopy": "Merge & Copy",
   "multiSelectDelete": "Delete Selected",
   "multiSelectCancel": "Cancel Selection",
+  "multiSelectCopiedPartial": "Copied {copied} of {total} items (skipped incompatible types)",
   "queueRemaining": "{count} left in queue",
   "queuePasteNext": "Next",
   "queueClear": "Clear Queue",

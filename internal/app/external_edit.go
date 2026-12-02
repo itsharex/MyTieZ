@@ -176,11 +176,10 @@ func (a *clipApp) runExternalEditWatch(
 		if strings.TrimSpace(text) == "" || text == lastSynced {
 			continue
 		}
-		lastSynced = text
-
 		nextText := text
+		applied := make(chan bool, 1)
 		apply := func() {
-			a.applyExternalEdit(itemID, tmpPath, nextText)
+			applied <- a.applyExternalEdit(itemID, tmpPath, nextText)
 		}
 		switch {
 		case dispatch != nil:
@@ -190,24 +189,33 @@ func (a *clipApp) runExternalEditWatch(
 		default:
 			apply()
 		}
+		select {
+		case ok := <-applied:
+			if ok {
+				lastSynced = nextText
+			}
+		case <-ctx.Done():
+			return
+		}
 	}
 }
 
-func (a *clipApp) applyExternalEdit(itemID int64, tmpPath, newText string) {
+func (a *clipApp) applyExternalEdit(itemID int64, tmpPath, newText string) bool {
 	if a.quitting || a.store == nil {
-		return
+		return false
 	}
 	if _, ok := a.externalEditWatches[tmpPath]; !ok {
-		return
+		return false
 	}
 	if _, err := a.store.UpdateText(itemID, newText, a.updateTextOptions()); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			a.stopExternalEditWatch(tmpPath)
+			_ = os.Remove(tmpPath)
 			delete(a.tempFiles, tmpPath)
-			return
+			return false
 		}
 		log.Printf("sync external edit item %d: %v", itemID, err)
-		return
+		return false
 	}
 	if a.richSpans != nil {
 		delete(a.richSpans, itemID)
@@ -215,4 +223,5 @@ func (a *clipApp) applyExternalEdit(itemID int64, tmpPath, newText string) {
 	if a.panel == nil || a.panel.IsVisible() {
 		a.reload()
 	}
+	return true
 }

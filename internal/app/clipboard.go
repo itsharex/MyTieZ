@@ -244,6 +244,7 @@ func (a *clipApp) clearUnpinned() {
 		return
 	}
 	a.pruneDeletedExternalEditWatches()
+	a.pruneDeletedQueueItems()
 	a.exitMultiSelect()
 	a.reload()
 }
@@ -439,6 +440,7 @@ func (a *clipApp) pasteItemWithOptions(raw store.ClipItem, opts pasteOptions) {
 			log.Printf("delete after paste: %v", err)
 		} else {
 			a.removeTempFilesForID(item.ID)
+			a.removeIDFromQueueAndSelection(item.ID)
 			a.reload()
 		}
 	} else if a.settings.MoveToTopOnPaste && a.store != nil {

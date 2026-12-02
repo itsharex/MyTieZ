@@ -196,6 +196,11 @@ func (a *clipApp) settingsView(c *ui.Context) {
 							a.queueLastWasPaste = false
 						}
 						a.syncSequentialPasteHotkey()
+						if on {
+							if hk := strings.TrimSpace(a.settings.SequentialPasteHotkey); hk != "" && a.conflictsWithGlobalHotkey(recordTargetSeqPaste, hk) {
+								a.setStatus(locales.SettingsHotkeyOccupied(hk))
+							}
+						}
 						a.persistSettings()
 					})
 					a.renderSeqPasteHotkeyRecorder(c)

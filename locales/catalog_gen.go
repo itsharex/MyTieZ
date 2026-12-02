@@ -2896,6 +2896,18 @@ func (msgs Messages) MultiSelectCancel() string {
 	return Catalog.Format(msgs.locale, "multiSelectCancel", nil)
 }
 
+// MultiSelectCopiedPartial says "已复制 {copied}/{total} 项（已跳过不兼容类型）"
+// in the language the app shows.
+func MultiSelectCopiedPartial(copied int, total int) string {
+	return In(i18n.Locale()).MultiSelectCopiedPartial(copied, total)
+}
+
+// MultiSelectCopiedPartial says "已复制 {copied}/{total} 项（已跳过不兼容类型）"
+// in the language of msgs.
+func (msgs Messages) MultiSelectCopiedPartial(copied int, total int) string {
+	return Catalog.Format(msgs.locale, "multiSelectCopiedPartial", map[string]any{"copied": copied, "total": total})
+}
+
 // QueueRemaining says "队列剩余 {count} 项"
 // in the language the app shows.
 func QueueRemaining(count int) string { return In(i18n.Locale()).QueueRemaining(count) }

@@ -127,6 +127,13 @@ func normalizeRulePath(p string) string {
 	return strings.ToLower(filepath.Clean(p))
 }
 
+// SameAppCopyRuleName reports whether two executable/application names refer to
+// the same app after case-folding and stripping ".exe"/".app" suffixes.
+func SameAppCopyRuleName(a, b string) bool {
+	na := normalizeAppName(a)
+	return na != "" && na == normalizeAppName(b)
+}
+
 func normalizeAppName(name string) string {
 	name = strings.ToLower(strings.TrimSpace(name))
 	if name == "" {

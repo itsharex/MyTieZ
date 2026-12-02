@@ -9,10 +9,18 @@ import (
 	_ "image/png"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
 )
+
+// UpdateTextOptions controls sensitive-content re-detection during UpdateText.
+type UpdateTextOptions struct {
+	PrivacyProtection  bool
+	PrivacyKinds       []string
+	PrivacyCustomRules string
+}
 
 func (s *Store) UpsertText(text string) (ClipItem, error) {
 	return s.SaveText(text, SaveOptions{Deduplicate: true})
@@ -379,6 +387,112 @@ func (s *Store) TouchItem(id int64) error {
 	}
 	s.bumpRevision(false)
 	return nil
+}
+
+// UpdateText updates the text content of an existing plain-text, URL, or code item,
+// recomputing its kind, content_hash, preview, byte_size, and sensitive encryption state.
+func (s *Store) UpdateText(id int64, newText string, opts UpdateTextOptions) (ClipItem, error) {
+	if id <= 0 {
+		return ClipItem{}, fmt.Errorf("invalid item id")
+	}
+	if strings.TrimSpace(newText) == "" {
+		return ClipItem{}, fmt.Errorf("empty text")
+	}
+
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+
+	tx, err := s.db.Begin()
+	if err != nil {
+		return ClipItem{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var curKindStr, tagsJSON, sourceApp, sourcePath string
+	var pinnedInt int
+	var createdMs, updatedMs int64
+	if err := tx.QueryRow(`
+SELECT kind, tags_json, source_app, source_path, pinned, created_at, updated_at
+FROM clip_items WHERE id = ?
+`, id).Scan(&curKindStr, &tagsJSON, &sourceApp, &sourcePath, &pinnedInt, &createdMs, &updatedMs); err != nil {
+		return ClipItem{}, err
+	}
+
+	curKind := ClipKind(curKindStr)
+	switch curKind {
+	case KindText, KindURL, KindCode:
+	default:
+		return ClipItem{}, fmt.Errorf("cannot edit text of %s item", curKind)
+	}
+
+	var curTags []string
+	if tagsJSON != "" && tagsJSON != "[]" {
+		_ = json.Unmarshal([]byte(tagsJSON), &curTags)
+	}
+	nextTags := normalizeTags(curTags)
+	if opts.PrivacyProtection {
+		if ContainsSensitiveInfo(newText, opts.PrivacyKinds, opts.PrivacyCustomRules) {
+			if !slices.Contains(nextTags, SensitiveTag) {
+				nextTags = normalizeTags(append(nextTags, SensitiveTag))
+			}
+		} else {
+			filtered := make([]string, 0, len(nextTags))
+			for _, t := range nextTags {
+				if strings.EqualFold(strings.TrimSpace(t), SensitiveTag) {
+					continue
+				}
+				filtered = append(filtered, t)
+			}
+			nextTags = filtered
+		}
+	}
+	tagsChanged := !slices.Equal(normalizeTags(curTags), nextTags)
+
+	nextTagsJSON := "[]"
+	if len(nextTags) > 0 {
+		b, err := json.Marshal(nextTags)
+		if err != nil {
+			return ClipItem{}, err
+		}
+		nextTagsJSON = string(b)
+	}
+
+	newKind := DetectTextKind(newText)
+	newHash := TextContentHash(newText, "")
+	newPreview := makeTextPreview(newText)
+	newByteSize := int64(len(newText))
+	storeText, storeHTML, storePreview, err := encryptSensitiveFields(newText, "", newPreview, HasSensitiveTag(nextTags))
+	if err != nil {
+		return ClipItem{}, err
+	}
+
+	if _, err := tx.Exec(`
+UPDATE clip_items
+SET kind = ?, content_hash = ?, text_content = ?, html_content = ?, preview = ?, byte_size = ?, tags_json = ?
+WHERE id = ?
+`, string(newKind), newHash, storeText, storeHTML, storePreview, newByteSize, nextTagsJSON, id); err != nil {
+		return ClipItem{}, err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return ClipItem{}, err
+	}
+	s.bumpRevision(tagsChanged)
+
+	return ClipItem{
+		ID:         id,
+		Kind:       newKind,
+		Hash:       newHash,
+		Text:       newText,
+		Preview:    newPreview,
+		SourceApp:  sourceApp,
+		SourcePath: sourcePath,
+		ByteSize:   newByteSize,
+		Pinned:     pinnedInt != 0,
+		Tags:       nextTags,
+		CreatedAt:  time.UnixMilli(createdMs),
+		UpdatedAt:  time.UnixMilli(updatedMs),
+	}, nil
 }
 
 func (s *Store) TogglePin(id int64) (bool, error) {

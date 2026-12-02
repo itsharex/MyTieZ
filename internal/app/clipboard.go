@@ -370,7 +370,7 @@ func (a *clipApp) plainPasteUsesSelection(panelVisible bool) bool {
 		return false
 	}
 	if a.showSettings || a.editingTagsID != 0 || a.multiSelectMode ||
-		a.confirmClearOpen || a.confirmClearAllOpen || a.confirmResetOpen || a.backupDialogOpen {
+		a.confirmClearOpen || a.confirmClearAllOpen || a.confirmResetOpen || a.backupDialogOpen || a.textEditorOpen {
 		return false
 	}
 	return a.selected >= 0 && a.selected < len(a.items)

@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -934,5 +935,85 @@ func TestResolveDefaultDataDirPortable(t *testing.T) {
 	}
 	if want := filepath.Join(normalRoot, "data"); got != want {
 		t.Fatalf("--portable flag = %q, want %q", got, want)
+	}
+}
+
+func TestStoreUpdateText(t *testing.T) {
+	st, err := OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	it, err := st.SaveText("initial plain text", SaveOptions{Tags: []string{"work"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rev0 := st.Revision()
+	tagRev0 := st.TagRevision()
+
+	// Update to sensitive code text: recomputes kind, hash, preview, byte_size, and adds sensitive tag + encryption.
+	secretCode := "const token = \"sk-live-1234567890abcdef123456\";"
+	opts := UpdateTextOptions{
+		PrivacyProtection: true,
+		PrivacyKinds:      DefaultPrivacyKinds(),
+	}
+	updated, err := st.UpdateText(it.ID, secretCode, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.Kind != KindCode || updated.Hash != TextContentHash(secretCode, "") || updated.ByteSize != int64(len(secretCode)) {
+		t.Fatalf("unexpected updated metadata: %+v", updated)
+	}
+	if !HasSensitiveTag(updated.Tags) || !slices.Contains(updated.Tags, "work") {
+		t.Fatalf("expected sensitive + work tags, got %v", updated.Tags)
+	}
+	if st.Revision() == rev0 || st.TagRevision() == tagRev0 {
+		t.Fatalf("expected revision and tagRevision bumped")
+	}
+	if runtime.GOOS == "windows" {
+		var rawText string
+		if err := st.db.QueryRow(`SELECT text_content FROM clip_items WHERE id = ?`, it.ID).Scan(&rawText); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.HasPrefix(rawText, EncryptPrefix) {
+			t.Fatalf("expected sensitive updated text encrypted in DB, got %q", rawText)
+		}
+	}
+
+	// Update back to non-sensitive URL: removes auto sensitive tag, keeps user tag, decrypts DB storage.
+	urlText := "https://example.com/clean-doc"
+	updated2, err := st.UpdateText(it.ID, urlText, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated2.Kind != KindURL || updated2.Hash != TextContentHash(urlText, "") || HasSensitiveTag(updated2.Tags) || !slices.Contains(updated2.Tags, "work") {
+		t.Fatalf("unexpected non-sensitive updated item: %+v", updated2)
+	}
+	var rawText string
+	if err := st.db.QueryRow(`SELECT text_content FROM clip_items WHERE id = ?`, it.ID).Scan(&rawText); err != nil {
+		t.Fatal(err)
+	}
+	if rawText != urlText {
+		t.Fatalf("expected plaintext stored after removing sensitive content, got %q", rawText)
+	}
+
+	// Reject empty text and non-text kinds (files / rich text).
+	if _, err := st.UpdateText(it.ID, "   \n", opts); err == nil {
+		t.Fatalf("expected error on whitespace-only text")
+	}
+	rich, err := st.SaveText("rich", SaveOptions{HTML: "<p><b>rich</b></p>"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.UpdateText(rich.ID, "edited", opts); err == nil {
+		t.Fatalf("expected error editing rich_text item")
+	}
+	fileIt, err := st.UpsertFiles([]string{filepath.Join(t.TempDir(), "a.txt")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.UpdateText(fileIt.ID, "edited", opts); err == nil {
+		t.Fatalf("expected error editing file item")
 	}
 }

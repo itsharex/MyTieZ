@@ -75,6 +75,7 @@ func (a *clipApp) showPanelWithFocus(focus bool) {
 	a.confirmClearOpen = false
 	a.confirmClearAllOpen = false
 	a.confirmResetOpen = false
+	a.closeTextEditor()
 	a.resetScrollToTop()
 	a.reloadIfStale()
 	if !wasVisible || wasDocked {
@@ -117,6 +118,7 @@ func (a *clipApp) hidePanel() {
 	a.confirmClearOpen = false
 	a.confirmClearAllOpen = false
 	a.confirmResetOpen = false
+	a.closeTextEditor()
 	if a.panel != nil {
 		a.panel.Hide()
 	}

@@ -3009,3 +3009,173 @@ func SettingsSeqPasteResetA11y() string { return In(i18n.Locale()).SettingsSeqPa
 func (msgs Messages) SettingsSeqPasteResetA11y() string {
 	return Catalog.Format(msgs.locale, "settingsSeqPasteResetA11y", nil)
 }
+
+// HeaderNewSnippet says "新建文本片段"
+// in the language the app shows.
+func HeaderNewSnippet() string { return In(i18n.Locale()).HeaderNewSnippet() }
+
+// HeaderNewSnippet says "新建文本片段"
+// in the language of msgs.
+func (msgs Messages) HeaderNewSnippet() string {
+	return Catalog.Format(msgs.locale, "headerNewSnippet", nil)
+}
+
+// CardMenuSaveImage says "另存为图片"
+// in the language the app shows.
+func CardMenuSaveImage() string { return In(i18n.Locale()).CardMenuSaveImage() }
+
+// CardMenuSaveImage says "另存为图片"
+// in the language of msgs.
+func (msgs Messages) CardMenuSaveImage() string {
+	return Catalog.Format(msgs.locale, "cardMenuSaveImage", nil)
+}
+
+// CardMenuSaveImageTitle says "另存为图片"
+// in the language the app shows.
+func CardMenuSaveImageTitle() string { return In(i18n.Locale()).CardMenuSaveImageTitle() }
+
+// CardMenuSaveImageTitle says "另存为图片"
+// in the language of msgs.
+func (msgs Messages) CardMenuSaveImageTitle() string {
+	return Catalog.Format(msgs.locale, "cardMenuSaveImageTitle", nil)
+}
+
+// CardMenuSaveImageFilterPNG says "PNG 图片"
+// in the language the app shows.
+func CardMenuSaveImageFilterPNG() string { return In(i18n.Locale()).CardMenuSaveImageFilterPNG() }
+
+// CardMenuSaveImageFilterPNG says "PNG 图片"
+// in the language of msgs.
+func (msgs Messages) CardMenuSaveImageFilterPNG() string {
+	return Catalog.Format(msgs.locale, "cardMenuSaveImageFilterPNG", nil)
+}
+
+// StatusImageSaved says "图片已保存"
+// in the language the app shows.
+func StatusImageSaved() string { return In(i18n.Locale()).StatusImageSaved() }
+
+// StatusImageSaved says "图片已保存"
+// in the language of msgs.
+func (msgs Messages) StatusImageSaved() string {
+	return Catalog.Format(msgs.locale, "statusImageSaved", nil)
+}
+
+// StatusSaveImageErr says "保存图片失败: {err}"
+// in the language the app shows.
+func StatusSaveImageErr(err string) string { return In(i18n.Locale()).StatusSaveImageErr(err) }
+
+// StatusSaveImageErr says "保存图片失败: {err}"
+// in the language of msgs.
+func (msgs Messages) StatusSaveImageErr(err string) string {
+	return Catalog.Format(msgs.locale, "statusSaveImageErr", map[string]any{"err": err})
+}
+
+// CardMenuCopyPaths says "复制文件路径"
+// in the language the app shows.
+func CardMenuCopyPaths() string { return In(i18n.Locale()).CardMenuCopyPaths() }
+
+// CardMenuCopyPaths says "复制文件路径"
+// in the language of msgs.
+func (msgs Messages) CardMenuCopyPaths() string {
+	return Catalog.Format(msgs.locale, "cardMenuCopyPaths", nil)
+}
+
+// StatusPathsCopied says "已复制文件路径"
+// in the language the app shows.
+func StatusPathsCopied() string { return In(i18n.Locale()).StatusPathsCopied() }
+
+// StatusPathsCopied says "已复制文件路径"
+// in the language of msgs.
+func (msgs Messages) StatusPathsCopied() string {
+	return Catalog.Format(msgs.locale, "statusPathsCopied", nil)
+}
+
+// CardMenuEditContent says "编辑内容"
+// in the language the app shows.
+func CardMenuEditContent() string { return In(i18n.Locale()).CardMenuEditContent() }
+
+// CardMenuEditContent says "编辑内容"
+// in the language of msgs.
+func (msgs Messages) CardMenuEditContent() string {
+	return Catalog.Format(msgs.locale, "cardMenuEditContent", nil)
+}
+
+// CardMenuNewSnippet says "新建文本片段"
+// in the language the app shows.
+func CardMenuNewSnippet() string { return In(i18n.Locale()).CardMenuNewSnippet() }
+
+// CardMenuNewSnippet says "新建文本片段"
+// in the language of msgs.
+func (msgs Messages) CardMenuNewSnippet() string {
+	return Catalog.Format(msgs.locale, "cardMenuNewSnippet", nil)
+}
+
+// TextEditorEditTitle says "编辑内容"
+// in the language the app shows.
+func TextEditorEditTitle() string { return In(i18n.Locale()).TextEditorEditTitle() }
+
+// TextEditorEditTitle says "编辑内容"
+// in the language of msgs.
+func (msgs Messages) TextEditorEditTitle() string {
+	return Catalog.Format(msgs.locale, "textEditorEditTitle", nil)
+}
+
+// TextEditorNewTitle says "新建文本片段"
+// in the language the app shows.
+func TextEditorNewTitle() string { return In(i18n.Locale()).TextEditorNewTitle() }
+
+// TextEditorNewTitle says "新建文本片段"
+// in the language of msgs.
+func (msgs Messages) TextEditorNewTitle() string {
+	return Catalog.Format(msgs.locale, "textEditorNewTitle", nil)
+}
+
+// TextEditorPlaceholder says "输入或修改文本内容..."
+// in the language the app shows.
+func TextEditorPlaceholder() string { return In(i18n.Locale()).TextEditorPlaceholder() }
+
+// TextEditorPlaceholder says "输入或修改文本内容..."
+// in the language of msgs.
+func (msgs Messages) TextEditorPlaceholder() string {
+	return Catalog.Format(msgs.locale, "textEditorPlaceholder", nil)
+}
+
+// TextEditorHint says "Ctrl+Enter 保存，Esc 取消"
+// in the language the app shows.
+func TextEditorHint() string { return In(i18n.Locale()).TextEditorHint() }
+
+// TextEditorHint says "Ctrl+Enter 保存，Esc 取消"
+// in the language of msgs.
+func (msgs Messages) TextEditorHint() string {
+	return Catalog.Format(msgs.locale, "textEditorHint", nil)
+}
+
+// TextEditorSave says "保存"
+// in the language the app shows.
+func TextEditorSave() string { return In(i18n.Locale()).TextEditorSave() }
+
+// TextEditorSave says "保存"
+// in the language of msgs.
+func (msgs Messages) TextEditorSave() string {
+	return Catalog.Format(msgs.locale, "textEditorSave", nil)
+}
+
+// TextEditorEmptyErr says "内容不能为空"
+// in the language the app shows.
+func TextEditorEmptyErr() string { return In(i18n.Locale()).TextEditorEmptyErr() }
+
+// TextEditorEmptyErr says "内容不能为空"
+// in the language of msgs.
+func (msgs Messages) TextEditorEmptyErr() string {
+	return Catalog.Format(msgs.locale, "textEditorEmptyErr", nil)
+}
+
+// TextEditorSaveErr says "保存失败: {err}"
+// in the language the app shows.
+func TextEditorSaveErr(err string) string { return In(i18n.Locale()).TextEditorSaveErr(err) }
+
+// TextEditorSaveErr says "保存失败: {err}"
+// in the language of msgs.
+func (msgs Messages) TextEditorSaveErr(err string) string {
+	return Catalog.Format(msgs.locale, "textEditorSaveErr", map[string]any{"err": err})
+}

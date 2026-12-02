@@ -151,6 +151,10 @@ type clipApp struct {
 	backupImportPath    string
 	backupBusy          bool
 	backupPassHandle    ui.Handle
+	textEditorOpen      bool
+	textEditorItemID    int64 // 0 = new text snippet, >0 = edit existing item
+	textEditorContent   string
+	textEditorHandle    ui.Handle
 }
 
 func newClipApp(st *store.Store, iconPNG []byte) *clipApp {

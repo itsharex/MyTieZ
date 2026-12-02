@@ -21,7 +21,7 @@ const (
 	fileMenuStatTTL       = time.Second
 
 	cardMenuMinWidth      float32 = 104
-	cardMenuMaxWidth      float32 = 124
+	cardMenuMaxWidth      float32 = 148
 	fileMenuMultiMaxWidth float32 = 236
 	fileMenuTitleFontSize  float32 = 12
 	fileMenuSubFontSize    float32 = 10.5
@@ -61,6 +61,42 @@ var cardContextMenuActions = []cardMenuAction{
 				a.buildMultiFileMenu(c, item, sub)
 			}).ID("card-menu:open-files")
 			styleCardMenuItem(subIt, openTitle, "")
+		},
+	},
+	{
+		id: "save_image",
+		visible: func(_ *clipApp, item store.ClipItem) bool {
+			return item.Kind == store.KindImage && item.ImagePath != ""
+		},
+		build: func(a *clipApp, _ *ui.Context, msgs locales.Messages, item store.ClipItem, m *ui.Menu) {
+			title := msgs.CardMenuSaveImage()
+			if styleCardMenuItem(m.Item(title).ID("card-menu:save-image"), title, "").Chosen() {
+				a.saveImageAs(item)
+			}
+		},
+	},
+	{
+		id: "copy_paths",
+		visible: func(_ *clipApp, item store.ClipItem) bool {
+			return item.Kind == store.KindFile && len(nonEmptyPaths(item.Files)) > 0
+		},
+		build: func(a *clipApp, _ *ui.Context, msgs locales.Messages, item store.ClipItem, m *ui.Menu) {
+			title := msgs.CardMenuCopyPaths()
+			if styleCardMenuItem(m.Item(title).ID("card-menu:copy-paths"), title, "").Chosen() {
+				a.copyFilePaths(item)
+			}
+		},
+	},
+	{
+		id: "edit_content",
+		visible: func(_ *clipApp, item store.ClipItem) bool {
+			return isEditableTextKind(item.Kind)
+		},
+		build: func(a *clipApp, _ *ui.Context, msgs locales.Messages, item store.ClipItem, m *ui.Menu) {
+			title := msgs.CardMenuEditContent()
+			if styleCardMenuItem(m.Item(title).ID("card-menu:edit-content"), title, "").Chosen() {
+				a.openEditTextEditor(item)
+			}
 		},
 	},
 	{
@@ -146,6 +182,18 @@ var cardContextMenuActions = []cardMenuAction{
 			title := msgs.CardMenuMultiSelect()
 			if styleCardMenuItem(m.Item(title).ID("card-menu:multi-select"), title, "").Chosen() {
 				a.enterMultiSelectWith(item.ID)
+			}
+		},
+	},
+	{
+		id: "new_snippet",
+		visible: func(_ *clipApp, _ store.ClipItem) bool {
+			return true
+		},
+		build: func(a *clipApp, _ *ui.Context, msgs locales.Messages, _ store.ClipItem, m *ui.Menu) {
+			title := msgs.CardMenuNewSnippet()
+			if styleCardMenuItem(m.Item(title).ID("card-menu:new-snippet"), title, "").Chosen() {
+				a.openNewSnippetEditor()
 			}
 		},
 	},

@@ -301,5 +301,22 @@
   "settingsSeqPasteHotkey": "順序貼上快捷鍵",
   "settingsSeqPasteHotkeyDesc": "開啟順序貼上模式或手動啟動多選佇列後生效",
   "settingsSeqPasteRecA11y": "錄製順序貼上快捷鍵",
-  "settingsSeqPasteResetA11y": "恢復預設順序貼上快捷鍵"
+  "settingsSeqPasteResetA11y": "恢復預設順序貼上快捷鍵",
+  "headerNewSnippet": "新增文字片段",
+  "cardMenuSaveImage": "另存為圖片",
+  "cardMenuSaveImageTitle": "另存為圖片",
+  "cardMenuSaveImageFilterPNG": "PNG 圖片",
+  "statusImageSaved": "圖片已儲存",
+  "statusSaveImageErr": "儲存圖片失敗: {err}",
+  "cardMenuCopyPaths": "複製檔案路徑",
+  "statusPathsCopied": "已複製檔案路徑",
+  "cardMenuEditContent": "編輯內容",
+  "cardMenuNewSnippet": "新增文字片段",
+  "textEditorEditTitle": "編輯內容",
+  "textEditorNewTitle": "新增文字片段",
+  "textEditorPlaceholder": "輸入或修改文字內容...",
+  "textEditorHint": "Ctrl+Enter 儲存，Esc 取消",
+  "textEditorSave": "儲存",
+  "textEditorEmptyErr": "內容不能為空",
+  "textEditorSaveErr": "儲存失敗: {err}"
 }

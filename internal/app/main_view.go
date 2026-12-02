@@ -72,7 +72,7 @@ func (a *clipApp) renderWindowActionButtons(c *ui.Context) {
 }
 
 func (a *clipApp) hasBlockingModal() bool {
-	return a.confirmClearOpen || a.confirmClearAllOpen || a.confirmResetOpen || a.backupDialogOpen
+	return a.confirmClearOpen || a.confirmClearAllOpen || a.confirmResetOpen || a.backupDialogOpen || a.textEditorOpen
 }
 
 func (a *clipApp) view(c *ui.Context) {
@@ -111,6 +111,7 @@ func (a *clipApp) view(c *ui.Context) {
 	case 1:
 		a.resetSettings()
 	}
+	a.renderTextEditorDialog(c)
 }
 
 func (a *clipApp) mainView(c *ui.Context) {
@@ -163,6 +164,9 @@ func (a *clipApp) mainView(c *ui.Context) {
 				ui.Text(c, "MyTieZ").FontSize(18).Bold().TextColor(t.Text)
 				ui.Box(c).Grow(1)
 
+				a.renderHeaderIconBtn(c, iconPlus, msgs.HeaderNewSnippet(), false, false, func() {
+					a.openNewSnippetEditor()
+				})
 				a.renderHeaderIconBtn(c, iconPin, msgs.HeaderPin(), a.winPinned, false, func() {
 					a.toggleWindowPin()
 				})

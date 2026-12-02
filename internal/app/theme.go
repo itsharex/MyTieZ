@@ -264,6 +264,12 @@ func (a *clipApp) attachTooltip(c *ui.Context, anchor ui.Element, tip string) {
 	})
 }
 
+func (a *clipApp) attachTruncatedTooltip(c *ui.Context, anchor ui.Element, tip string) {
+	if tip != "" && anchor.Truncated() {
+		a.attachTooltip(c, anchor, tip)
+	}
+}
+
 var applyThemeSourceFn = func(source mygo.ThemeSource) {
 	if mygo.App.IsReady() {
 		mygo.Theme.SetSource(source)

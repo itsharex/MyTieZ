@@ -256,6 +256,7 @@ func (a *clipApp) renderCardTags(c *ui.Context, t *ui.Theme, item store.ClipItem
 			for _, tag := range visible {
 				tagName := tag
 				chip := ui.ButtonBase(c).Padding(3, 10).Radius(radiusPill).Label("#" + tagName)
+				a.attachTruncatedTooltip(c, chip, tagName)
 				chipBg, chipFg, chipBorder, sAlpha, sBlur, sY := tagChipStyle(tagName, t.Dark, chip.Hovered())
 				chip.Background(chipBg).Border(1.25, chipBorder).
 					Shadow(0, sY, sBlur, 0, ui.RGBA(15, 23, 42, sAlpha)).
@@ -452,6 +453,7 @@ func (a *clipApp) renderSearchTagPopover(c *ui.Context, t *ui.Theme) {
 				for _, tag := range tags {
 					tagName := tag
 					btn := ui.ButtonBase(c).Padding(4, 10).Radius(radiusPill).Label(msgs.TagsFilterA11y(tagName))
+					a.attachTruncatedTooltip(c, btn, tagName)
 					chipBg, chipFg, chipBorder, sAlpha, sBlur, sY := tagChipStyle(tagName, t.Dark, btn.Hovered())
 					btn.Background(chipBg).Border(1.25, chipBorder).
 						Shadow(0, sY, sBlur, 0, ui.RGBA(15, 23, 42, sAlpha)).

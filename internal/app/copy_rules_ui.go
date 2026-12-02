@@ -101,6 +101,7 @@ func (a *clipApp) renderCopyRulesSettings(c *ui.Context, msgs locales.Messages, 
 				rulesBox := ui.TextArea(c.Key("copy-cleanup-global"), &a.settings.CleanupRules).
 					FillWidth().Height(84).Padding(8, 10).Radius(radiusControl).
 					FontSize(12.5).Background(t.Background).Border(1, t.Border).
+					NoWrap().
 					Placeholder(msgs.SettingsCopyCleanupPlaceholder()).
 					Label(msgs.SettingsCopyCleanupRules()).
 					ObserveInput(func(ev ui.InputEvent) {
@@ -137,6 +138,8 @@ func (a *clipApp) renderAppCopyRuleCard(c *ui.Context, msgs locales.Messages, id
 					TextColor(t.Text).SingleLine()
 				if r.AppPath != "" {
 					a.attachTooltip(c, nameText, r.AppPath)
+				} else {
+					a.attachTruncatedTooltip(c, nameText, displayName)
 				}
 
 				// 动作切换：不记录 / 清洗文本
@@ -189,6 +192,7 @@ func (a *clipApp) renderAppCopyRuleCard(c *ui.Context, msgs locales.Messages, id
 				area := ui.TextArea(c.Key("rules"), &r.CleanupRules).
 					FillWidth().Height(62).Padding(6, 8).Radius(radiusMicro).
 					FontSize(12).Background(t.Surface).Border(1, t.Border.Alpha(0.7)).
+					NoWrap().
 					Placeholder(msgs.SettingsCopyCleanupPlaceholder()).
 					Label(msgs.SettingsCopyAppCleanupA11y(displayName)).
 					ObserveInput(func(ev ui.InputEvent) {

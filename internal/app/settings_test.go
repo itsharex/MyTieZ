@@ -352,6 +352,15 @@ func TestResetSettingsModalConfirm(t *testing.T) {
 	if err := tt.Click("恢复初始设置"); err != nil {
 		t.Fatal(err)
 	}
+	// Destructive button must not take default focus; Enter cancels safely.
+	tt.Key(0, ui.KeyEnter)
+	if a.confirmResetOpen || !a.settings.CompactMode {
+		t.Fatalf("expected Enter to cancel destructive reset modal, open=%v compact=%v", a.confirmResetOpen, a.settings.CompactMode)
+	}
+
+	if err := tt.Click("恢复初始设置"); err != nil {
+		t.Fatal(err)
+	}
 	if err := tt.Click("取消"); err != nil {
 		t.Fatal(err)
 	}

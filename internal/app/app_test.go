@@ -413,6 +413,15 @@ func TestClearUnpinnedModalConfirm(t *testing.T) {
 	if !a.confirmClearOpen || len(a.items) != 3 {
 		t.Fatalf("expected modal open without clearing yet, open=%v len=%d", a.confirmClearOpen, len(a.items))
 	}
+	// Destructive button must not take default focus; Enter cancels safely.
+	tt.Key(0, ui.KeyEnter)
+	if a.confirmClearOpen || len(a.items) != 3 {
+		t.Fatalf("expected Enter to cancel destructive clear modal without deleting, open=%v len=%d", a.confirmClearOpen, len(a.items))
+	}
+
+	if err := tt.Click("清空记录"); err != nil {
+		t.Fatal(err)
+	}
 	if err := tt.Click("取消"); err != nil {
 		t.Fatal(err)
 	}
@@ -486,6 +495,15 @@ func TestClearAllModalConfirm(t *testing.T) {
 	if a.confirmClearAllOpen || !a.showSettings || len(a.items) != 3 {
 		t.Fatalf("expected Escape to dismiss modal while keeping settings open and items intact, open=%v showSettings=%v len=%d",
 			a.confirmClearAllOpen, a.showSettings, len(a.items))
+	}
+
+	if err := tt.Click("清空全部"); err != nil {
+		t.Fatal(err)
+	}
+	// Destructive button must not take default focus; Enter cancels safely.
+	tt.Key(0, ui.KeyEnter)
+	if a.confirmClearAllOpen || len(a.items) != 3 {
+		t.Fatalf("expected Enter to cancel destructive clear-all modal, open=%v len=%d", a.confirmClearAllOpen, len(a.items))
 	}
 
 	if err := tt.Click("清空全部"); err != nil {
@@ -929,4 +947,63 @@ func TestPinnedBadgeRemovedAndDragReorder(t *testing.T) {
 		t.Fatalf("expected left-clicking pinned card to trigger paste (%v <= %v)", a.items[0].UpdatedAt, prevPinnedUpdated)
 	}
 }
+
+func TestTruncatedTagChipTooltip(t *testing.T) {
+	st, err := store.OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	item, err := st.UpsertText("tagged card content")
+	if err != nil {
+		t.Fatal(err)
+	}
+	longTag := "very-long-clipboard-tag-that-exceeds-chip-max-width"
+	shortTag := "ok"
+	if _, err := st.UpdateTags(item.ID, []string{longTag, shortTag}); err != nil {
+		t.Fatal(err)
+	}
+
+	a := newClipApp(st, nil)
+	a.reload()
+	tt := ui.NewTester(a.view, panelWidth, panelHeight)
+	tt.SetLocale("zh-Hans")
+	tt.Frame()
+	tt.Frame()
+
+	longRect, ok := tt.Find("#" + longTag)
+	if !ok {
+		t.Fatalf("expected long tag chip in view, got texts %q", tt.Texts())
+	}
+	tt.Move(longRect.X+longRect.W/2, longRect.Y+longRect.H/2)
+	tt.Advance(600 * time.Millisecond)
+	countLong := 0
+	for _, txt := range tt.Texts() {
+		if txt == longTag {
+			countLong++
+		}
+	}
+	if countLong != 2 {
+		t.Fatalf("expected tooltip with full tag name %q when truncated chip is hovered (want 2 occurrences, got %d in %q)", longTag, countLong, tt.Texts())
+	}
+
+	// Move away and hover the short tag chip; no duplicate tooltip should appear.
+	shortRect, ok := tt.Find("#" + shortTag)
+	if !ok {
+		t.Fatalf("expected short tag chip in view")
+	}
+	tt.Move(shortRect.X+shortRect.W/2, shortRect.Y+shortRect.H/2)
+	tt.Advance(600 * time.Millisecond)
+	countShort := 0
+	for _, txt := range tt.Texts() {
+		if txt == shortTag {
+			countShort++
+		}
+	}
+	if countShort != 1 {
+		t.Fatalf("expected no tooltip for non-truncated short tag (want 1 text occurrence, got %d in %q)", countShort, tt.Texts())
+	}
+}
+
 

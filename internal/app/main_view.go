@@ -111,15 +111,24 @@ func (a *clipApp) view(c *ui.Context) {
 	})
 
 	msgs := locales.In(c.Locale())
-	switch ui.AlertDialog(c, &a.confirmClearOpen, msgs.ConfirmClearUnpinnedTitle(), msgs.ConfirmClearUnpinnedMsg(), msgs.DialogCancel(), msgs.SettingsClearBtn()) {
+	switch ui.AlertDialogWith(c, &a.confirmClearOpen, msgs.ConfirmClearUnpinnedTitle(), msgs.ConfirmClearUnpinnedMsg(),
+		ui.AlertButton{Label: msgs.DialogCancel()},
+		ui.AlertButton{Label: msgs.SettingsClearBtn(), Destructive: true},
+	) {
 	case 1:
 		a.clearUnpinned()
 	}
-	switch ui.AlertDialog(c, &a.confirmClearAllOpen, msgs.ConfirmClearAllTitle(), msgs.ConfirmClearAllMsg(), msgs.DialogCancel(), msgs.SettingsClearAllConfirm()) {
+	switch ui.AlertDialogWith(c, &a.confirmClearAllOpen, msgs.ConfirmClearAllTitle(), msgs.ConfirmClearAllMsg(),
+		ui.AlertButton{Label: msgs.DialogCancel()},
+		ui.AlertButton{Label: msgs.SettingsClearAllConfirm(), Destructive: true},
+	) {
 	case 1:
 		a.clearAll()
 	}
-	switch ui.AlertDialog(c, &a.confirmResetOpen, msgs.ConfirmResetSettingsTitle(), msgs.ConfirmResetSettingsMsg(), msgs.DialogCancel(), msgs.SettingsResetAllConfirm()) {
+	switch ui.AlertDialogWith(c, &a.confirmResetOpen, msgs.ConfirmResetSettingsTitle(), msgs.ConfirmResetSettingsMsg(),
+		ui.AlertButton{Label: msgs.DialogCancel()},
+		ui.AlertButton{Label: msgs.SettingsResetAllConfirm(), Destructive: true},
+	) {
 	case 1:
 		a.resetSettings()
 	}
@@ -506,7 +515,8 @@ func (a *clipApp) renderCard(row ui.ListRow, item store.ClipItem, items []store.
 				if sourceName == "" {
 					sourceName = "Unknown"
 				}
-				ui.Text(c, sourceName).FontSize(11.5).FontWeight(700).TextColor(t.TextMuted).SingleLine()
+				srcText := ui.Text(c, sourceName).FontSize(11.5).FontWeight(700).TextColor(t.TextMuted).SingleLine()
+				a.attachTruncatedTooltip(c, srcText, sourceName)
 
 				ui.Box(c).Grow(1)
 
@@ -953,9 +963,13 @@ func (a *clipApp) renderFilesPreview(c *ui.Context, item store.ClipItem) {
 	ui.Column(c).Gap(3).Children(func() {
 		for i := 0; i < maxShow; i++ {
 			p := item.Files[i]
+			base := filepath.Base(p)
+			dir := filepath.Dir(p)
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, filepath.Base(p)).FontSize(14.5).TextColor(t.Text).SingleLine()
-				ui.Text(c, filepath.Dir(p)).FontSize(12.5).TextColor(t.TextMuted).SingleLine().Grow(1)
+				nameEl := ui.Text(c, base).FontSize(14.5).TextColor(t.Text).SingleLine()
+				a.attachTruncatedTooltip(c, nameEl, base)
+				dirEl := ui.Text(c, dir).FontSize(12.5).TextColor(t.TextMuted).SingleLine().Grow(1)
+				a.attachTruncatedTooltip(c, dirEl, dir)
 			})
 		}
 		if len(item.Files) > maxShow {

@@ -435,7 +435,7 @@ func (a *clipApp) buildMultiFileMenu(c *ui.Context, item store.ClipItem, m *ui.M
 	switch {
 	case firstExist == "":
 		title := msgs.FileMenuShowInFolder()
-		styleCardMenuItem(m.Item(title).ID("file-menu:show-folder").Disabled(true), title, "")
+		styleCardMenuItem(m.Item(title).ID("file-menu:show-folder").Tooltip(msgs.FileMenuMissing()).Disabled(true), title, "")
 	case len(distinctDirFiles) <= 1:
 		dir := filepath.Dir(firstExist)
 		title := msgs.FileMenuShowInFolder()

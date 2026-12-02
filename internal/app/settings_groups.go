@@ -696,7 +696,9 @@ func (a *clipApp) renderPrivacySettings(c *ui.Context, msgs locales.Messages, fo
 				rulesBox := ui.TextArea(c, &a.settings.PrivacyCustomRules).
 					FillWidth().Height(72).Padding(8, 10).Radius(radiusControl).
 					FontSize(12.5).Background(t.Background).Border(1, t.Border).
+					NoWrap().
 					Placeholder(msgs.SettingsPrivacyCustomRulesPlaceholder()).
+					Label(msgs.SettingsPrivacyCustomRules()).
 					ObserveInput(func(ev ui.InputEvent) {
 						if ev.Kind == ui.InputPointerDown {
 							a.activatePanelForInput()
@@ -874,7 +876,13 @@ func (a *clipApp) renderOpenAppRow(c *ui.Context, title string, target *string) 
 	}
 	a.renderSettingRow(c, title, "", func() {
 		ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
-			ui.Text(c, openAppDisplayName(msgs, current)).MaxWidth(120).FontSize(12).TextColor(t.TextMuted).SingleLine()
+			displayName := openAppDisplayName(msgs, current)
+			appText := ui.Text(c, displayName).MaxWidth(120).FontSize(12).TextColor(t.TextMuted).SingleLine()
+			if current != "" {
+				a.attachTooltip(c, appText, current)
+			} else {
+				a.attachTruncatedTooltip(c, appText, displayName)
+			}
 			if current != "" {
 				a.renderSettingIconBtn(c, iconRotateCcw, msgs.OpenAppResetA11y(title), msgs.OpenAppResetBtn(), func() {
 					if target != nil {

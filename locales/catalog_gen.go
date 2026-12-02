@@ -3179,3 +3179,35 @@ func TextEditorSaveErr(err string) string { return In(i18n.Locale()).TextEditorS
 func (msgs Messages) TextEditorSaveErr(err string) string {
 	return Catalog.Format(msgs.locale, "textEditorSaveErr", map[string]any{"err": err})
 }
+
+// SettingsElevatedAutostart says "以管理员身份开机自启"
+// in the language the app shows.
+func SettingsElevatedAutostart() string { return In(i18n.Locale()).SettingsElevatedAutostart() }
+
+// SettingsElevatedAutostart says "以管理员身份开机自启"
+// in the language of msgs.
+func (msgs Messages) SettingsElevatedAutostart() string {
+	return Catalog.Format(msgs.locale, "settingsElevatedAutostart", nil)
+}
+
+// SettingsElevatedAutostartDesc says "通过任务计划程序在登录时自动提权静默启动，开启后将自动关闭普通开机自启"
+// in the language the app shows.
+func SettingsElevatedAutostartDesc() string { return In(i18n.Locale()).SettingsElevatedAutostartDesc() }
+
+// SettingsElevatedAutostartDesc says "通过任务计划程序在登录时自动提权静默启动，开启后将自动关闭普通开机自启"
+// in the language of msgs.
+func (msgs Messages) SettingsElevatedAutostartDesc() string {
+	return Catalog.Format(msgs.locale, "settingsElevatedAutostartDesc", nil)
+}
+
+// SettingsElevatedAutostartErr says "设置管理员开机自启失败: {err}"
+// in the language the app shows.
+func SettingsElevatedAutostartErr(err string) string {
+	return In(i18n.Locale()).SettingsElevatedAutostartErr(err)
+}
+
+// SettingsElevatedAutostartErr says "设置管理员开机自启失败: {err}"
+// in the language of msgs.
+func (msgs Messages) SettingsElevatedAutostartErr(err string) string {
+	return Catalog.Format(msgs.locale, "settingsElevatedAutostartErr", map[string]any{"err": err})
+}

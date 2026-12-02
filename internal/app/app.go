@@ -95,8 +95,9 @@ type clipApp struct {
 	edgeDockStop       chan struct{}
 	lastShowAt         time.Time
 	lastOutsideHide    time.Time
-	pickingApp         bool
-	restartingAdmin    bool
+	pickingApp            bool
+	elevatedAutoStartBusy bool
+	restartingAdmin       bool
 	quitting           bool
 	resizeTimer        *time.Timer
 	searchTimer        *time.Timer
@@ -183,6 +184,9 @@ func newClipApp(st *store.Store, iconPNG []byte) *clipApp {
 
 // Run starts the clipboard manager application.
 func Run(iconPNG []byte) {
+	if handled, code := sys.HandleElevatedAutostartCLI(); handled {
+		os.Exit(code)
+	}
 	sys.PrepareElevatedRestart()
 	if os.Getenv("GOGC") == "" {
 		debug.SetGCPercent(50)
@@ -430,7 +434,6 @@ func (a *clipApp) saveWindowSize() {
 }
 
 func (a *clipApp) ready() {
-	a.settings.AutoStart = mygo.App.OpenAtLogin()
 	a.applyColorMode()
 	winW := max(minPanelWidth, a.settings.WindowWidth)
 	winH := max(minPanelHeight, a.settings.WindowHeight)
@@ -491,6 +494,7 @@ func (a *clipApp) ready() {
 	a.syncSequentialPasteHotkey()
 
 	a.setupTray()
+	a.syncAutoStartOnReady()
 	a.stopWatch = mygo.Clipboard.OnChanged(a.onClipboardChanged)
 	a.startForegroundTracker()
 	a.syncEdgeDocking()

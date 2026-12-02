@@ -9,8 +9,10 @@ import (
 	"os"
 	"os/exec"
 	"slices"
+	"strings"
 	"testing"
 	"time"
+	"unicode/utf16"
 	"unsafe"
 )
 
@@ -179,5 +181,55 @@ func TestElevatedRestartArgsAndWait(t *testing.T) {
 	_ = cmd.Wait()
 	if elapsed := time.Since(start); elapsed >= 3*time.Second {
 		t.Fatalf("waitForProcessExit took too long (%v) for exited child", elapsed)
+	}
+}
+
+func TestElevatedAutostartTaskXMLAndHelpers(t *testing.T) {
+	if got := unsafe.Sizeof(shellExecuteInfoW{}); got != 112 {
+		t.Fatalf("expected 64-bit Windows SHELLEXECUTEINFOW size 112, got %d", got)
+	}
+
+	xmlStr := buildElevatedAutostartTaskXML(`C:\Program Files\R&D <MyTieZ>\MyTieZ.exe`, `C:\Program Files\R&D <MyTieZ>`, `PC\Alice&Bob`)
+	for _, want := range []string{
+		`<?xml version="1.0" encoding="UTF-16"?>`,
+		`<RunLevel>HighestAvailable</RunLevel>`,
+		`<LogonType>InteractiveToken</LogonType>`,
+		`<DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>`,
+		`<StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>`,
+		`<ExecutionTimeLimit>PT0S</ExecutionTimeLimit>`,
+		`<Command>C:\Program Files\R&amp;D &lt;MyTieZ&gt;\MyTieZ.exe</Command>`,
+		`<Arguments>--mygo-opened-at-login</Arguments>`,
+		`<WorkingDirectory>C:\Program Files\R&amp;D &lt;MyTieZ&gt;</WorkingDirectory>`,
+		`<UserId>PC\Alice&amp;Bob</UserId>`,
+	} {
+		if !strings.Contains(xmlStr, want) {
+			t.Fatalf("expected task XML to contain %q, got:\n%s", want, xmlStr)
+		}
+	}
+
+	raw := encodeUTF16LEWithBOM(xmlStr)
+	if len(raw) < 2 || raw[0] != 0xFF || raw[1] != 0xFE {
+		t.Fatalf("expected UTF-16LE BOM, got %x", raw[:min(len(raw), 4)])
+	}
+	u16 := make([]uint16, (len(raw)-2)/2)
+	for i := range u16 {
+		u16[i] = binary.LittleEndian.Uint16(raw[2+i*2:])
+	}
+	if decoded := string(utf16.Decode(u16)); decoded != xmlStr {
+		t.Fatalf("UTF-16LE roundtrip mismatch")
+	}
+
+	var installCalls, uninstallCalls int
+	handled, code := handleElevatedAutostartArgs([]string{"--other"}, func() error { installCalls++; return nil }, func() error { uninstallCalls++; return nil })
+	if handled || code != 0 || installCalls != 0 || uninstallCalls != 0 {
+		t.Fatalf("expected normal args unhandled, got handled=%v code=%d", handled, code)
+	}
+	handled, code = handleElevatedAutostartArgs([]string{installElevatedAutostartArg}, func() error { installCalls++; return nil }, func() error { uninstallCalls++; return nil })
+	if !handled || code != 0 || installCalls != 1 {
+		t.Fatalf("expected install arg handled=true code=0, got handled=%v code=%d calls=%d", handled, code, installCalls)
+	}
+	handled, code = handleElevatedAutostartArgs([]string{uninstallElevatedAutostartArg}, func() error { return nil }, func() error { uninstallCalls++; return os.ErrPermission })
+	if !handled || code != 1 || uninstallCalls != 1 {
+		t.Fatalf("expected failing uninstall arg handled=true code=1, got handled=%v code=%d calls=%d", handled, code, uninstallCalls)
 	}
 }

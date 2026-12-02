@@ -1,0 +1,141 @@
+package app
+
+import (
+	"log"
+
+	"mytiez/internal/sys"
+	"mytiez/locales"
+
+	"github.com/egoist/mygo"
+)
+
+var (
+	openAtLoginFn                = func() bool { return mygo.App.OpenAtLogin() }
+	setOpenAtLoginFn             = func(on bool) error { return mygo.App.SetOpenAtLogin(on) }
+	elevatedAutoStartSupportedFn = sys.ElevatedAutoStartSupported
+	isElevatedAutoStartEnabledFn = sys.IsElevatedAutoStartEnabled
+	setElevatedAutoStartFn       = sys.SetElevatedAutoStart
+)
+
+func (a *clipApp) syncAutoStartOnReady() {
+	a.settings.AutoStart = openAtLoginFn()
+	if !elevatedAutoStartSupportedFn() {
+		a.settings.ElevatedAutoStart = false
+		return
+	}
+	panel := a.panel
+	go func() {
+		enabled := isElevatedAutoStartEnabledFn()
+		if panel == nil {
+			return
+		}
+		panel.Update(func() {
+			if a.elevatedAutoStartBusy {
+				return
+			}
+			a.settings.ElevatedAutoStart = enabled
+		})
+	}()
+}
+
+func (a *clipApp) setStandardAutoStart(on bool) {
+	if a.elevatedAutoStartBusy {
+		a.settings.AutoStart = !on
+		return
+	}
+	if !on || !a.settings.ElevatedAutoStart || !elevatedAutoStartSupportedFn() {
+		if err := setOpenAtLoginFn(on); err != nil {
+			log.Printf("set open at login: %v", err)
+			a.settings.AutoStart = !on
+			a.setStatus(locales.SettingsAutostartErr(err.Error()))
+		}
+		a.persistSettings()
+		return
+	}
+
+	// Switching from elevated autostart to standard autostart: remove the elevated task first
+	// so both startup paths are never active at the same time.
+	panel := a.panel
+	a.elevatedAutoStartBusy = true
+	a.pickingApp = true
+
+	apply := func(removeErr error) {
+		a.elevatedAutoStartBusy = false
+		a.pickingApp = false
+		if removeErr != nil {
+			log.Printf("disable elevated auto start: %v", removeErr)
+			a.settings.AutoStart = false
+			a.settings.ElevatedAutoStart = true
+			a.setStatus(locales.SettingsElevatedAutostartErr(removeErr.Error()))
+			a.persistSettings()
+			return
+		}
+		a.settings.ElevatedAutoStart = false
+		if err := setOpenAtLoginFn(true); err != nil {
+			log.Printf("set open at login: %v", err)
+			a.settings.AutoStart = false
+			a.setStatus(locales.SettingsAutostartErr(err.Error()))
+		} else {
+			a.settings.AutoStart = true
+		}
+		a.persistSettings()
+	}
+
+	if panel == nil {
+		apply(setElevatedAutoStartFn(false))
+		return
+	}
+	go func() {
+		err := setElevatedAutoStartFn(false)
+		panel.Update(func() { apply(err) })
+	}()
+}
+
+func (a *clipApp) setElevatedAutoStart(on bool) {
+	if !elevatedAutoStartSupportedFn() {
+		a.settings.ElevatedAutoStart = false
+		return
+	}
+	if a.elevatedAutoStartBusy {
+		a.settings.ElevatedAutoStart = !on
+		return
+	}
+
+	panel := a.panel
+	a.elevatedAutoStartBusy = true
+	a.pickingApp = true
+
+	apply := func(err error) {
+		a.elevatedAutoStartBusy = false
+		a.pickingApp = false
+		if err != nil {
+			log.Printf("set elevated auto start: %v", err)
+			a.settings.ElevatedAutoStart = !on
+			a.setStatus(locales.SettingsElevatedAutostartErr(err.Error()))
+			a.persistSettings()
+			return
+		}
+		a.settings.ElevatedAutoStart = on
+		if on {
+			if a.settings.AutoStart || (mygo.App.IsReady() && openAtLoginFn()) {
+				if stdErr := setOpenAtLoginFn(false); stdErr != nil {
+					log.Printf("disable standard open at login: %v", stdErr)
+				} else {
+					a.settings.AutoStart = false
+				}
+			} else {
+				a.settings.AutoStart = false
+			}
+		}
+		a.persistSettings()
+	}
+
+	if panel == nil {
+		apply(setElevatedAutoStartFn(on))
+		return
+	}
+	go func() {
+		err := setElevatedAutoStartFn(on)
+		panel.Update(func() { apply(err) })
+	}()
+}

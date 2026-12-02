@@ -304,6 +304,7 @@ func (a *clipApp) flushPendingSettingsPersist() {
 }
 
 func (a *clipApp) resetSettings() {
+	wasElevated := a.settings.ElevatedAutoStart
 	if a.store == nil {
 		a.settings = store.DefaultSettings()
 	} else {
@@ -320,8 +321,11 @@ func (a *clipApp) resetSettings() {
 	a.applyBackdrop()
 	a.applyColorMode()
 	if mygo.App.IsReady() {
-		if err := mygo.App.SetOpenAtLogin(a.settings.AutoStart); err != nil {
+		if err := setOpenAtLoginFn(a.settings.AutoStart); err != nil {
 			log.Printf("reset open at login: %v", err)
+		}
+		if wasElevated && elevatedAutoStartSupportedFn() {
+			a.setElevatedAutoStart(false)
 		}
 		a.applyWinVOverride()
 	}

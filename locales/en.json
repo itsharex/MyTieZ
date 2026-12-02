@@ -318,5 +318,8 @@
   "textEditorHint": "Ctrl+Enter to save, Esc to cancel",
   "textEditorSave": "Save",
   "textEditorEmptyErr": "Content cannot be empty",
-  "textEditorSaveErr": "Failed to save: {err}"
+  "textEditorSaveErr": "Failed to save: {err}",
+  "settingsElevatedAutostart": "Launch as Administrator at Login",
+  "settingsElevatedAutostartDesc": "Start elevated silently at login via Task Scheduler; automatically disables standard login autostart",
+  "settingsElevatedAutostartErr": "Failed to update elevated autostart: {err}"
 }

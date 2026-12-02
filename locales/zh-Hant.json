@@ -318,5 +318,8 @@
   "textEditorHint": "Ctrl+Enter 儲存，Esc 取消",
   "textEditorSave": "儲存",
   "textEditorEmptyErr": "內容不能為空",
-  "textEditorSaveErr": "儲存失敗: {err}"
+  "textEditorSaveErr": "儲存失敗: {err}",
+  "settingsElevatedAutostart": "以系統管理員身分開機自啟",
+  "settingsElevatedAutostartDesc": "透過工作排程器在登入時自動提權靜默啟動，開啟後將自動關閉一般開機自啟",
+  "settingsElevatedAutostartErr": "設定系統管理員開機自啟失敗: {err}"
 }

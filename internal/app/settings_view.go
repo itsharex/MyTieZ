@@ -1,7 +1,6 @@
 package app
 
 import (
-	"log"
 	"slices"
 	"strconv"
 	"strings"
@@ -92,13 +91,13 @@ func (a *clipApp) settingsView(c *ui.Context) {
 				// 1. 常规设置
 				a.renderSettingsGroup(c, "general", msgs.SettingsGroupGeneral(), &a.expanded.general, func() {
 					a.renderSwitchRow(c, msgs.SettingsAutostart(), msgs.SettingsAutostartDesc(), &a.settings.AutoStart, func(on bool) {
-						if err := mygo.App.SetOpenAtLogin(on); err != nil {
-							log.Printf("set open at login: %v", err)
-							a.settings.AutoStart = !on
-							a.setStatus(msgs.SettingsAutostartErr(err.Error()))
-						}
-						a.persistSettings()
+						a.setStandardAutoStart(on)
 					})
+					if elevatedAutoStartSupportedFn() {
+						a.renderSwitchRow(c, msgs.SettingsElevatedAutostart(), msgs.SettingsElevatedAutostartDesc(), &a.settings.ElevatedAutoStart, func(on bool) {
+							a.setElevatedAutoStart(on)
+						})
+					}
 					a.renderFollowMouseGroup(c, msgs)
 					a.renderSwitchRow(c, msgs.SettingsNoFocusMode(), msgs.SettingsNoFocusModeDesc(), &a.settings.NoFocusMode, func(on bool) {
 						a.applyNoFocusMode(on)

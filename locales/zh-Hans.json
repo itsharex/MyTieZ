@@ -411,5 +411,13 @@
     "placeholders": {
       "err": { "type": "String" }
     }
+  },
+  "settingsElevatedAutostart": "以管理员身份开机自启",
+  "settingsElevatedAutostartDesc": "通过任务计划程序在登录时自动提权静默启动，开启后将自动关闭普通开机自启",
+  "settingsElevatedAutostartErr": "设置管理员开机自启失败: {err}",
+  "@settingsElevatedAutostartErr": {
+    "placeholders": {
+      "err": { "type": "String" }
+    }
   }
 }

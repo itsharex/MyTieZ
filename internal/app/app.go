@@ -96,6 +96,8 @@ type clipApp struct {
 	lastShowAt         time.Time
 	lastOutsideHide    time.Time
 	pickingApp            bool
+	draggingOut           bool
+	internalReorderDrop   bool
 	elevatedAutoStartBusy bool
 	restartingAdmin       bool
 	quitting           bool
@@ -480,7 +482,7 @@ func (a *clipApp) ready() {
 	})
 	a.panel.OnBlur(func() {
 		a.cancelHotkeyRecording()
-		if !a.winPinned && !a.pickingApp && !(a.settings.EdgeDocking && a.isNearDockEdge()) {
+		if !a.winPinned && !a.pickingApp && !a.draggingOut && !(a.settings.EdgeDocking && a.isNearDockEdge()) {
 			a.saveWindowSize()
 			a.hidePanel()
 		}

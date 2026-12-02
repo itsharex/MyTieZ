@@ -11,6 +11,7 @@ import (
 	"mytiez/locales"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -446,6 +447,7 @@ func (a *clipApp) renderCard(row ui.ListRow, item store.ClipItem, items []store.
 	}
 
 	canDragPinned := item.Pinned && pinnedCount >= 2 && !a.multiSelectMode
+	canDragOut := !a.multiSelectMode && canDragOutItem(item)
 	card := ui.Column(c).Padding(padTop, padX, padBottom, padX).Gap(gap).Radius(radiusCard).
 		Background(bg).Border(1, borderColor).
 		Shadow(0, 4, 12, 0, ui.RGBA(0, 0, 0, shadowAlpha)).
@@ -453,12 +455,23 @@ func (a *clipApp) renderCard(row ui.ListRow, item store.ClipItem, items []store.
 		Transition(cardTransition)
 	if canDragPinned {
 		card.Drag(pinnedCardDrag{index: row.Index})
-		if card.Dragging() {
-			card.Opacity(0.4)
-		}
 		if over, ok := ui.DragOver[pinnedCardDrag](card); ok && over.index != row.Index {
 			card.Border(1.5, t.Accent)
 		}
+	}
+	if canDragOut {
+		dragItem := item
+		card.DragDataFrom(func() transfer.Data {
+			return a.beginCardDrag(dragItem)
+		}, transfer.DragOptions{
+			Operations: transfer.Copy,
+			Done: func(res transfer.Result) {
+				a.onCardDragDone(dragItem, res)
+			},
+		})
+	}
+	if (canDragPinned || canDragOut) && card.Dragging() {
+		card.Opacity(0.45)
 	}
 	card.
 		Children(func() {
@@ -582,12 +595,15 @@ func (a *clipApp) renderCard(row ui.ListRow, item store.ClipItem, items []store.
 	clicked := false
 	if canDragPinned {
 		if dragged, ok := ui.Drop[pinnedCardDrag](card); ok && dragged.index != row.Index {
+			a.internalReorderDrop = true
 			to := row.Index
 			if dragged.index < row.Index {
 				to = row.Index + 1
 			}
 			a.reorderPinnedRows(items, pinnedCount, []int{dragged.index}, to)
 		}
+	}
+	if canDragPinned || canDragOut {
 		clicked = card.Clicked()
 	} else {
 		clicked = card.RowClicked()

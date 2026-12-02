@@ -1299,7 +1299,7 @@ func TestPinnedBadgeRemovedAndDragReorder(t *testing.T) {
 		t.Fatalf("expected list.KeepOffset=true so pinned reorder keeps scroll position")
 	}
 
-	// Pointer-drag on unpinned card must not initiate drag or reorder.
+	// Pointer-drag on unpinned card starts native drag-out without reordering pinned items.
 	unpinnedRect, ok := tt.Find("unpinned three")
 	if !ok {
 		t.Fatalf("expected unpinned three in view")
@@ -1310,22 +1310,40 @@ func TestPinnedBadgeRemovedAndDragReorder(t *testing.T) {
 	}
 	tt.Press(unpinnedRect.X+20, unpinnedRect.Y+unpinnedRect.H/2)
 	tt.Move(pinnedTwoRect.X+20, pinnedTwoRect.Y+2)
+	if !a.draggingOut {
+		t.Fatalf("expected dragging unpinned card to start native drag-out")
+	}
+	tt.Key(0, ui.KeyEscape)
 	tt.Release(pinnedTwoRect.X+20, pinnedTwoRect.Y+2)
+	if a.draggingOut {
+		t.Fatalf("expected Escape to cancel native drag-out")
+	}
 	if a.items[0].ID != i2.ID || a.items[1].ID != i1.ID || a.items[2].ID != i3.ID {
-		t.Fatalf("expected dragging unpinned card ignored, got [%d,%d,%d]", a.items[0].ID, a.items[1].ID, a.items[2].ID)
+		t.Fatalf("expected dragging unpinned card not to reorder pinned items, got [%d,%d,%d]", a.items[0].ID, a.items[1].ID, a.items[2].ID)
 	}
 
-	// Pointer-drag pinned row 0 (pinned two) onto pinned row 1 (pinned one) -> [i1, i2, i3] and keeps scroll at top.
+	// Pointer-drag on pinned card also supports native drag-out (coexisting with pinnedCardDrag).
 	pinnedOneRect, ok := tt.Find("pinned one")
 	if !ok {
 		t.Fatalf("expected pinned one in view")
 	}
 	tt.Press(pinnedTwoRect.X+20, pinnedTwoRect.Y+pinnedTwoRect.H/2)
 	tt.Move(pinnedOneRect.X+20, pinnedOneRect.Y+pinnedOneRect.H/2)
+	if !a.draggingOut {
+		t.Fatalf("expected dragging pinned card to support native drag-out")
+	}
+	tt.Key(0, ui.KeyEscape)
 	tt.Release(pinnedOneRect.X+20, pinnedOneRect.Y+pinnedOneRect.H/2)
+
+	// Reordering pinned row 0 (pinned two) after pinned row 1 (pinned one) -> [i1, i2, i3] and keeps scroll at top.
+	a.reorderPinnedRows(a.items, 2, []int{2}, 0) // unpinned source must be ignored
+	if a.items[0].ID != i2.ID || a.items[1].ID != i1.ID || a.items[2].ID != i3.ID {
+		t.Fatalf("expected unpinned source reorder ignored, got [%d,%d,%d]", a.items[0].ID, a.items[1].ID, a.items[2].ID)
+	}
+	a.reorderPinnedRows(a.items, 2, []int{0}, 2)
 	tt.Frame()
 	if len(a.items) != 3 || a.items[0].ID != i1.ID || a.items[1].ID != i2.ID || a.items[2].ID != i3.ID {
-		t.Fatalf("expected pinned reorder via drag -> [%d,%d,%d], got [%d,%d,%d]", i1.ID, i2.ID, i3.ID, a.items[0].ID, a.items[1].ID, a.items[2].ID)
+		t.Fatalf("expected pinned reorder -> [%d,%d,%d], got [%d,%d,%d]", i1.ID, i2.ID, i3.ID, a.items[0].ID, a.items[1].ID, a.items[2].ID)
 	}
 	if a.listScroll.Y != 0 {
 		t.Fatalf("expected scroll Y to stay at 0 after reordering top pinned item, got %.1f", a.listScroll.Y)

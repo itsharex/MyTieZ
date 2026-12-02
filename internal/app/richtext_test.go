@@ -232,3 +232,42 @@ func TestRichTextCSSParsingAndEmptyContainers(t *testing.T) {
 		t.Fatalf("empty list and empty svg should not mark plain text as rich HTML")
 	}
 }
+
+func TestStandaloneInlineCodeOmitsGrayBackground(t *testing.T) {
+	// 1. Standalone <code> renders in Consolas without pill background/padding/radius.
+	solo := parseHTMLPreviewSpans(`<code>bb2f82a</code>`, myTiezLightTheme)
+	if len(solo) != 1 || solo[0].Text != "bb2f82a" || solo[0].Font != "Consolas" {
+		t.Fatalf("unexpected standalone code spans: %+v", solo)
+	}
+	if solo[0].Background.A != 0 || solo[0].PaddingX != 0 || solo[0].Radius != 0 {
+		t.Fatalf("expected standalone code without gray pill, got %+v", solo[0])
+	}
+
+	// 2. Standalone <code> with neutral gray inline background from Electron/browser also omits pill.
+	soloGray := parseHTMLPreviewSpans(`<code style="background-color: rgba(128, 128, 128, 0.15)">bb2f82a</code>`, myTiezLightTheme)
+	if len(soloGray) != 1 || soloGray[0].Font != "Consolas" || soloGray[0].Background.A != 0 || soloGray[0].PaddingX != 0 {
+		t.Fatalf("expected standalone gray-bg code without pill, got %+v", soloGray)
+	}
+
+	// 3. Mixed text + inline <code> keeps the gray pill as before.
+	mixed := parseHTMLPreviewSpans(`提交 <code>bb2f82a</code> 已合并`, myTiezLightTheme)
+	foundPill := false
+	for _, sp := range mixed {
+		if sp.Text == "bb2f82a" && sp.Font == "Consolas" && sp.Background.A > 0 && sp.PaddingX > 0 {
+			foundPill = true
+		}
+	}
+	if !foundPill {
+		t.Fatalf("expected inline code in mixed text to keep gray pill, got %+v", mixed)
+	}
+
+	// 4. Standalone <kbd> and chromatic-highlighted <code> keep their background.
+	kbd := parseHTMLPreviewSpans(`<kbd>Ctrl+V</kbd>`, myTiezLightTheme)
+	if len(kbd) != 1 || kbd[0].Background.A == 0 || kbd[0].PaddingX == 0 {
+		t.Fatalf("expected standalone kbd to keep pill, got %+v", kbd)
+	}
+	marked := parseHTMLPreviewSpans(`<code style="background-color: #fef08a">bb2f82a</code>`, myTiezLightTheme)
+	if len(marked) != 1 || marked[0].Background.A == 0 {
+		t.Fatalf("expected chromatic-highlighted code to keep background, got %+v", marked)
+	}
+}

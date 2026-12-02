@@ -107,6 +107,11 @@ func maybeDecodeClipboardHTML(raw string) string {
 	return raw
 }
 
+type previewSpan struct {
+	span              ui.Span
+	stripInlineCodeBG bool
+}
+
 // parseHTMLPreviewSpans extracts lightweight inline-styled spans from clipboard HTML
 // for card previews without generating screenshots or layout-breaking sizes.
 func parseHTMLPreviewSpans(rawHTML string, t *ui.Theme) []ui.Span {
@@ -122,7 +127,7 @@ func parseHTMLPreviewSpans(rawHTML string, t *ui.Theme) []ui.Span {
 		return nil
 	}
 
-	var spans []ui.Span
+	var spans []previewSpan
 	totalChars := 0
 	var listStack []listState
 
@@ -136,10 +141,11 @@ func parseHTMLPreviewSpans(rawHTML string, t *ui.Theme) []ui.Span {
 		}
 		totalChars += len([]rune(txt))
 		sp := buildUISpan(txt, st, t)
-		if len(spans) > 0 && sameSpanStyle(spans[len(spans)-1], sp) {
-			spans[len(spans)-1].Text += sp.Text
+		stripBG := st.code && !st.kbd && (!st.hasBG || !isChromaticColor(st.bg.R, st.bg.G, st.bg.B))
+		if len(spans) > 0 && spans[len(spans)-1].stripInlineCodeBG == stripBG && sameSpanStyle(spans[len(spans)-1].span, sp) {
+			spans[len(spans)-1].span.Text += sp.Text
 		} else {
-			spans = append(spans, sp)
+			spans = append(spans, previewSpan{span: sp, stripInlineCodeBG: stripBG})
 		}
 	}
 
@@ -163,12 +169,12 @@ func parseHTMLPreviewSpans(rawHTML string, t *ui.Theme) []ui.Span {
 				if len(spans) == 0 {
 					return
 				}
-				prev := spans[len(spans)-1].Text
+				prev := spans[len(spans)-1].span.Text
 				if strings.HasSuffix(prev, " ") || strings.HasSuffix(prev, "\n") {
 					return
 				}
 			}
-			if strings.HasPrefix(txt, " ") && len(spans) > 0 && strings.HasSuffix(spans[len(spans)-1].Text, "\n") {
+			if strings.HasPrefix(txt, " ") && len(spans) > 0 && strings.HasSuffix(spans[len(spans)-1].span.Text, "\n") {
 				txt = strings.TrimLeft(txt, " ")
 				if txt == "" {
 					return
@@ -241,21 +247,46 @@ func parseHTMLPreviewSpans(rawHTML string, t *ui.Theme) []ui.Span {
 	}
 
 	walk(doc, spanStyle{})
-	for len(spans) > 0 && strings.Trim(spans[0].Text, " \n") == "" {
+	for len(spans) > 0 && strings.Trim(spans[0].span.Text, " \n") == "" {
 		spans = spans[1:]
 	}
 	if len(spans) > 0 {
-		spans[0].Text = strings.TrimLeft(spans[0].Text, " \n")
+		spans[0].span.Text = strings.TrimLeft(spans[0].span.Text, " \n")
 		for len(spans) > 0 {
 			last := len(spans) - 1
-			spans[last].Text = strings.TrimRight(spans[last].Text, " \n")
-			if spans[last].Text != "" {
+			spans[last].span.Text = strings.TrimRight(spans[last].span.Text, " \n")
+			if spans[last].span.Text != "" {
 				break
 			}
 			spans = spans[:last]
 		}
 	}
-	return spans
+	if len(spans) == 0 {
+		return nil
+	}
+
+	// When the entire rich-text snippet is standalone monospace code with no
+	// surrounding non-code text or chromatic highlight, render it directly in
+	// monospace without the inline gray pill background.
+	allStandaloneCode := true
+	for _, ps := range spans {
+		if !ps.stripInlineCodeBG {
+			allStandaloneCode = false
+			break
+		}
+	}
+
+	out := make([]ui.Span, len(spans))
+	for i, ps := range spans {
+		sp := ps.span
+		if allStandaloneCode {
+			sp.Background = ui.Color{}
+			sp.PaddingX = 0
+			sp.Radius = 0
+		}
+		out[i] = sp
+	}
+	return out
 }
 
 func truncateUTF8Bytes(s string, maxBytes int) string {
@@ -293,18 +324,18 @@ func normalizePreText(s string) string {
 	return strings.ReplaceAll(s, "\t", "  ")
 }
 
-func appendLineBreakSpan(spans *[]ui.Span, totalChars *int) {
+func appendLineBreakSpan(spans *[]previewSpan, totalChars *int) {
 	if len(*spans) == 0 || *totalChars >= maxRichPreviewChars {
 		return
 	}
-	last := &(*spans)[len(*spans)-1]
+	last := &(*spans)[len(*spans)-1].span
 	last.Text = strings.TrimRight(last.Text, " ")
 	if strings.HasSuffix(last.Text, "\n") {
 		return
 	}
 	if last.Text == "" && len(*spans) > 1 {
 		*spans = (*spans)[:len(*spans)-1]
-		last = &(*spans)[len(*spans)-1]
+		last = &(*spans)[len(*spans)-1].span
 		if strings.HasSuffix(last.Text, "\n") {
 			return
 		}

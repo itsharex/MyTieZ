@@ -232,8 +232,8 @@ func (st *stickerWindow) naturalDIPSize() (float64, float64) {
 
 func (st *stickerWindow) computeInitialZoom() float64 {
 	natW, natH := st.naturalDIPSize()
-	maxW := max(float64(st.workArea.Width)*0.70, float64(stickerMinSide))
-	maxH := max(float64(st.workArea.Height)*0.70, float64(stickerMinSide))
+	maxW := max(float64(st.workArea.Width)*0.85, float64(stickerMinSide))
+	maxH := max(float64(st.workArea.Height)*0.85, float64(stickerMinSide))
 	z := 1.0
 	if natW > maxW {
 		z = min(z, maxW/natW)
@@ -244,10 +244,29 @@ func (st *stickerWindow) computeInitialZoom() float64 {
 	return clampFloat(z, stickerMinZoom, stickerMaxZoom)
 }
 
+func (st *stickerWindow) isNativeZoom() bool {
+	return math.Abs(st.zoom-1.0) < 1e-6
+}
+
+func (st *stickerWindow) effectiveScale() float64 {
+	if st.scaleFactor > 0 {
+		return st.scaleFactor
+	}
+	return 1
+}
+
 func (st *stickerWindow) targetWindowSize() (int, int) {
 	natW, natH := st.naturalDIPSize()
-	w := int(math.Round(natW * st.zoom))
-	h := int(math.Round(natH * st.zoom))
+	var w, h int
+	if st.isNativeZoom() {
+		// Use ceil at 100% zoom so fractional HiDPI sizes (e.g. 1000px @ 1.5x = 666.67 DIP)
+		// never truncate below the bitmap's native pixel dimensions.
+		w = int(math.Ceil(natW - 1e-6))
+		h = int(math.Ceil(natH - 1e-6))
+	} else {
+		w = int(math.Round(natW * st.zoom))
+		h = int(math.Round(natH * st.zoom))
+	}
 	maxW := max(st.workArea.Width*3, 4096)
 	maxH := max(st.workArea.Height*3, 4096)
 	if w < stickerMinSide || h < stickerMinSide {
@@ -786,7 +805,6 @@ func (st *stickerWindow) view(c *ui.Context) {
 	}
 
 	root.Background(ui.Transparent).
-		Border(1, borderColor).
 		HandleInput(st.handleRootScroll).
 		ContextMenu(func(m *ui.Menu) {
 			st.buildContextMenu(c, m)
@@ -797,9 +815,25 @@ func (st *stickerWindow) view(c *ui.Context) {
 				HandleInput(st.handleCanvasInput).
 				Children(func() {
 					if st.bmp != nil {
-						ui.Image(c, st.bmp).Fill().Fit(ui.Contain)
+						bw, bh := st.bmp.Size()
+						scale := st.effectiveScale()
+						exactW := float32(float64(bw) / scale)
+						exactH := float32(float64(bh) / scale)
+						cw, ch := c.Size()
+						if st.isNativeZoom() && bw > 0 && bh > 0 && exactW <= cw+0.01 && exactH <= ch+0.01 {
+							ui.Image(c, st.bmp).Width(exactW).Height(exactH).Fit(ui.FillBox)
+						} else {
+							ui.Image(c, st.bmp).Fill().Fit(ui.Contain)
+						}
 					}
 				})
+
+			// Render border as an overlay so it never steals 2 DIP from the image canvas
+			// and forces sub-pixel resampling at 100% native zoom.
+			ui.Box(c.Key("sticker-border")).
+				Absolute().Top(0).Left(0).Right(0).Bottom(0).ZIndex(5).
+				Border(1, borderColor).
+				IgnoreInput(true)
 
 			if hovered {
 				w := st.currentBounds().Width

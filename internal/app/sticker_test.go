@@ -328,3 +328,50 @@ func TestStickerThemeAdaptsLightAndDark(t *testing.T) {
 		}
 	}
 }
+
+func TestStickerRendersPixelExactAt100Percent(t *testing.T) {
+	stubStickerDisplay(t, mygo.Rectangle{X: 0, Y: 0, Width: 1920, Height: 1080}, 1)
+	st, a := newTestAppWithStore(t)
+
+	// Alternating 1px black/white checkerboard: any unintended resampling (e.g. from border inset)
+	// blends pixels into gray instead of preserving crisp 0 / 255 values.
+	const w, h = 120, 80
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			if (x+y)%2 == 0 {
+				img.SetNRGBA(x, y, color.NRGBA{R: 0, G: 0, B: 0, A: 255})
+			} else {
+				img.SetNRGBA(x, y, color.NRGBA{R: 255, G: 255, B: 255, A: 255})
+			}
+		}
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	item, err := st.SaveImage(buf.Bytes(), store.SaveOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sw := a.openImageSticker(item)
+	if sw == nil {
+		t.Fatalf("expected sticker opened")
+	}
+	tt := ui.NewTester(sw.view, sw.bounds.Width, sw.bounds.Height)
+	rendered := tt.Image()
+	// Sample interior pixels (away from the 1px outer overlay border).
+	for y := 10; y < 20; y++ {
+		for x := 10; x < 20; x++ {
+			got := rendered.RGBAAt(x, y)
+			want := uint8(0)
+			if (x+y)%2 != 0 {
+				want = 255
+			}
+			if got.R != want || got.G != want || got.B != want {
+				t.Fatalf("pixel (%d,%d) = %v, want crisp (%d,%d,%d); image was resampled/blurred", x, y, got, want, want, want)
+			}
+		}
+	}
+}

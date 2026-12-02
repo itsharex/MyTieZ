@@ -43,12 +43,11 @@ var (
 	writeStickerPNGFn   = writeStickerPNGToClipboard
 )
 
-func defaultStickerDisplay() (mygo.Rectangle, float64) {
+func displayAtPoint(pt mygo.Point) (mygo.Rectangle, float64) {
 	if !mygo.App.IsReady() {
 		return mygo.Rectangle{X: 0, Y: 0, Width: 1920, Height: 1080}, 1
 	}
-	cursor := mygo.Screen.CursorScreenPoint()
-	d := mygo.Screen.DisplayNearestPoint(cursor)
+	d := mygo.Screen.DisplayNearestPoint(pt)
 	scale := d.ScaleFactor
 	if scale <= 0 {
 		scale = 1
@@ -58,6 +57,13 @@ func defaultStickerDisplay() (mygo.Rectangle, float64) {
 		wa = mygo.Rectangle{X: 0, Y: 0, Width: 1920, Height: 1080}
 	}
 	return wa, scale
+}
+
+func defaultStickerDisplay() (mygo.Rectangle, float64) {
+	if !mygo.App.IsReady() {
+		return mygo.Rectangle{X: 0, Y: 0, Width: 1920, Height: 1080}, 1
+	}
+	return displayAtPoint(mygo.Screen.CursorScreenPoint())
 }
 
 func writeStickerPNGToClipboard(pngBytes []byte) error {
@@ -86,6 +92,7 @@ type stickerWindow struct {
 	bmp          *ui.Bitmap
 	hudText      string
 	hudTimer     *time.Timer
+	hudSeq       uint64
 	pendingToast string
 	saving       bool
 	closed       bool
@@ -162,6 +169,7 @@ func (a *clipApp) openImageSticker(item store.ClipItem) *stickerWindow {
 			Content:           ui.View(st.view),
 		})
 		if st.win != nil {
+			st.win.OnMove(st.syncDisplay)
 			st.win.OnClosed(func() {
 				a.onStickerClosed(st)
 			})
@@ -306,7 +314,26 @@ func (st *stickerWindow) applyOpacity(op float64) {
 	}
 }
 
+func (st *stickerWindow) syncDisplay() {
+	if st.closed || st.win == nil || !mygo.App.IsReady() {
+		return
+	}
+	r := st.currentBounds()
+	if r.Width <= 0 || r.Height <= 0 {
+		return
+	}
+	wa, scale := displayAtPoint(mygo.Point{X: r.X + r.Width/2, Y: r.Y + r.Height/2})
+	if math.Abs(scale-st.scaleFactor) < 1e-6 && wa == st.workArea {
+		return
+	}
+	st.scaleFactor = scale
+	st.workArea = wa
+	st.baseZoom = st.computeInitialZoom()
+	st.win.Invalidate()
+}
+
 func (st *stickerWindow) stopHUDTimer() {
+	st.hudSeq++
 	if st.hudTimer != nil {
 		st.hudTimer.Stop()
 		st.hudTimer = nil
@@ -320,9 +347,10 @@ func (st *stickerWindow) showHUD(text string) {
 	if win == nil || st.closed {
 		return
 	}
+	seq := st.hudSeq
 	st.hudTimer = time.AfterFunc(stickerHUDDuration, func() {
 		win.Update(func() {
-			if st.closed {
+			if st.closed || st.hudSeq != seq {
 				return
 			}
 			st.hudText = ""
@@ -451,19 +479,23 @@ func (st *stickerWindow) rebuildBitmap() {
 	st.bmp = ui.NewBitmap(transformStickerImage(img, st.angle, st.flipH))
 }
 
-func (st *stickerWindow) currentPNGBytes() ([]byte, error) {
-	if st.angle == 0 && !st.flipH {
-		return st.pngBytes, nil
+func encodeStickerPNG(pngBytes []byte, angle int, flipH bool) ([]byte, error) {
+	if angle == 0 && !flipH {
+		return pngBytes, nil
 	}
-	img, _, err := image.Decode(bytes.NewReader(st.pngBytes))
+	img, _, err := image.Decode(bytes.NewReader(pngBytes))
 	if err != nil {
 		return nil, err
 	}
 	var buf bytes.Buffer
-	if err := png.Encode(&buf, transformStickerImage(img, st.angle, st.flipH)); err != nil {
+	if err := png.Encode(&buf, transformStickerImage(img, angle, flipH)); err != nil {
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+func (st *stickerWindow) currentPNGBytes() ([]byte, error) {
+	return encodeStickerPNG(st.pngBytes, st.angle, st.flipH)
 }
 
 func (st *stickerWindow) copyImage() {
@@ -475,7 +507,11 @@ func (st *stickerWindow) copyImage() {
 		log.Printf("encode sticker copy: %v", err)
 		return
 	}
+	var prevHash string
+	var prevUntil time.Time
 	if st.app != nil {
+		prevHash = st.app.ignoreHash
+		prevUntil = st.app.ignoreUntil
 		if st.angle == 0 && !st.flipH && st.item.Hash != "" {
 			st.app.ignoreHash = st.item.Hash
 		} else {
@@ -485,6 +521,10 @@ func (st *stickerWindow) copyImage() {
 		st.app.ignoreUntil = time.Now().Add(1500 * time.Millisecond)
 	}
 	if err := writeStickerPNGFn(data); err != nil {
+		if st.app != nil {
+			st.app.ignoreHash = prevHash
+			st.app.ignoreUntil = prevUntil
+		}
 		log.Printf("copy sticker image: %v", err)
 		return
 	}
@@ -500,11 +540,9 @@ func (st *stickerWindow) saveImage() {
 	if st.closed || st.saving || len(st.pngBytes) == 0 {
 		return
 	}
-	data, err := st.currentPNGBytes()
-	if err != nil {
-		st.pendingToast = locales.StatusSaveImageErr(err.Error())
-		return
-	}
+	pngBytes := st.pngBytes
+	angle := st.angle
+	flipH := st.flipH
 	opts := mygo.SaveDialogOptions{
 		Parent:      st.win,
 		Title:       locales.CardMenuSaveImageTitle(),
@@ -522,6 +560,11 @@ func (st *stickerWindow) saveImage() {
 			return
 		}
 		if strings.TrimSpace(dstPath) == "" {
+			return
+		}
+		data, err := encodeStickerPNG(pngBytes, angle, flipH)
+		if err != nil {
+			st.pendingToast = locales.StatusSaveImageErr(err.Error())
 			return
 		}
 		if err := os.WriteFile(dstPath, data, 0o644); err != nil {
@@ -547,7 +590,10 @@ func (st *stickerWindow) saveImage() {
 			win.Update(func() { st.saving = false })
 			return
 		}
-		writeErr := os.WriteFile(dstPath, data, 0o644)
+		data, writeErr := encodeStickerPNG(pngBytes, angle, flipH)
+		if writeErr == nil {
+			writeErr = os.WriteFile(dstPath, data, 0o644)
+		}
 		win.Update(func() {
 			st.saving = false
 			if st.closed {
@@ -820,7 +866,9 @@ func (st *stickerWindow) view(c *ui.Context) {
 						exactW := float32(float64(bw) / scale)
 						exactH := float32(float64(bh) / scale)
 						cw, ch := c.Size()
-						if st.isNativeZoom() && bw > 0 && bh > 0 && exactW <= cw+0.01 && exactH <= ch+0.01 {
+						if st.isNativeZoom() && bw > 0 && bh > 0 &&
+							exactW <= cw+0.01 && exactH <= ch+0.01 &&
+							cw-exactW < 1.0 && ch-exactH < 1.0 {
 							ui.Image(c, st.bmp).Width(exactW).Height(exactH).Fit(ui.FillBox)
 						} else {
 							ui.Image(c, st.bmp).Fill().Fit(ui.Contain)
@@ -861,6 +909,7 @@ func (st *stickerWindow) view(c *ui.Context) {
 				ui.Row(c.Key("sticker-hud")).
 					Absolute().Bottom(10).Left(0).Right(0).ZIndex(9).
 					Justify(ui.Center).
+					IgnoreInput(true).
 					Children(func() {
 						ui.Box(c).Padding(6, 14).Radius(999).
 							Background(pal.pillBg).

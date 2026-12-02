@@ -140,6 +140,7 @@ func (a *clipApp) settingsView(c *ui.Context) {
 									return
 								}
 								a.quitting = true
+								a.closeAllStickers()
 								mygo.App.Quit()
 							}).
 							Children(func() {

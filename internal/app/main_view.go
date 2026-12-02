@@ -595,7 +595,6 @@ func (a *clipApp) renderCard(row ui.ListRow, item store.ClipItem, items []store.
 	clicked := false
 	if canDragPinned {
 		if dragged, ok := ui.Drop[pinnedCardDrag](card); ok && dragged.index != row.Index {
-			a.internalReorderDrop = true
 			to := row.Index
 			if dragged.index < row.Index {
 				to = row.Index + 1

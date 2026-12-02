@@ -126,9 +126,16 @@ func buildFilesDragData(rawFiles []string) (transfer.Data, string) {
 	return d, ""
 }
 
+var dragPanelBoundsFn = func(a *clipApp) (mygo.Rectangle, bool) {
+	if a.panel == nil {
+		return mygo.Rectangle{}, false
+	}
+	r := a.panel.Bounds()
+	return r, r.Width > 0 && r.Height > 0
+}
+
 func (a *clipApp) beginCardDrag(item store.ClipItem) transfer.Data {
 	a.closeFileMenus()
-	a.internalReorderDrop = false
 	data, missingStatus := a.buildCardDragData(item)
 	if len(data.Formats()) == 0 {
 		if missingStatus != "" {
@@ -144,13 +151,16 @@ func (a *clipApp) beginCardDrag(item store.ClipItem) transfer.Data {
 
 func (a *clipApp) onCardDragDone(item store.ClipItem, res transfer.Result) {
 	wasDragging := a.draggingOut
-	wasInternal := a.internalReorderDrop
 	a.draggingOut = false
-	a.internalReorderDrop = false
 	a.syncOutsideClickWatch()
 	a.syncKeyRouter()
 
-	if !wasDragging || wasInternal || res.Err != nil || res.Canceled || res.Operation == transfer.None {
+	if !wasDragging || res.Err != nil || res.Canceled || res.Operation == transfer.None {
+		return
+	}
+	// Drops released inside the panel (e.g. pinned card reorder or dropping back
+	// onto the list) are internal; Done runs before the next frame's ui.Drop.
+	if panelRect, ok := dragPanelBoundsFn(a); ok && pointInPanelRect(res.Point, panelRect) {
 		return
 	}
 	if a.settings.MoveToTopOnPaste && a.store != nil {
@@ -158,7 +168,8 @@ func (a *clipApp) onCardDragDone(item store.ClipItem, res transfer.Result) {
 			a.reload()
 		}
 	}
-	if !a.winPinned && a.panel != nil && a.panel.IsVisible() && !pointInPanelRect(res.Point, a.panel.Bounds()) {
+	if !a.winPinned && a.panel != nil && a.panel.IsVisible() && !(a.settings.EdgeDocking && a.isNearDockEdge()) {
+		a.saveWindowSize()
 		a.hidePanel()
 	}
 }

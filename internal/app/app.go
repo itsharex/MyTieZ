@@ -97,7 +97,6 @@ type clipApp struct {
 	lastOutsideHide    time.Time
 	pickingApp            bool
 	draggingOut           bool
-	internalReorderDrop   bool
 	elevatedAutoStartBusy bool
 	restartingAdmin       bool
 	quitting           bool

@@ -2,12 +2,14 @@ package app
 
 import (
 	"bytes"
+	"errors"
 	"image"
 	"image/color"
 	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"mytiez/internal/store"
 	"mytiez/locales"
@@ -373,5 +375,65 @@ func TestStickerRendersPixelExactAt100Percent(t *testing.T) {
 				t.Fatalf("pixel (%d,%d) = %v, want crisp (%d,%d,%d); image was resampled/blurred", x, y, got, want, want, want)
 			}
 		}
+	}
+}
+
+func TestStickerSmallImageFillsMinWindowAndCopyErrorRollsBackIgnore(t *testing.T) {
+	stubStickerDisplay(t, mygo.Rectangle{X: 0, Y: 0, Width: 1920, Height: 1080}, 1)
+	st, a := newTestAppWithStore(t)
+
+	// 24x24 solid red image is smaller than stickerMinSide (64); at 100% zoom
+	// it must fill the 64x64 window instead of sitting in the top-left 24x24 corner.
+	img := image.NewNRGBA(image.Rect(0, 0, 24, 24))
+	for y := 0; y < 24; y++ {
+		for x := 0; x < 24; x++ {
+			img.SetNRGBA(x, y, color.NRGBA{R: 220, G: 20, B: 20, A: 255})
+		}
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	item, err := st.SaveImage(buf.Bytes(), store.SaveOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sw := a.openImageSticker(item)
+	if sw == nil {
+		t.Fatalf("expected sticker opened")
+	}
+	if sw.bounds.Width != stickerMinSide || sw.bounds.Height != stickerMinSide {
+		t.Fatalf("expected min-side %dx%d window, got %+v", stickerMinSide, stickerMinSide, sw.bounds)
+	}
+	tt := ui.NewTester(sw.view, sw.bounds.Width, sw.bounds.Height)
+	rendered := tt.Image()
+	// Bottom-right interior pixel (50, 50) must be red, not transparent empty margin.
+	px := rendered.RGBAAt(50, 50)
+	if px.R < 200 || px.A < 250 {
+		t.Fatalf("expected small image to fill 64x64 window at (50,50), got %v", px)
+	}
+
+	// Copy failure must restore previous ignoreHash/ignoreUntil and skip copied toast.
+	prevUntil := time.Now().Add(time.Minute)
+	a.ignoreHash = "prev-hash"
+	a.ignoreUntil = prevUntil
+	origWrite := writeStickerPNGFn
+	writeStickerPNGFn = func([]byte) error { return errors.New("clipboard busy") }
+	t.Cleanup(func() { writeStickerPNGFn = origWrite })
+
+	sw.copyImage()
+	if a.ignoreHash != "prev-hash" || !a.ignoreUntil.Equal(prevUntil) {
+		t.Fatalf("expected failed copy to restore ignoreHash/ignoreUntil, got hash=%q until=%v", a.ignoreHash, a.ignoreUntil)
+	}
+	if sw.pendingToast != "" {
+		t.Fatalf("expected no copied toast on write failure, got %q", sw.pendingToast)
+	}
+
+	// Consecutive showHUD calls advance hudSeq so stale timers cannot clear newer HUD text.
+	sw.showHUD("first")
+	seq1 := sw.hudSeq
+	sw.showHUD("second")
+	if sw.hudSeq <= seq1 {
+		t.Fatalf("expected hudSeq to increase across showHUD calls (%d -> %d)", seq1, sw.hudSeq)
 	}
 }

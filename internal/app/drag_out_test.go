@@ -194,12 +194,17 @@ func TestOnCardDragDoneUpdatesTouchAndGuardsInternalDrop(t *testing.T) {
 		t.Fatalf("canceled drag should not touch item or stay dragging")
 	}
 
-	// Internal pinned reorder does not treat drop as external.
+	// Drop released inside the panel (e.g. pinned reorder / dropping back onto list)
+	// must not treat the drop as an external paste.
+	panelRect := mygo.Rectangle{X: 100, Y: 100, Width: 400, Height: 600}
+	origBoundsFn := dragPanelBoundsFn
+	dragPanelBoundsFn = func(*clipApp) (mygo.Rectangle, bool) { return panelRect, true }
+	t.Cleanup(func() { dragPanelBoundsFn = origBoundsFn })
+
 	a.draggingOut = true
-	a.internalReorderDrop = true
-	a.onCardDragDone(first, transfer.Result{Operation: transfer.Copy})
-	if a.draggingOut || a.internalReorderDrop || a.items[0].ID == first.ID {
-		t.Fatalf("internal reorder drop should not trigger external MoveToTopOnPaste")
+	a.onCardDragDone(first, transfer.Result{Operation: transfer.Copy, Point: image.Pt(250, 300)})
+	if a.draggingOut || a.items[0].ID == first.ID {
+		t.Fatalf("in-panel drop should not trigger external MoveToTopOnPaste")
 	}
 
 	// Successful external copy touches item (MoveToTopOnPaste) and keeps item intact.
@@ -214,7 +219,6 @@ func TestOnCardDragDoneUpdatesTouchAndGuardsInternalDrop(t *testing.T) {
 	}
 
 	// Panel rectangle containment helper check.
-	panelRect := mygo.Rectangle{X: 100, Y: 100, Width: 400, Height: 600}
 	if !pointInPanelRect(image.Pt(250, 300), panelRect) {
 		t.Fatalf("expected point inside panel rect")
 	}

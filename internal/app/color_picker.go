@@ -156,7 +156,12 @@ func (a *clipApp) renderCompactAccentPicker(c *ui.Context) {
 							FillWidth().Height(28).Padding(0, 8).Radius(radiusMicro).
 							FontSize(12).FontFeatures("tnum").TextColor(t.Text).
 							Background(t.SurfaceHover).Border(1, t.Border.Alpha(0.75)).
-							Label("Hex")
+							Label("Hex").
+							ObserveInput(func(ev ui.InputEvent) {
+								if ev.Kind == ui.InputPointerDown {
+									a.activatePanelForInput()
+								}
+							})
 						if hexBox.Focused() {
 							hexBox.Border(1.5, t.Accent)
 						}

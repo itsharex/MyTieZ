@@ -129,7 +129,12 @@ func (a *clipApp) renderFontPickerSection(c *ui.Context, msgs locales.Messages) 
 			Children(func() {
 				ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
 					searchWrap := ui.Row(c).Grow(1).Height(30).Padding(0, 8).Gap(6).AlignItems(ui.Center).
-						Radius(radiusMicro).Background(t.SurfaceHover).Border(1, t.Border.Alpha(0.65))
+						Radius(radiusMicro).Background(t.SurfaceHover).Border(1, t.Border.Alpha(0.65)).
+						ObserveInput(func(ev ui.InputEvent) {
+							if ev.Kind == ui.InputPointerDown {
+								a.activatePanelForInput()
+							}
+						})
 					searchWrap.Children(func() {
 						ui.Icon(c, iconSearch).FontSize(13).TextColor(t.TextMuted).Shrink(0)
 						inp := ui.TextInputBase(c.Key("font-search"), &a.fontQuery).

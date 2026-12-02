@@ -118,6 +118,8 @@
   "settingsAutostart": "开机自启动",
   "settingsAutostartDesc": "开启后会写入当前用户注册表启动项",
   "settingsAutostartErr": "设置开机自启动失败: {err}",
+  "settingsHideTrayIcon": "隐藏托盘图标",
+  "settingsHideTrayIconDesc": "隐藏后不会在系统托盘显示图标，仍可通过快捷键或再次打开应用图标呼出主界面",
   "settingsOff": "关闭",
   "settingsFollowMouse": "跟随鼠标位置呼出",
   "settingsFollowMouseDesc": "选择窗口相对鼠标指针的对齐位置，空间不足时自动翻转；关闭时在屏幕居中呼出",

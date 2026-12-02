@@ -94,23 +94,21 @@ func (a *clipApp) switchHotkey(newKey string) error {
 	return nil
 }
 
-func (a *clipApp) setupTray() {
-	tray, err := mygo.NewTray(mygo.TrayOptions{
-		Icon:    a.iconPNG,
-		ToolTip: locales.TrayTooltip(),
-	})
-	if err != nil {
-		log.Printf("create tray: %v", err)
-		return
-	}
-	a.tray = tray
-	a.updateTrayMenu()
-	a.tray.OnClick(func() {
-		if time.Since(a.lastOutsideHide) < 300*time.Millisecond {
-			return
-		}
-		a.togglePanel()
-	})
+const mainTrayID = "main"
+
+type trayHandle interface {
+	SetMenu(*mygo.Menu)
+	OnClick(func()) func()
+	Destroy()
+}
+
+var (
+	appIsReadyFn = func() bool { return mygo.App.IsReady() }
+	isDevFn      = mygo.IsDev
+	newTrayFn    = func(opts mygo.TrayOptions) (trayHandle, error) { return mygo.NewTray(opts) }
+)
+
+func (a *clipApp) setupAppLifecycle() {
 	mygo.App.OnLocaleChanged(func(string) {
 		a.updateTrayMenu()
 	})
@@ -154,10 +152,47 @@ func (a *clipApp) setupTray() {
 		}
 		a.closeAllStickers()
 		a.cleanupTempFiles()
-		if a.tray != nil {
-			a.tray.Destroy()
-		}
+		a.destroyTray()
 	})
+}
+
+func (a *clipApp) syncTray() {
+	if a.settings.HideTrayIcon && !isDevFn() {
+		a.destroyTray()
+		return
+	}
+	a.ensureTray()
+}
+
+func (a *clipApp) ensureTray() {
+	if a.tray != nil || !appIsReadyFn() {
+		return
+	}
+	tray, err := newTrayFn(mygo.TrayOptions{
+		ID:      mainTrayID,
+		Icon:    a.iconPNG,
+		ToolTip: locales.TrayTooltip(),
+	})
+	if err != nil {
+		log.Printf("create tray: %v", err)
+		return
+	}
+	a.tray = tray
+	a.updateTrayMenu()
+	a.tray.OnClick(func() {
+		if time.Since(a.lastOutsideHide) < 300*time.Millisecond {
+			return
+		}
+		a.togglePanel()
+	})
+}
+
+func (a *clipApp) destroyTray() {
+	if a.tray != nil {
+		a.tray.Destroy()
+		a.tray = nil
+	}
+	a.trayOpenItem = nil
 }
 
 func (a *clipApp) updateTrayMenu() {

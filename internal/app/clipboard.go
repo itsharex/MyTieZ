@@ -318,6 +318,7 @@ func (a *clipApp) resetSettings() {
 	}
 	a.applyAutoHide(a.settings.AutoHideOnBlur)
 	a.applyNoFocusMode(a.settings.NoFocusMode)
+	a.syncTray()
 	a.controlsCollapsed = a.defaultControlsCollapsed()
 	a.applyBackdrop()
 	a.applyColorMode()

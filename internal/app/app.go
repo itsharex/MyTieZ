@@ -37,7 +37,7 @@ type clipApp struct {
 	store             *store.Store
 	settings          store.Settings
 	panel             *mygo.Window
-	tray              *mygo.Tray
+	tray              trayHandle
 	trayOpenItem      *mygo.MenuItem
 	shortcut            string
 	globalPlainShortcut string
@@ -498,7 +498,8 @@ func (a *clipApp) ready() {
 	a.syncGlobalPlainPasteHotkey()
 	a.syncSequentialPasteHotkey()
 
-	a.setupTray()
+	a.setupAppLifecycle()
+	a.syncTray()
 	a.syncAutoStartOnReady()
 	a.stopWatch = mygo.Clipboard.OnChanged(a.onClipboardChanged)
 	a.startForegroundTracker()

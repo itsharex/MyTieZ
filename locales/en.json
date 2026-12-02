@@ -88,6 +88,8 @@
   "settingsAutostart": "Launch at Login",
   "settingsAutostartDesc": "Writes to the current user's registry Run key",
   "settingsAutostartErr": "Failed to set launch at login: {err}",
+  "settingsHideTrayIcon": "Hide Tray Icon",
+  "settingsHideTrayIconDesc": "Hide the system tray icon; you can still open the window via the hotkey or by launching the app again",
   "settingsOff": "Off",
   "settingsFollowMouse": "Follow Cursor",
   "settingsFollowMouseDesc": "Align window to cursor with auto-flip near screen edges; Off centers the window on screen",

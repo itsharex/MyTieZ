@@ -10,6 +10,7 @@ import (
 type Settings struct {
 	AutoStart                bool     `json:"auto_start"`
 	ElevatedAutoStart        bool     `json:"elevated_auto_start"`
+	HideTrayIcon             bool     `json:"hide_tray_icon"`
 	FollowMouse              bool     `json:"follow_mouse"`
 	FollowMouseAnchor        string   `json:"follow_mouse_anchor"` // "top_left" | "side_center" | "vertical_center"
 	NoFocusMode              bool     `json:"no_focus_mode"`

@@ -840,6 +840,26 @@ func (msgs Messages) SettingsAutostartErr(err string) string {
 	return Catalog.Format(msgs.locale, "settingsAutostartErr", map[string]any{"err": err})
 }
 
+// SettingsHideTrayIcon says "隐藏托盘图标"
+// in the language the app shows.
+func SettingsHideTrayIcon() string { return In(i18n.Locale()).SettingsHideTrayIcon() }
+
+// SettingsHideTrayIcon says "隐藏托盘图标"
+// in the language of msgs.
+func (msgs Messages) SettingsHideTrayIcon() string {
+	return Catalog.Format(msgs.locale, "settingsHideTrayIcon", nil)
+}
+
+// SettingsHideTrayIconDesc says "隐藏后不会在系统托盘显示图标，仍可通过快捷键或再次打开应用图标呼出主界面"
+// in the language the app shows.
+func SettingsHideTrayIconDesc() string { return In(i18n.Locale()).SettingsHideTrayIconDesc() }
+
+// SettingsHideTrayIconDesc says "隐藏后不会在系统托盘显示图标，仍可通过快捷键或再次打开应用图标呼出主界面"
+// in the language of msgs.
+func (msgs Messages) SettingsHideTrayIconDesc() string {
+	return Catalog.Format(msgs.locale, "settingsHideTrayIconDesc", nil)
+}
+
 // SettingsOff says "关闭"
 // in the language the app shows.
 func SettingsOff() string { return In(i18n.Locale()).SettingsOff() }

@@ -98,6 +98,10 @@ func (a *clipApp) settingsView(c *ui.Context) {
 							a.setElevatedAutoStart(on)
 						})
 					}
+					a.renderSwitchRow(c, msgs.SettingsHideTrayIcon(), msgs.SettingsHideTrayIconDesc(), &a.settings.HideTrayIcon, func(bool) {
+						a.syncTray()
+						a.persistSettings()
+					})
 					a.renderFollowMouseGroup(c, msgs)
 					a.renderSwitchRow(c, msgs.SettingsNoFocusMode(), msgs.SettingsNoFocusModeDesc(), &a.settings.NoFocusMode, func(on bool) {
 						a.applyNoFocusMode(on)

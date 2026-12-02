@@ -6,7 +6,7 @@
 
 ## 下载安装
 
-- **Windows 安装包（amd64，v0.1.7）**：[mytiez-setup-0.1.7-amd64.exe](https://github.com/llxo/MyTieZ/releases/download/v0.1.7/mytiez-setup-0.1.7-amd64.exe)
+- **Windows 安装包（amd64，v0.1.8）**：[mytiez-setup-0.1.8-amd64.exe](https://github.com/llxo/MyTieZ/releases/download/v0.1.8/mytiez-setup-0.1.8-amd64.exe)
 - **全部版本**：[GitHub Releases](https://github.com/llxo/MyTieZ/releases/latest)
 
 ## 界面预览

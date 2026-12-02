@@ -750,34 +750,114 @@ func (msgs Messages) SettingsTitle() string {
 	return Catalog.Format(msgs.locale, "settingsTitle", nil)
 }
 
-// SettingsGroupGeneral says "常规设置"
+// SettingsSearchPlaceholder says "搜索设置…"
+// in the language the app shows.
+func SettingsSearchPlaceholder() string { return In(i18n.Locale()).SettingsSearchPlaceholder() }
+
+// SettingsSearchPlaceholder says "搜索设置…"
+// in the language of msgs.
+func (msgs Messages) SettingsSearchPlaceholder() string {
+	return Catalog.Format(msgs.locale, "settingsSearchPlaceholder", nil)
+}
+
+// SettingsSearchLabel says "搜索设置"
+// in the language the app shows.
+func SettingsSearchLabel() string { return In(i18n.Locale()).SettingsSearchLabel() }
+
+// SettingsSearchLabel says "搜索设置"
+// in the language of msgs.
+func (msgs Messages) SettingsSearchLabel() string {
+	return Catalog.Format(msgs.locale, "settingsSearchLabel", nil)
+}
+
+// SettingsSearchClear says "清除搜索"
+// in the language the app shows.
+func SettingsSearchClear() string { return In(i18n.Locale()).SettingsSearchClear() }
+
+// SettingsSearchClear says "清除搜索"
+// in the language of msgs.
+func (msgs Messages) SettingsSearchClear() string {
+	return Catalog.Format(msgs.locale, "settingsSearchClear", nil)
+}
+
+// SettingsSearchEmpty says "未找到匹配的设置项"
+// in the language the app shows.
+func SettingsSearchEmpty() string { return In(i18n.Locale()).SettingsSearchEmpty() }
+
+// SettingsSearchEmpty says "未找到匹配的设置项"
+// in the language of msgs.
+func (msgs Messages) SettingsSearchEmpty() string {
+	return Catalog.Format(msgs.locale, "settingsSearchEmpty", nil)
+}
+
+// SettingsGroupGeneral says "常规与启动"
 // in the language the app shows.
 func SettingsGroupGeneral() string { return In(i18n.Locale()).SettingsGroupGeneral() }
 
-// SettingsGroupGeneral says "常规设置"
+// SettingsGroupGeneral says "常规与启动"
 // in the language of msgs.
 func (msgs Messages) SettingsGroupGeneral() string {
 	return Catalog.Format(msgs.locale, "settingsGroupGeneral", nil)
 }
 
-// SettingsGroupClipboard says "剪贴板设置"
+// SettingsGroupWindow says "窗口行为"
+// in the language the app shows.
+func SettingsGroupWindow() string { return In(i18n.Locale()).SettingsGroupWindow() }
+
+// SettingsGroupWindow says "窗口行为"
+// in the language of msgs.
+func (msgs Messages) SettingsGroupWindow() string {
+	return Catalog.Format(msgs.locale, "settingsGroupWindow", nil)
+}
+
+// SettingsGroupShortcuts says "快捷键"
+// in the language the app shows.
+func SettingsGroupShortcuts() string { return In(i18n.Locale()).SettingsGroupShortcuts() }
+
+// SettingsGroupShortcuts says "快捷键"
+// in the language of msgs.
+func (msgs Messages) SettingsGroupShortcuts() string {
+	return Catalog.Format(msgs.locale, "settingsGroupShortcuts", nil)
+}
+
+// SettingsGroupClipboard says "剪贴板行为"
 // in the language the app shows.
 func SettingsGroupClipboard() string { return In(i18n.Locale()).SettingsGroupClipboard() }
 
-// SettingsGroupClipboard says "剪贴板设置"
+// SettingsGroupClipboard says "剪贴板行为"
 // in the language of msgs.
 func (msgs Messages) SettingsGroupClipboard() string {
 	return Catalog.Format(msgs.locale, "settingsGroupClipboard", nil)
 }
 
-// SettingsGroupAppearance says "界面设置"
+// SettingsGroupPrivacyRules says "隐私与规则"
+// in the language the app shows.
+func SettingsGroupPrivacyRules() string { return In(i18n.Locale()).SettingsGroupPrivacyRules() }
+
+// SettingsGroupPrivacyRules says "隐私与规则"
+// in the language of msgs.
+func (msgs Messages) SettingsGroupPrivacyRules() string {
+	return Catalog.Format(msgs.locale, "settingsGroupPrivacyRules", nil)
+}
+
+// SettingsGroupAppearance says "外观与主题"
 // in the language the app shows.
 func SettingsGroupAppearance() string { return In(i18n.Locale()).SettingsGroupAppearance() }
 
-// SettingsGroupAppearance says "界面设置"
+// SettingsGroupAppearance says "外观与主题"
 // in the language of msgs.
 func (msgs Messages) SettingsGroupAppearance() string {
 	return Catalog.Format(msgs.locale, "settingsGroupAppearance", nil)
+}
+
+// SettingsGroupListLayout says "列表与卡片"
+// in the language the app shows.
+func SettingsGroupListLayout() string { return In(i18n.Locale()).SettingsGroupListLayout() }
+
+// SettingsGroupListLayout says "列表与卡片"
+// in the language of msgs.
+func (msgs Messages) SettingsGroupListLayout() string {
+	return Catalog.Format(msgs.locale, "settingsGroupListLayout", nil)
 }
 
 // SettingsGroupOpenApps says "默认打开程序"
@@ -798,6 +878,46 @@ func SettingsGroupData() string { return In(i18n.Locale()).SettingsGroupData() }
 // in the language of msgs.
 func (msgs Messages) SettingsGroupData() string {
 	return Catalog.Format(msgs.locale, "settingsGroupData", nil)
+}
+
+// SettingsSectionPanelHotkey says "呼出面板"
+// in the language the app shows.
+func SettingsSectionPanelHotkey() string { return In(i18n.Locale()).SettingsSectionPanelHotkey() }
+
+// SettingsSectionPanelHotkey says "呼出面板"
+// in the language of msgs.
+func (msgs Messages) SettingsSectionPanelHotkey() string {
+	return Catalog.Format(msgs.locale, "settingsSectionPanelHotkey", nil)
+}
+
+// SettingsSectionPasteHotkey says "快捷粘贴"
+// in the language the app shows.
+func SettingsSectionPasteHotkey() string { return In(i18n.Locale()).SettingsSectionPasteHotkey() }
+
+// SettingsSectionPasteHotkey says "快捷粘贴"
+// in the language of msgs.
+func (msgs Messages) SettingsSectionPasteHotkey() string {
+	return Catalog.Format(msgs.locale, "settingsSectionPasteHotkey", nil)
+}
+
+// SettingsSectionCapture says "采集与历史"
+// in the language the app shows.
+func SettingsSectionCapture() string { return In(i18n.Locale()).SettingsSectionCapture() }
+
+// SettingsSectionCapture says "采集与历史"
+// in the language of msgs.
+func (msgs Messages) SettingsSectionCapture() string {
+	return Catalog.Format(msgs.locale, "settingsSectionCapture", nil)
+}
+
+// SettingsSectionPasteBehavior says "粘贴行为"
+// in the language the app shows.
+func SettingsSectionPasteBehavior() string { return In(i18n.Locale()).SettingsSectionPasteBehavior() }
+
+// SettingsSectionPasteBehavior says "粘贴行为"
+// in the language of msgs.
+func (msgs Messages) SettingsSectionPasteBehavior() string {
+	return Catalog.Format(msgs.locale, "settingsSectionPasteBehavior", nil)
 }
 
 // SettingsSwitchA11y says "切换{title}"
@@ -828,6 +948,66 @@ func SettingsAutostartDesc() string { return In(i18n.Locale()).SettingsAutostart
 // in the language of msgs.
 func (msgs Messages) SettingsAutostartDesc() string {
 	return Catalog.Format(msgs.locale, "settingsAutostartDesc", nil)
+}
+
+// SettingsAutostartModeDesc says "…"
+// in the language the app shows.
+func SettingsAutostartModeDesc() string { return In(i18n.Locale()).SettingsAutostartModeDesc() }
+
+// SettingsAutostartModeDesc says "…"
+// in the language of msgs.
+func (msgs Messages) SettingsAutostartModeDesc() string {
+	return Catalog.Format(msgs.locale, "settingsAutostartModeDesc", nil)
+}
+
+// SettingsAutostartStandard says "普通"
+// in the language the app shows.
+func SettingsAutostartStandard() string { return In(i18n.Locale()).SettingsAutostartStandard() }
+
+// SettingsAutostartStandard says "普通"
+// in the language of msgs.
+func (msgs Messages) SettingsAutostartStandard() string {
+	return Catalog.Format(msgs.locale, "settingsAutostartStandard", nil)
+}
+
+// SettingsAutostartAdmin says "管理员"
+// in the language the app shows.
+func SettingsAutostartAdmin() string { return In(i18n.Locale()).SettingsAutostartAdmin() }
+
+// SettingsAutostartAdmin says "管理员"
+// in the language of msgs.
+func (msgs Messages) SettingsAutostartAdmin() string {
+	return Catalog.Format(msgs.locale, "settingsAutostartAdmin", nil)
+}
+
+// SettingsAutostartOffA11y says "开机自启动关闭"
+// in the language the app shows.
+func SettingsAutostartOffA11y() string { return In(i18n.Locale()).SettingsAutostartOffA11y() }
+
+// SettingsAutostartOffA11y says "开机自启动关闭"
+// in the language of msgs.
+func (msgs Messages) SettingsAutostartOffA11y() string {
+	return Catalog.Format(msgs.locale, "settingsAutostartOffA11y", nil)
+}
+
+// SettingsAutostartStandardA11y says "普通开机自启动"
+// in the language the app shows.
+func SettingsAutostartStandardA11y() string { return In(i18n.Locale()).SettingsAutostartStandardA11y() }
+
+// SettingsAutostartStandardA11y says "普通开机自启动"
+// in the language of msgs.
+func (msgs Messages) SettingsAutostartStandardA11y() string {
+	return Catalog.Format(msgs.locale, "settingsAutostartStandardA11y", nil)
+}
+
+// SettingsAutostartAdminA11y says "以管理员身份开机自启"
+// in the language the app shows.
+func SettingsAutostartAdminA11y() string { return In(i18n.Locale()).SettingsAutostartAdminA11y() }
+
+// SettingsAutostartAdminA11y says "以管理员身份开机自启"
+// in the language of msgs.
+func (msgs Messages) SettingsAutostartAdminA11y() string {
+	return Catalog.Format(msgs.locale, "settingsAutostartAdminA11y", nil)
 }
 
 // SettingsAutostartErr says "设置开机自启动失败: {err}"

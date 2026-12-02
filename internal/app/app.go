@@ -126,8 +126,15 @@ type clipApp struct {
 	listResetPending    bool
 	snapNextFrame       bool
 	hasShownOnce        bool
-	expanded            settingsGroupExpanded
-	accentPicker        *accentPickerState
+	expanded                   settingsGroupExpanded
+	settingsQuery              string
+	settingsSearchOpen         bool
+	settingsSearchFocusPending bool
+	settingsSearchWasFocused   bool
+	settingsSearchHandle       ui.Handle
+	settingsSearchBoxHandle    ui.Handle
+	settingsSearchBtnHandle    ui.Handle
+	accentPicker               *accentPickerState
 	fontQuery           string
 	systemFonts         []ui.FontFamily
 	systemFontsLoaded   bool

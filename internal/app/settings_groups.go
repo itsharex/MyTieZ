@@ -1,0 +1,921 @@
+package app
+
+import (
+	"slices"
+	"strconv"
+	"strings"
+
+	"mytiez/internal/store"
+	"mytiez/internal/sys"
+	"mytiez/locales"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+)
+
+func (a *clipApp) buildSettingsGroups(c *ui.Context, msgs locales.Messages) []settingGroupDef {
+	curLocale := c.Locale()
+	dataDir := ""
+	if a.store != nil {
+		dataDir = a.store.BaseDir()
+	}
+
+	return []settingGroupDef{
+		// 1. 常规与启动
+		{
+			key:      "general",
+			title:    msgs.SettingsGroupGeneral(),
+			icon:     iconSliders,
+			expanded: &a.expanded.general,
+			entries: []settingEntry{
+				{
+					keywords: []string{
+						msgs.SettingsAutostart(),
+						msgs.SettingsAutostartDesc(),
+						msgs.SettingsAutostartModeDesc(),
+						msgs.SettingsElevatedAutostart(),
+						msgs.SettingsAutostartStandard(),
+						msgs.SettingsAutostartAdmin(),
+						"startup autostart login admin 管理员 自启",
+					},
+					render: func() { a.renderAutoStartSetting(c, msgs) },
+				},
+				{
+					keywords: []string{msgs.SettingsHideTrayIcon(), msgs.SettingsHideTrayIconDesc(), "tray 托盘"},
+					render: func() {
+						a.renderSwitchRow(c, msgs.SettingsHideTrayIcon(), msgs.SettingsHideTrayIconDesc(), &a.settings.HideTrayIcon, func(bool) {
+							a.syncTray()
+							a.persistSettings()
+						})
+					},
+				},
+				{
+					keywords: []string{msgs.SettingsRestartAdmin(), msgs.SettingsRestartAdminDesc(), msgs.SettingsRestartBtn(), "uac admin 提权 重启"},
+					render: func() {
+						a.renderSettingRow(c, msgs.SettingsRestartAdmin(), msgs.SettingsRestartAdminDesc(), func() {
+							a.renderSettingActionBtn(c, msgs.SettingsRestartBtn(), msgs.SettingsRestartAdmin(), func() {
+								if a.quitting || a.restartingAdmin {
+									return
+								}
+								a.restartingAdmin = true
+								if err := sys.RestartAsAdmin(); err != nil {
+									a.restartingAdmin = false
+									a.setStatus(msgs.SettingsRestartAdminErr(err.Error()))
+									return
+								}
+								a.quitting = true
+								a.closeAllStickers()
+								mygo.App.Quit()
+							})
+						})
+					},
+				},
+			},
+		},
+
+		// 2. 窗口行为
+		{
+			key:      "window",
+			title:    msgs.SettingsGroupWindow(),
+			icon:     iconAppWindow,
+			expanded: &a.expanded.window,
+			entries: []settingEntry{
+				{
+					keywords: []string{
+						msgs.SettingsFollowMouse(),
+						msgs.SettingsFollowMouseDesc(),
+						msgs.SettingsAnchorDefault(),
+						msgs.SettingsAnchorSideCenter(),
+						msgs.SettingsAnchorVerticalCenter(),
+						"cursor mouse 鼠标 居中",
+					},
+					render: func() { a.renderFollowMouseGroup(c, msgs) },
+				},
+				{
+					keywords: []string{msgs.SettingsAutoHide(), "blur hide pin 失焦 隐藏 固定"},
+					render: func() {
+						a.renderSwitchRow(c, msgs.SettingsAutoHide(), "", &a.settings.AutoHideOnBlur, func(on bool) {
+							a.applyAutoHide(on)
+							a.persistSettings()
+						})
+					},
+				},
+				{
+					keywords: []string{msgs.SettingsEdgeDocking(), msgs.SettingsEdgeDockingDesc(), "dock edge 贴边 收纳"},
+					render: func() {
+						a.renderSwitchRow(c, msgs.SettingsEdgeDocking(), msgs.SettingsEdgeDockingDesc(), &a.settings.EdgeDocking, func(bool) {
+							a.syncEdgeDocking()
+							a.persistSettings()
+						})
+					},
+				},
+				{
+					keywords: []string{msgs.SettingsNoFocusMode(), msgs.SettingsNoFocusModeDesc(), "focus noactivate 焦点"},
+					render: func() {
+						a.renderSwitchRow(c, msgs.SettingsNoFocusMode(), msgs.SettingsNoFocusModeDesc(), &a.settings.NoFocusMode, func(on bool) {
+							a.applyNoFocusMode(on)
+							a.persistSettings()
+						})
+					},
+				},
+			},
+		},
+
+		// 3. 快捷键
+		{
+			key:      "shortcuts",
+			title:    msgs.SettingsGroupShortcuts(),
+			icon:     iconKeyboard,
+			expanded: &a.expanded.shortcuts,
+			entries: []settingEntry{
+				{
+					section:  msgs.SettingsSectionPanelHotkey(),
+					keywords: []string{msgs.SettingsOverrideWinV(), msgs.SettingsOverrideWinVDesc(), "win+v winv"},
+					render: func() {
+						a.renderSwitchRow(c, msgs.SettingsOverrideWinV(), msgs.SettingsOverrideWinVDesc(), &a.settings.OverrideWinV, func(on bool) {
+							if on {
+								a.cancelHotkeyRecording()
+							}
+							a.applyWinVOverride()
+							a.persistSettings()
+						})
+					},
+				},
+				{
+					section:  msgs.SettingsSectionPanelHotkey(),
+					keywords: []string{msgs.SettingsHotkey(), msgs.SettingsHotkeyDesc(), a.settings.Hotkey, "hotkey shortcut 热键"},
+					render:   func() { a.renderHotkeyRecorder(c) },
+				},
+				{
+					section:  msgs.SettingsSectionPasteHotkey(),
+					keywords: []string{msgs.SettingsQuickPaste(), "Alt+1~9", "Ctrl+1~9", "number quick paste 数字"},
+					render: func() {
+						a.renderChoiceGroup(c, msgs.SettingsQuickPaste(), []choiceOption{
+							{label: msgs.SettingsQuickPasteOff(), a11y: msgs.SettingsQuickPasteOffA11y(), active: a.settings.QuickPasteModifier == "none", onClick: func() { a.setQuickPasteModifier("none") }},
+							{label: "Alt+1~9", a11y: msgs.SettingsQuickPasteAltA11y(), active: a.settings.QuickPasteModifier == "alt", onClick: func() { a.setQuickPasteModifier("alt") }},
+							{label: "Ctrl+1~9", a11y: msgs.SettingsQuickPasteCtrlA11y(), active: a.settings.QuickPasteModifier == "ctrl", onClick: func() { a.setQuickPasteModifier("ctrl") }},
+						})
+					},
+				},
+				{
+					section:  msgs.SettingsSectionPasteHotkey(),
+					keywords: []string{msgs.SettingsGlobalPlainPasteHotkey(), msgs.SettingsGlobalPlainPasteDesc(), a.settings.GlobalPlainPasteHotkey, "plain text 纯文本 去格式"},
+					render:   func() { a.renderGlobalPlainPasteHotkeyRecorder(c) },
+				},
+				{
+					section:  msgs.SettingsSectionPasteHotkey(),
+					keywords: []string{msgs.SettingsSeqPasteHotkey(), msgs.SettingsSeqPasteHotkeyDesc(), a.settings.SequentialPasteHotkey, "sequential queue 顺序 队列"},
+					render:   func() { a.renderSeqPasteHotkeyRecorder(c) },
+				},
+			},
+		},
+
+		// 4. 剪贴板行为
+		{
+			key:      "clipboard",
+			title:    msgs.SettingsGroupClipboard(),
+			icon:     iconClipboard,
+			expanded: &a.expanded.clipboard,
+			entries: []settingEntry{
+				{
+					section:  msgs.SettingsSectionCapture(),
+					keywords: []string{msgs.SettingsDeduplicate(), "dedup 去重 重复"},
+					render: func() {
+						a.renderSwitchRow(c, msgs.SettingsDeduplicate(), "", &a.settings.Deduplicate, func(bool) {
+							a.persistSettings()
+						})
+					},
+				},
+				{
+					section:  msgs.SettingsSectionCapture(),
+					keywords: []string{msgs.SettingsCaptureFiles(), "file path 文件 路径"},
+					render: func() {
+						a.renderSwitchRow(c, msgs.SettingsCaptureFiles(), "", &a.settings.CaptureFiles, func(bool) {
+							a.persistSettings()
+						})
+					},
+				},
+				{
+					section:  msgs.SettingsSectionCapture(),
+					keywords: []string{msgs.SettingsCaptureRichText(), "rich text html rtf 富文本 格式"},
+					render: func() {
+						a.renderSwitchRow(c, msgs.SettingsCaptureRichText(), "", &a.settings.CaptureRichText, func(bool) {
+							a.persistSettings()
+						})
+					},
+				},
+				{
+					section:  msgs.SettingsSectionCapture(),
+					keywords: []string{msgs.SettingsMaxHistory(), msgs.SettingsUnlimited(), "200 500 1000 history limit 上限 条数"},
+					render: func() {
+						a.renderChoiceGroup(c, msgs.SettingsMaxHistory(), []choiceOption{
+							{label: "200", a11y: msgs.SettingsLimit200(), active: a.settings.MaxHistory == 200, onClick: func() { a.setMaxHistory(200) }},
+							{label: "500", a11y: msgs.SettingsLimit500(), active: a.settings.MaxHistory == 500, onClick: func() { a.setMaxHistory(500) }},
+							{label: "1000", a11y: msgs.SettingsLimit1000(), active: a.settings.MaxHistory == 1000, onClick: func() { a.setMaxHistory(1000) }},
+							{label: msgs.SettingsUnlimited(), a11y: msgs.SettingsLimitUnlimited(), active: a.settings.MaxHistory == 0, onClick: func() { a.setMaxHistory(0) }},
+						})
+					},
+				},
+				{
+					section:  msgs.SettingsSectionPasteBehavior(),
+					keywords: []string{msgs.SettingsClickCopyOnly(), "copy click 复制"},
+					render: func() {
+						a.renderSwitchRow(c, msgs.SettingsClickCopyOnly(), "", &a.settings.ClickCopyOnly, func(bool) {
+							a.persistSettings()
+						})
+					},
+				},
+				{
+					section:  msgs.SettingsSectionPasteBehavior(),
+					keywords: []string{msgs.SettingsMoveToTop(), "top move 置顶 顶部"},
+					render: func() {
+						a.renderSwitchRow(c, msgs.SettingsMoveToTop(), "", &a.settings.MoveToTopOnPaste, func(bool) {
+							a.persistSettings()
+						})
+					},
+				},
+				{
+					section:  msgs.SettingsSectionPasteBehavior(),
+					keywords: []string{msgs.SettingsDeleteAfterPaste(), "delete remove 阅后即焚 删除"},
+					render: func() {
+						a.renderSwitchRow(c, msgs.SettingsDeleteAfterPaste(), "", &a.settings.DeleteAfterPaste, func(bool) {
+							a.persistSettings()
+						})
+					},
+				},
+				{
+					section: msgs.SettingsSectionPasteBehavior(),
+					keywords: []string{
+						msgs.SettingsPasteMethod(),
+						msgs.SettingsPasteMethodAuto(),
+						msgs.SettingsPasteMethodShiftInsert(),
+						msgs.SettingsPasteMethodCtrlV(),
+						msgs.SettingsPasteMethodGameMode(),
+						msgs.SettingsPasteMethodAutoDesc(),
+						msgs.SettingsPasteMethodGameModeDesc(),
+						"paste method scheme 游戏",
+					},
+					render: func() { a.renderPasteMethodGroup(c, msgs) },
+				},
+				{
+					section:  msgs.SettingsSectionPasteBehavior(),
+					keywords: []string{msgs.SettingsSequentialPaste(), msgs.SettingsSequentialPasteDesc(), "sequential queue 顺序 排队"},
+					render: func() {
+						a.renderSwitchRow(c, msgs.SettingsSequentialPaste(), msgs.SettingsSequentialPasteDesc(), &a.settings.SequentialPasteEnabled, func(on bool) {
+							if !on {
+								a.queueLastWasPaste = false
+							}
+							a.syncSequentialPasteHotkey()
+							if on {
+								if hk := strings.TrimSpace(a.settings.SequentialPasteHotkey); hk != "" && a.conflictsWithGlobalHotkey(recordTargetSeqPaste, hk) {
+									a.setStatus(locales.SettingsHotkeyOccupied(hk))
+								}
+							}
+							a.persistSettings()
+						})
+					},
+				},
+			},
+		},
+
+		// 5. 隐私与规则
+		{
+			key:      "privacy",
+			title:    msgs.SettingsGroupPrivacyRules(),
+			icon:     iconShield,
+			expanded: &a.expanded.privacy,
+			entries: []settingEntry{
+				{
+					keywords: []string{
+						msgs.SettingsPrivacyProtection(),
+						msgs.SettingsPrivacyProtectionDesc(),
+						msgs.SettingsPrivacyKinds(),
+						msgs.SettingsPrivacyCustomRules(),
+						msgs.SettingsMaskPreview(),
+						msgs.PrivacyKindPhone(),
+						msgs.PrivacyKindIDCard(),
+						msgs.PrivacyKindEmail(),
+						msgs.PrivacyKindSecret(),
+						msgs.PrivacyKindPassword(),
+						"privacy mask sensitive regex 脱敏 敏感 密码 密钥 正则",
+					},
+					render: func() { a.renderPrivacySettings(c, msgs) },
+				},
+				{
+					keywords: []string{
+						msgs.SettingsCopyRules(),
+						msgs.SettingsCopyRulesDesc(),
+						msgs.SettingsCopyAppRules(),
+						msgs.SettingsCopyCleanupRules(),
+						msgs.SettingsCopyAppPresetPwdMgr(),
+						"blacklist ignore clean rule regex 黑名单 忽略 清洗 密码管理器 正则",
+					},
+					render: func() { a.renderCopyRulesSettings(c, msgs) },
+				},
+			},
+		},
+
+		// 6. 外观与主题
+		{
+			key:      "appearance",
+			title:    msgs.SettingsGroupAppearance(),
+			icon:     iconPalette,
+			expanded: &a.expanded.appearance,
+			entries: []settingEntry{
+				{
+					keywords: []string{msgs.SettingsLanguage(), msgs.SettingsLangZh(), msgs.SettingsLangTw(), msgs.SettingsLangEn(), "language locale 中文 英文"},
+					render: func() {
+						a.renderChoiceGroup(c, msgs.SettingsLanguage(), []choiceOption{
+							{label: msgs.SettingsLangZh(), a11y: msgs.SettingsLangZh(), active: curLocale != "zh-Hant" && curLocale != "en", onClick: func() { a.setLanguage("zh-Hans") }},
+							{label: msgs.SettingsLangTw(), a11y: msgs.SettingsLangTw(), active: curLocale == "zh-Hant", onClick: func() { a.setLanguage("zh-Hant") }},
+							{label: msgs.SettingsLangEn(), a11y: msgs.SettingsLangEn(), active: curLocale == "en", onClick: func() { a.setLanguage("en") }},
+						})
+					},
+				},
+				{
+					keywords: []string{msgs.SettingsColorMode(), msgs.SettingsColorSystem(), msgs.SettingsColorLight(), msgs.SettingsColorDark(), "theme dark light 深色 浅色 暗黑"},
+					render: func() {
+						a.renderChoiceGroup(c, msgs.SettingsColorMode(), []choiceOption{
+							{label: msgs.SettingsColorSystem(), a11y: msgs.SettingsColorSystemA11y(), active: a.settings.ColorMode == "system", onClick: func() { a.setColorMode("system") }},
+							{label: msgs.SettingsColorLight(), a11y: msgs.SettingsColorLightA11y(), active: a.settings.ColorMode == "light", onClick: func() { a.setColorMode("light") }},
+							{label: msgs.SettingsColorDark(), a11y: msgs.SettingsColorDarkA11y(), active: a.settings.ColorMode == "dark", onClick: func() { a.setColorMode("dark") }},
+						})
+					},
+				},
+				{
+					keywords: []string{msgs.SettingsAccentColor(), msgs.SettingsAccentCustom(), "accent color 颜色 主题色 取色"},
+					render:   func() { a.renderAccentColorSection(c, msgs) },
+				},
+				{
+					keywords: []string{
+						msgs.SettingsBackdrop(),
+						msgs.SettingsBackdropSolid(),
+						msgs.SettingsBackdropMica(),
+						msgs.SettingsBackdropMicaAlt(),
+						msgs.SettingsBackdropAcrylicBase(),
+						msgs.SettingsBackdropAcrylic(),
+						"backdrop blur vibrancy 毛玻璃 亚克力 云母 透明",
+					},
+					render: func() { a.renderBackdropGroup(c, msgs) },
+				},
+				{
+					keywords: []string{msgs.SettingsFont(), a.settings.FontFamily, "font typography 字体"},
+					render:   func() { a.renderFontPickerSection(c, msgs) },
+				},
+			},
+		},
+
+		// 7. 列表与卡片
+		{
+			key:      "list-layout",
+			title:    msgs.SettingsGroupListLayout(),
+			icon:     iconLayoutList,
+			expanded: &a.expanded.listLayout,
+			entries: []settingEntry{
+				{
+					keywords: []string{msgs.SettingsCompactMode(), "compact density 紧凑 卡片"},
+					render: func() {
+						a.renderSwitchRow(c, msgs.SettingsCompactMode(), "", &a.settings.CompactMode, func(bool) {
+							a.persistSettings()
+						})
+					},
+				},
+				{
+					keywords: []string{msgs.SettingsPinSearchBox(), msgs.SettingsPinSearchBoxDesc(), "search bar 搜索栏"},
+					render: func() {
+						a.renderSwitchRow(c, msgs.SettingsPinSearchBox(), msgs.SettingsPinSearchBoxDesc(), &a.settings.PinSearchBox, func(on bool) {
+							if on {
+								a.controlsCollapsed = false
+							} else {
+								a.controlsCollapsed = a.defaultControlsCollapsed()
+							}
+							a.persistSettings()
+						})
+					},
+				},
+				{
+					keywords: []string{msgs.SettingsScrollTopBtn(), "scroll top 顶部 按钮"},
+					render: func() {
+						a.renderSwitchRow(c, msgs.SettingsScrollTopBtn(), "", &a.settings.ScrollTopButton, func(bool) {
+							a.persistSettings()
+						})
+					},
+				},
+				{
+					keywords: []string{msgs.SettingsShowSourceIcon(), "source app icon 来源 图标"},
+					render: func() {
+						a.renderSwitchRow(c, msgs.SettingsShowSourceIcon(), "", &a.settings.ShowSourceIcon, func(bool) {
+							a.persistSettings()
+						})
+					},
+				},
+				{
+					keywords: []string{msgs.SettingsShowAllCardActions(), msgs.SettingsShowAllCardActionsDesc(), "card actions 卡片 操作 按钮"},
+					render: func() {
+						a.renderSwitchRow(c, msgs.SettingsShowAllCardActions(), msgs.SettingsShowAllCardActionsDesc(), &a.settings.ShowAllCardActions, func(bool) {
+							a.persistSettings()
+						})
+					},
+				},
+				{
+					keywords: []string{msgs.SettingsHideCardActions(), "hover card actions 悬停 卡片 操作"},
+					render: func() {
+						a.renderSwitchRow(c, msgs.SettingsHideCardActions(), "", &a.settings.HideCardActions, func(bool) {
+							a.persistSettings()
+						})
+					},
+				},
+			},
+		},
+
+		// 8. 默认打开程序
+		{
+			key:      "open-apps",
+			title:    msgs.SettingsGroupOpenApps(),
+			icon:     iconOpen,
+			expanded: &a.expanded.openApps,
+			entries: []settingEntry{
+				{
+					keywords: []string{msgs.TabText(), a.settings.OpenAppText, "text editor open 文本 打开"},
+					render:   func() { a.renderOpenAppRow(c, msgs.TabText(), &a.settings.OpenAppText) },
+				},
+				{
+					keywords: []string{msgs.TabRichText(), a.settings.OpenAppRichText, "rich text html open 富文本 打开"},
+					render:   func() { a.renderOpenAppRow(c, msgs.TabRichText(), &a.settings.OpenAppRichText) },
+				},
+				{
+					keywords: []string{msgs.TabImage(), a.settings.OpenAppImage, "image viewer open 图片 打开"},
+					render:   func() { a.renderOpenAppRow(c, msgs.TabImage(), &a.settings.OpenAppImage) },
+				},
+			},
+		},
+
+		// 9. 数据管理
+		{
+			key:      "data",
+			title:    msgs.SettingsGroupData(),
+			icon:     iconDatabase,
+			expanded: &a.expanded.data,
+			entries: []settingEntry{
+				{
+					keywords: []string{msgs.SettingsDataDir(), msgs.SettingsOpenDir(), dataDir, "storage folder db 存储 目录 数据库"},
+					render: func() {
+						a.renderSettingRow(c, msgs.SettingsDataDir(), dataDir, func() {
+							a.renderSettingActionBtn(c, msgs.SettingsOpenDir(), "", func() {
+								if dataDir != "" {
+									if err := mygo.Shell.OpenPath(dataDir); err != nil {
+										a.setStatus(msgs.SettingsOpenDirErr(err.Error()))
+									}
+								}
+							})
+						})
+					},
+				},
+				{
+					keywords: []string{msgs.SettingsBackup(), msgs.SettingsExportBtn(), msgs.SettingsImportBtn(), "backup export import zip 备份 导出 导入"},
+					render: func() {
+						a.renderSettingRow(c, msgs.SettingsBackup(), "", func() {
+							ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
+								a.renderSettingActionBtn(c, msgs.SettingsExportBtn(), "", a.startExportBackup)
+								a.renderSettingActionBtn(c, msgs.SettingsImportBtn(), "", a.startImportBackup)
+							})
+						})
+					},
+				},
+				{
+					keywords: []string{msgs.SettingsClearAll(), msgs.SettingsClearAllBtn(), "clear delete wipe 清空 删除"},
+					render: func() {
+						a.renderSettingRow(c, msgs.SettingsClearAll(), "", func() {
+							a.renderSettingActionBtn(c, msgs.SettingsClearAllBtn(), "", func() {
+								a.confirmClearAllOpen = true
+							})
+						})
+					},
+				},
+			},
+		},
+	}
+}
+
+func (a *clipApp) renderAutoStartSetting(c *ui.Context, msgs locales.Messages) {
+	if !elevatedAutoStartSupportedFn() {
+		a.renderSwitchRow(c, msgs.SettingsAutostart(), msgs.SettingsAutostartDesc(), &a.settings.AutoStart, func(on bool) {
+			a.setStandardAutoStart(on)
+		})
+		return
+	}
+	isAdmin := a.settings.ElevatedAutoStart
+	isStd := !isAdmin && a.settings.AutoStart
+	isOff := !isAdmin && !a.settings.AutoStart
+	a.renderChoiceGridWithDesc(c, msgs.SettingsAutostart(), msgs.SettingsAutostartModeDesc(), 3, []choiceOption{
+		{label: msgs.SettingsOff(), a11y: msgs.SettingsAutostartOffA11y(), active: isOff, onClick: func() { a.setAutoStartMode("off") }},
+		{label: msgs.SettingsAutostartStandard(), a11y: msgs.SettingsAutostartStandardA11y(), active: isStd, onClick: func() { a.setAutoStartMode("standard") }},
+		{label: msgs.SettingsAutostartAdmin(), a11y: msgs.SettingsAutostartAdminA11y(), active: isAdmin, onClick: func() { a.setAutoStartMode("admin") }},
+	})
+}
+
+func (a *clipApp) setMaxHistory(val int) {
+	a.settings.MaxHistory = val
+	a.persistSettings()
+	if a.store != nil && val > 0 {
+		_ = a.store.EnforceLimit(val)
+		a.reload()
+	}
+}
+
+func (a *clipApp) renderFollowMouseGroup(c *ui.Context, msgs locales.Messages) {
+	active := a.settings.FollowMouseAnchor
+	if active == "" {
+		active = "top_left"
+	}
+	pick := func(follow bool, anchor string) func() {
+		return func() {
+			if a.settings.FollowMouse == follow && (!follow || a.settings.FollowMouseAnchor == anchor) {
+				return
+			}
+			a.settings.FollowMouse = follow
+			if follow {
+				a.settings.FollowMouseAnchor = anchor
+			}
+			a.persistSettings()
+		}
+	}
+	a.renderChoiceGridWithDesc(c, msgs.SettingsFollowMouse(), msgs.SettingsFollowMouseDesc(), 2, []choiceOption{
+		{label: msgs.SettingsOff(), a11y: msgs.SettingsOff(), active: !a.settings.FollowMouse, onClick: pick(false, "")},
+		{label: msgs.SettingsAnchorDefault(), a11y: msgs.SettingsAnchorDefault(), active: a.settings.FollowMouse && active == "top_left", onClick: pick(true, "top_left")},
+		{label: msgs.SettingsAnchorSideCenter(), a11y: msgs.SettingsAnchorSideCenter(), active: a.settings.FollowMouse && active == "side_center", onClick: pick(true, "side_center")},
+		{label: msgs.SettingsAnchorVerticalCenter(), a11y: msgs.SettingsAnchorVerticalCenter(), active: a.settings.FollowMouse && active == "vertical_center", onClick: pick(true, "vertical_center")},
+	})
+}
+
+func (a *clipApp) renderBackdropGroup(c *ui.Context, msgs locales.Messages) {
+	type backdropOpt struct {
+		mode  string
+		label string
+		a11y  string
+	}
+	raw := []backdropOpt{
+		{mode: "solid", label: msgs.SettingsBackdropSolid(), a11y: msgs.SettingsBackdropSolidA11y()},
+		{mode: "mica", label: msgs.SettingsBackdropMica(), a11y: msgs.SettingsBackdropMicaA11y()},
+		{mode: "mica_alt", label: msgs.SettingsBackdropMicaAlt(), a11y: msgs.SettingsBackdropMicaAltA11y()},
+		{mode: "acrylic_base", label: msgs.SettingsBackdropAcrylicBase(), a11y: msgs.SettingsBackdropAcrylicBaseA11y()},
+		{mode: "acrylic", label: msgs.SettingsBackdropAcrylic(), a11y: msgs.SettingsBackdropAcrylicA11y()},
+	}
+	opts := make([]choiceOption, 0, len(raw))
+	for _, opt := range raw {
+		mode := opt.mode
+		opts = append(opts, choiceOption{
+			label:  opt.label,
+			a11y:   opt.a11y,
+			active: a.settings.BackdropMode == mode,
+			onClick: func() {
+				if a.settings.BackdropMode == mode {
+					return
+				}
+				a.settings.BackdropMode = mode
+				a.applyBackdrop()
+				a.persistSettings()
+			},
+		})
+	}
+	a.renderChoiceGrid(c, msgs.SettingsBackdrop(), 3, opts)
+}
+
+func (a *clipApp) setQuickPasteModifier(mod string) {
+	a.settings.QuickPasteModifier = mod
+	a.persistSettings()
+}
+
+func (a *clipApp) setPasteMethod(method string) {
+	a.settings.PasteMethod = method
+	a.persistSettings()
+}
+
+func (a *clipApp) renderPasteMethodGroup(c *ui.Context, msgs locales.Messages) {
+	desc := msgs.SettingsPasteMethodAutoDesc()
+	switch a.settings.PasteMethod {
+	case "shift_insert":
+		desc = msgs.SettingsPasteMethodShiftInsertDesc()
+	case "ctrl_v":
+		desc = msgs.SettingsPasteMethodCtrlVDesc()
+	case "game_mode":
+		desc = msgs.SettingsPasteMethodGameModeDesc()
+	}
+	opts := []choiceOption{
+		{label: msgs.SettingsPasteMethodAuto(), a11y: msgs.SettingsPasteMethodAuto(), tooltip: msgs.SettingsPasteMethodAutoDesc(), active: a.settings.PasteMethod == "auto", onClick: func() { a.setPasteMethod("auto") }},
+		{label: msgs.SettingsPasteMethodShiftInsert(), a11y: msgs.SettingsPasteMethodShiftInsert(), tooltip: msgs.SettingsPasteMethodShiftInsertDesc(), active: a.settings.PasteMethod == "shift_insert", onClick: func() { a.setPasteMethod("shift_insert") }},
+		{label: msgs.SettingsPasteMethodCtrlV(), a11y: msgs.SettingsPasteMethodCtrlV(), tooltip: msgs.SettingsPasteMethodCtrlVDesc(), active: a.settings.PasteMethod == "ctrl_v", onClick: func() { a.setPasteMethod("ctrl_v") }},
+		{label: msgs.SettingsPasteMethodGameMode(), a11y: msgs.SettingsPasteMethodGameMode(), tooltip: msgs.SettingsPasteMethodGameModeDesc(), active: a.settings.PasteMethod == "game_mode", onClick: func() { a.setPasteMethod("game_mode") }},
+	}
+	a.renderChoiceGridWithDesc(c, msgs.SettingsPasteMethod(), desc, 2, opts)
+}
+
+func (a *clipApp) renderPrivacySettings(c *ui.Context, msgs locales.Messages) {
+	t := c.Theme()
+	a.renderSwitchRow(c, msgs.SettingsPrivacyProtection(), msgs.SettingsPrivacyProtectionDesc(), &a.settings.PrivacyProtection, func(bool) {
+		a.persistSettings()
+	})
+	if !a.settings.PrivacyProtection {
+		return
+	}
+
+	kindLabels := map[string]string{
+		"phone":    msgs.PrivacyKindPhone(),
+		"idcard":   msgs.PrivacyKindIDCard(),
+		"email":    msgs.PrivacyKindEmail(),
+		"url":      msgs.PrivacyKindURL(),
+		"secret":   msgs.PrivacyKindSecret(),
+		"password": msgs.PrivacyKindPassword(),
+	}
+
+	ui.Column(c).FillWidth().Padding(0, 14, 6, 18).Children(func() {
+		a.renderPrivacySubgroup(c, "kinds", msgs.SettingsPrivacyKinds(), "", &a.expanded.privacyKinds, func() {
+			ui.Row(c).FillWidth().Padding(2, 8, 8, 28).Gap(12).Wrap().Children(func() {
+				for _, k := range store.AllPrivacyKinds {
+					kind := k
+					label := kindLabels[kind]
+					checked := slices.Contains(a.settings.PrivacyKinds, kind)
+					ui.ButtonBase(c).Row().AlignItems(ui.Center).Gap(6).Label(label).
+						OnClick(func() { a.togglePrivacyKind(kind) }).
+						Children(func() {
+							boxBg, boxBorder := t.Background, t.Border
+							if checked {
+								boxBg, boxBorder = t.Accent, t.Accent
+							}
+							ui.Box(c).Size(15, 15).Center().Radius(4).
+								Background(boxBg).Border(1, boxBorder).Transition(colorTransition).
+								Children(func() {
+									if checked {
+										ui.Text(c, "✓").FontSize(10).Bold().TextColor(t.AccentText)
+									}
+								})
+							ui.Text(c, label).FontSize(12.5).TextColor(t.Text).SingleLine()
+						})
+				}
+			})
+		})
+
+		a.renderPrivacySubgroup(c, "rules", msgs.SettingsPrivacyCustomRules(), msgs.SettingsPrivacyCustomRulesDesc(), &a.expanded.privacyRules, func() {
+			ui.Column(c).FillWidth().Padding(2, 8, 8, 28).Gap(6).Children(func() {
+				rulesBox := ui.TextArea(c, &a.settings.PrivacyCustomRules).
+					FillWidth().Height(72).Padding(8, 10).Radius(radiusControl).
+					FontSize(12.5).Background(t.Background).Border(1, t.Border).
+					Placeholder(msgs.SettingsPrivacyCustomRulesPlaceholder()).
+					ObserveInput(func(ev ui.InputEvent) {
+						if ev.Kind == ui.InputPointerDown {
+							a.activatePanelForInput()
+						}
+					})
+				if rulesBox.Changed() {
+					a.schedulePersistSettings()
+				}
+				if invalid := store.InvalidCustomRuleLines(a.settings.PrivacyCustomRules); len(invalid) > 0 {
+					lineStrs := make([]string, len(invalid))
+					for i, ln := range invalid {
+						lineStrs[i] = strconv.Itoa(ln)
+					}
+					ui.Text(c, msgs.SettingsPrivacyCustomRulesInvalid(strings.Join(lineStrs, ", "))).
+						FontSize(11.5).TextColor(t.Danger).Wrap()
+				}
+			})
+		})
+
+		a.renderPrivacySubgroup(c, "masking", msgs.SettingsMaskPreview(), "", &a.expanded.privacyMasking, func() {
+			ui.Column(c).FillWidth().Padding(2, 8, 6, 28).Gap(6).Children(func() {
+				a.renderNumberStepperRow(c, msgs.SettingsMaskPrefix(), &a.settings.SensitiveMaskPrefix, 0, 12, func() {
+					a.persistSettings()
+				})
+				a.renderNumberStepperRow(c, msgs.SettingsMaskSuffix(), &a.settings.SensitiveMaskSuffix, 0, 12, func() {
+					a.persistSettings()
+				})
+				ui.Row(c).FillWidth().MinHeight(30).AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(8).Children(func() {
+					ui.Text(c, msgs.SettingsMaskEmailDomain()).FontSize(12.5).TextColor(t.Text).SingleLine()
+					if ui.Checkbox(c, &a.settings.SensitiveMaskEmailDomain, "").Label(msgs.SettingsMaskEmailDomain()).Changed() {
+						a.persistSettings()
+					}
+				})
+			})
+		})
+	})
+}
+
+func (a *clipApp) togglePrivacyKind(kind string) {
+	if idx := slices.Index(a.settings.PrivacyKinds, kind); idx >= 0 {
+		a.settings.PrivacyKinds = slices.Delete(a.settings.PrivacyKinds, idx, idx+1)
+	} else {
+		a.settings.PrivacyKinds = append(a.settings.PrivacyKinds, kind)
+	}
+	a.persistSettings()
+}
+
+func (a *clipApp) setLanguage(locale string) {
+	if mygo.App.IsReady() {
+		mygo.App.SetLocale(locale)
+	}
+}
+
+func (a *clipApp) setColorMode(mode string) {
+	if a.settings.ColorMode == mode {
+		return
+	}
+	a.settings.ColorMode = mode
+	a.applyColorMode()
+	a.persistSettings()
+}
+
+func (a *clipApp) setAccentColor(hex string) {
+	a.settings.AccentColor = store.NormalizeHexColor(hex)
+	a.invalidateStickers()
+	a.persistSettings()
+}
+
+func (a *clipApp) renderAccentColorSection(c *ui.Context, msgs locales.Messages) {
+	t := c.Theme()
+	defaultBlue := myTiezLightTheme.Accent
+	if t.Dark {
+		defaultBlue = myTiezDarkTheme.Accent
+	}
+	type accentPreset struct {
+		hex   string
+		color ui.Color
+		a11y  string
+	}
+	presets := []accentPreset{
+		{hex: "", color: defaultBlue, a11y: msgs.SettingsAccentDefault()},
+		{hex: "#6366f1", color: ui.Hex("#6366f1"), a11y: msgs.SettingsAccentSwatchA11y("#6366f1")},
+		{hex: "#8b5cf6", color: ui.Hex("#8b5cf6"), a11y: msgs.SettingsAccentSwatchA11y("#8b5cf6")},
+		{hex: "#ec4899", color: ui.Hex("#ec4899"), a11y: msgs.SettingsAccentSwatchA11y("#ec4899")},
+		{hex: "#ef4444", color: ui.Hex("#ef4444"), a11y: msgs.SettingsAccentSwatchA11y("#ef4444")},
+		{hex: "#f59e0b", color: ui.Hex("#f59e0b"), a11y: msgs.SettingsAccentSwatchA11y("#f59e0b")},
+		{hex: "#10b981", color: ui.Hex("#10b981"), a11y: msgs.SettingsAccentSwatchA11y("#10b981")},
+	}
+
+	curHex := store.NormalizeHexColor(a.settings.AccentColor)
+	isPreset := false
+	for _, preset := range presets {
+		if curHex == preset.hex {
+			isPreset = true
+			break
+		}
+	}
+
+	ui.Column(c).FillWidth().Padding(8, 16).Gap(10).Children(func() {
+		// 第一行：固定 24px 高度，防止「恢复默认」显隐引起高度跳动
+		ui.Row(c).FillWidth().Height(24).AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(8).Children(func() {
+			a.renderSettingTitle(c, msgs.SettingsAccentColor(), "")
+			if curHex != "" {
+				resetBtn := ui.ButtonBase(c).Height(22).Padding(0, 6).Radius(radiusMicro).Center().
+					Label(msgs.SettingsAccentReset())
+				bg := ui.Transparent
+				if resetBtn.Hovered() {
+					bg = t.SurfaceHover
+				}
+				resetBtn.Background(bg).Transition(colorTransition).
+					OnClick(func() { a.setAccentColor("") }).
+					Children(func() {
+						ui.Text(c, msgs.SettingsAccentReset()).FontSize(12).FontWeight(500).TextColor(t.TextMuted).SingleLine()
+					})
+			}
+		})
+
+		// 第二行：7 个精选预设色卡 + 第 8 个彩虹取色盘按钮
+		ui.Row(c).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
+			for _, preset := range presets {
+				item := preset
+				selected := curHex == item.hex
+				btn := ui.ButtonBase(c).Size(28, 28).Radius(14).Center().Label(item.a11y)
+				a.attachTooltip(c, btn, item.a11y)
+				ringColor := ui.Transparent
+				if selected {
+					ringColor = t.Text
+				} else if btn.Hovered() {
+					ringColor = t.Border
+				}
+				btn.Border(1.5, ringColor).Transition(colorTransition).
+					OnClick(func() { a.setAccentColor(item.hex) }).
+					Children(func() {
+						ui.Box(c).Size(20, 20).Radius(10).
+							Background(item.color).Border(1, t.Text.Alpha(0.12))
+					})
+			}
+
+			// 第 8 个：彩虹渐变圆点（仅自定义非预设色时显示高亮圈，避免出现双圈）
+			customBtn := ui.ButtonBase(c).Size(28, 28).Radius(14).Center().Label(msgs.SettingsAccentCustom())
+			a.attachTooltip(c, customBtn, msgs.SettingsAccentCustom())
+			customRing := ui.Transparent
+			if !isPreset {
+				customRing = t.Text
+			} else if a.expanded.accentPicker || customBtn.Hovered() {
+				customRing = t.Border
+			}
+			customBtn.Border(1.5, customRing).Transition(colorTransition).
+				OnClick(func() { a.expanded.accentPicker = !a.expanded.accentPicker }).
+				Children(func() {
+					ui.Box(c).Size(20, 20).Radius(10).Border(1, t.Text.Alpha(0.15)).
+						Draw(func(p *ui.Painter, r ui.Rect) {
+							p.FillGradient(r, ui.LinearGradient{
+								From:  ui.Hex("#fb7185"),
+								To:    ui.Hex("#38bdf8"),
+								Angle: 135,
+							}, r.W/2)
+						})
+				})
+		})
+
+		// 第三部分：就地展开紧凑取色盘
+		if a.expanded.accentPicker {
+			a.renderCompactAccentPicker(c)
+		}
+	})
+}
+
+func (a *clipApp) renderOpenAppRow(c *ui.Context, title string, target *string) {
+	t := c.Theme()
+	msgs := locales.In(c.Locale())
+	current := ""
+	if target != nil {
+		current = *target
+	}
+	a.renderSettingRow(c, title, "", func() {
+		ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
+			ui.Text(c, openAppDisplayName(msgs, current)).MaxWidth(120).FontSize(12).TextColor(t.TextMuted).SingleLine()
+			if current != "" {
+				a.renderSettingIconBtn(c, iconRotateCcw, msgs.OpenAppResetA11y(title), msgs.OpenAppResetBtn(), func() {
+					if target != nil {
+						*target = ""
+						a.persistSettings()
+					}
+				})
+			}
+			a.renderSettingActionBtn(c, msgs.OpenAppPickBtn(), msgs.OpenAppPickA11y(title), func() {
+				a.pickOpenApp(title, target)
+			})
+		})
+	})
+}
+
+func (a *clipApp) renderHotkeyRecorder(c *ui.Context) {
+	msgs := locales.In(c.Locale())
+	defaultHotkey := store.DefaultSettings().Hotkey
+	a.renderHotkeyRecorderRow(c, hotkeyRecorderSpec{
+		key:           "hotkey-recorder",
+		target:        recordTargetGlobal,
+		handle:        &a.hotkeyHandle,
+		title:         msgs.SettingsHotkey(),
+		desc:          msgs.SettingsHotkeyDesc(),
+		recordingDesc: msgs.SettingsHotkeyDescRecording(),
+		current:       a.settings.Hotkey,
+		emptyLabel:    defaultHotkey,
+		recA11y:       msgs.SettingsHotkeyRecA11y(),
+		muted:         a.settings.OverrideWinV,
+		canReset:      a.settings.Hotkey != defaultHotkey,
+		resetIcon:     iconRotateCcw,
+		resetA11y:     msgs.SettingsHotkeyResetA11y(),
+		resetTooltip:  msgs.SettingsHotkeyReset(),
+		onReset:       func() { a.applyHotkey(defaultHotkey) },
+		onStart:       a.startHotkeyRecording,
+	})
+}
+
+func (a *clipApp) renderGlobalPlainPasteHotkeyRecorder(c *ui.Context) {
+	msgs := locales.In(c.Locale())
+	a.renderHotkeyRecorderRow(c, hotkeyRecorderSpec{
+		key:           "global-plain-paste-recorder",
+		target:        recordTargetGlobalPlain,
+		handle:        &a.globalPlainHandle,
+		title:         msgs.SettingsGlobalPlainPasteHotkey(),
+		desc:          msgs.SettingsGlobalPlainPasteDesc(),
+		recordingDesc: msgs.SettingsOptionalHotkeyDescRecording(),
+		current:       a.settings.GlobalPlainPasteHotkey,
+		emptyLabel:    msgs.SettingsQuickPasteOff(),
+		recA11y:       msgs.SettingsGlobalPlainPasteRecA11y(),
+		canReset:      a.settings.GlobalPlainPasteHotkey != "",
+		resetIcon:     iconClear,
+		resetA11y:     msgs.SettingsGlobalPlainPasteClearA11y(),
+		resetTooltip:  msgs.SettingsQuickPasteOff(),
+		onReset:       func() { a.applyGlobalPlainPasteHotkey("") },
+		onStart:       a.startGlobalPlainHotkeyRecording,
+	})
+}
+
+func (a *clipApp) renderSeqPasteHotkeyRecorder(c *ui.Context) {
+	msgs := locales.In(c.Locale())
+	defaultHotkey := store.DefaultSettings().SequentialPasteHotkey
+	a.renderHotkeyRecorderRow(c, hotkeyRecorderSpec{
+		key:           "seq-paste-hotkey-recorder",
+		target:        recordTargetSeqPaste,
+		handle:        &a.seqHotkeyHandle,
+		title:         msgs.SettingsSeqPasteHotkey(),
+		desc:          msgs.SettingsSeqPasteHotkeyDesc(),
+		recordingDesc: msgs.SettingsOptionalHotkeyDescRecording(),
+		current:       a.settings.SequentialPasteHotkey,
+		emptyLabel:    msgs.SettingsQuickPasteOff(),
+		recA11y:       msgs.SettingsSeqPasteRecA11y(),
+		canReset:      a.settings.SequentialPasteHotkey != defaultHotkey,
+		resetIcon:     iconRotateCcw,
+		resetA11y:     msgs.SettingsSeqPasteResetA11y(),
+		resetTooltip:  msgs.SettingsHotkeyReset(),
+		onReset:       func() { a.applySequentialPasteHotkey(defaultHotkey) },
+		onStart:       a.startSeqPasteHotkeyRecording,
+	})
+}

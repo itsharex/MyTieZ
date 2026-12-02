@@ -32,6 +32,26 @@ func runePinyins(r rune) string {
 	return pinyinDict[idx]
 }
 
+// MatchText reports whether all whitespace-separated tokens in query match text
+// via case-insensitive substring or ASCII pinyin (full / initials) matching.
+func MatchText(text, query string) bool {
+	tokens := strings.Fields(query)
+	if len(tokens) == 0 {
+		return true
+	}
+	lowerText := strings.ToLower(text)
+	for _, tok := range tokens {
+		if strings.Contains(lowerText, strings.ToLower(tok)) {
+			continue
+		}
+		if isASCIIAlphaNum(tok) && matchPinyin(text, tok) {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
 // matchPinyin reports whether query (ASCII letters/digits) matches text
 // by case-insensitive substring, full pinyin, initials, or mixed prefix.
 func matchPinyin(text, query string) bool {

@@ -38,6 +38,36 @@ func (a *clipApp) syncAutoStartOnReady() {
 	}()
 }
 
+func (a *clipApp) setAutoStartMode(mode string) {
+	if a.elevatedAutoStartBusy {
+		return
+	}
+	switch mode {
+	case "off":
+		if a.settings.ElevatedAutoStart {
+			a.settings.ElevatedAutoStart = false
+			a.setElevatedAutoStart(false)
+			return
+		}
+		if a.settings.AutoStart {
+			a.settings.AutoStart = false
+			a.setStandardAutoStart(false)
+		}
+	case "standard":
+		if !a.settings.ElevatedAutoStart && a.settings.AutoStart {
+			return
+		}
+		a.settings.AutoStart = true
+		a.setStandardAutoStart(true)
+	case "admin":
+		if !elevatedAutoStartSupportedFn() || a.settings.ElevatedAutoStart {
+			return
+		}
+		a.settings.ElevatedAutoStart = true
+		a.setElevatedAutoStart(true)
+	}
+}
+
 func (a *clipApp) setStandardAutoStart(on bool) {
 	if a.elevatedAutoStartBusy {
 		a.settings.AutoStart = !on

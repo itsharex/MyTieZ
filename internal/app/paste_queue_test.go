@@ -193,6 +193,7 @@ func TestSeqPasteHotkeyValidationAndSettingsRender(t *testing.T) {
 
 	// Render settings view with sequential paste controls.
 	a.showSettings = true
+	a.expanded.shortcuts = true
 	a.expanded.clipboard = true
 	tt := ui.NewTester(a.view, panelWidth, 1400)
 	tt.Frame()

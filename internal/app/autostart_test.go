@@ -60,9 +60,9 @@ func TestElevatedAutoStartMutualExclusionAndRollback(t *testing.T) {
 	tt := ui.NewTester(a.view, panelWidth, panelHeight)
 	tt.Advance(250 * time.Millisecond)
 
-	// 1. Enable elevated autostart -> installs task and disables standard autostart.
-	if err := tt.Click(msgs.SettingsSwitchA11y(msgs.SettingsElevatedAutostart())); err != nil {
-		t.Fatalf("click elevated autostart switch: %v", err)
+	// 1. Switch to admin autostart -> installs task and disables standard autostart.
+	if err := tt.Click(msgs.SettingsAutostartAdminA11y()); err != nil {
+		t.Fatalf("click admin autostart option: %v", err)
 	}
 	if !a.settings.ElevatedAutoStart || a.settings.AutoStart {
 		t.Fatalf("expected ElevatedAutoStart=true and AutoStart=false, got elev=%v std=%v", a.settings.ElevatedAutoStart, a.settings.AutoStart)
@@ -74,9 +74,9 @@ func TestElevatedAutoStartMutualExclusionAndRollback(t *testing.T) {
 		t.Fatalf("expected persisted ElevatedAutoStart=true AutoStart=false, err=%v cfg=%+v", err, loaded)
 	}
 
-	// 2. Enable standard autostart while elevated is on -> uninstalls elevated first, then enables standard.
-	if err := tt.Click(msgs.SettingsSwitchA11y(msgs.SettingsAutostart())); err != nil {
-		t.Fatalf("click standard autostart switch: %v", err)
+	// 2. Switch to standard autostart while elevated is on -> uninstalls elevated first, then enables standard.
+	if err := tt.Click(msgs.SettingsAutostartStandardA11y()); err != nil {
+		t.Fatalf("click standard autostart option: %v", err)
 	}
 	if a.settings.ElevatedAutoStart || !a.settings.AutoStart {
 		t.Fatalf("expected ElevatedAutoStart=false and AutoStart=true, got elev=%v std=%v", a.settings.ElevatedAutoStart, a.settings.AutoStart)
@@ -85,10 +85,10 @@ func TestElevatedAutoStartMutualExclusionAndRollback(t *testing.T) {
 		t.Fatalf("expected elev=[true false] std=[false true], got elev=%v std=%v", *elevCalls, *stdCalls)
 	}
 
-	// 3. Failure (e.g. UAC canceled) when turning elevated on -> rolls back switch, keeps standard autostart intact, sets error toast.
+	// 3. Failure (e.g. UAC canceled) when turning elevated on -> rolls back, keeps standard autostart intact, clears busy flags.
 	*elevErr = errors.New("uac canceled")
-	if err := tt.Click(msgs.SettingsSwitchA11y(msgs.SettingsElevatedAutostart())); err != nil {
-		t.Fatalf("click elevated autostart switch (failing): %v", err)
+	if err := tt.Click(msgs.SettingsAutostartAdminA11y()); err != nil {
+		t.Fatalf("click admin autostart option (failing): %v", err)
 	}
 	if a.settings.ElevatedAutoStart || !a.settings.AutoStart {
 		t.Fatalf("expected rollback ElevatedAutoStart=false and AutoStart=true, got elev=%v std=%v", a.settings.ElevatedAutoStart, a.settings.AutoStart)
@@ -103,10 +103,20 @@ func TestElevatedAutoStartMutualExclusionAndRollback(t *testing.T) {
 	a.settings.AutoStart = false
 	*elevErr = errors.New("delete refused")
 	tt.Frame()
-	if err := tt.Click(msgs.SettingsSwitchA11y(msgs.SettingsAutostart())); err != nil {
-		t.Fatalf("click standard autostart switch (elevated delete fails): %v", err)
+	if err := tt.Click(msgs.SettingsAutostartStandardA11y()); err != nil {
+		t.Fatalf("click standard autostart option (elevated delete fails): %v", err)
 	}
 	if !a.settings.ElevatedAutoStart || a.settings.AutoStart {
 		t.Fatalf("expected rollback to ElevatedAutoStart=true AutoStart=false, got elev=%v std=%v", a.settings.ElevatedAutoStart, a.settings.AutoStart)
+	}
+
+	// 5. Switch to Off -> removes elevated task and leaves both off.
+	*elevErr = nil
+	tt.Frame()
+	if err := tt.Click(msgs.SettingsAutostartOffA11y()); err != nil {
+		t.Fatalf("click off autostart option: %v", err)
+	}
+	if a.settings.ElevatedAutoStart || a.settings.AutoStart {
+		t.Fatalf("expected both off after clicking Off, got elev=%v std=%v", a.settings.ElevatedAutoStart, a.settings.AutoStart)
 	}
 }

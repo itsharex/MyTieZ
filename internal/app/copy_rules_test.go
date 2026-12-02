@@ -52,7 +52,7 @@ func TestCopyRulesUIManagementAndRender(t *testing.T) {
 	defer st.Close()
 	a := newClipApp(st, nil)
 	a.showSettings = true
-	a.expanded.clipboard = true
+	a.expanded.privacy = true
 	a.settings.CopyRulesEnabled = true
 	a.expanded.copyRulesApps = true
 	a.expanded.copyRulesCleanup = true

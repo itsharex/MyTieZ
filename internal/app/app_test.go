@@ -91,15 +91,15 @@ func TestSettingsAndQuickPaste(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(250 * time.Millisecond)
-	if !a.showSettings || !tt.HasText("常规设置") || !tt.HasText("剪贴板设置") {
+	if !a.showSettings || !tt.HasText("常规与启动") || !tt.HasText("窗口行为") || !tt.HasText("快捷键") || !tt.HasText("剪贴板行为") {
 		t.Fatalf("expected settings groups visible, texts=%q", tt.Texts())
 	}
 	if a.expanded.general || tt.HasText("开机自启动") {
 		t.Fatalf("expected groups collapsed by default, texts=%q", tt.Texts())
 	}
 
-	// 常规设置：失焦自动隐藏与固定搜索栏
-	if err := tt.Click("常规设置"); err != nil {
+	// 窗口行为：失焦自动隐藏
+	if err := tt.Click("窗口行为"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(250 * time.Millisecond)
@@ -109,9 +109,21 @@ func TestSettingsAndQuickPaste(t *testing.T) {
 	if a.settings.AutoHideOnBlur || !a.winPinned {
 		t.Fatalf("expected AutoHideOnBlur=false and winPinned=true, got autoHide=%v winPinned=%v", a.settings.AutoHideOnBlur, a.winPinned)
 	}
+	if err := tt.Click("窗口行为"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(250 * time.Millisecond)
+
+	// 列表与卡片：显示搜索栏
 	if !a.settings.PinSearchBox {
 		t.Fatal("expected PinSearchBox default true")
 	}
+	if err := tt.Click("列表与卡片"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(250 * time.Millisecond)
+	tt.Wheel(panelWidth/2, panelHeight/2, 0, 200)
+	tt.Advance(250 * time.Millisecond)
 	if err := tt.Click("切换显示搜索栏"); err != nil {
 		t.Fatal(err)
 	}
@@ -124,13 +136,28 @@ func TestSettingsAndQuickPaste(t *testing.T) {
 	if !a.settings.PinSearchBox || a.controlsCollapsed {
 		t.Fatalf("expected PinSearchBox toggled back on and controls expanded, pin=%v collapsed=%v", a.settings.PinSearchBox, a.controlsCollapsed)
 	}
-	if err := tt.Click("常规设置"); err != nil {
+	if err := tt.Click("列表与卡片"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(250 * time.Millisecond)
+	tt.Wheel(panelWidth/2, panelHeight/2, 0, -200)
+	tt.Advance(250 * time.Millisecond)
+
+	// 快捷键：数字键快捷粘贴
+	if err := tt.Click("快捷键"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(250 * time.Millisecond)
+	if err := tt.Click("快捷粘贴Alt"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("快捷键"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(250 * time.Millisecond)
 
-	// 剪贴板设置：去重、上限、粘贴后删除、粘贴方式与快捷粘贴
-	if err := tt.Click("剪贴板设置"); err != nil {
+	// 剪贴板行为：去重、上限、粘贴后删除、粘贴方式
+	if err := tt.Click("剪贴板行为"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(250 * time.Millisecond)
@@ -140,18 +167,15 @@ func TestSettingsAndQuickPaste(t *testing.T) {
 	if err := tt.Click("上限200"); err != nil {
 		t.Fatal(err)
 	}
+	tt.Wheel(panelWidth/2, panelHeight/2, 0, 320)
+	tt.Advance(250 * time.Millisecond)
 	if err := tt.Click("切换粘贴后删除"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Wheel(panelWidth/2, panelHeight/2, 0, 320)
-	tt.Advance(250 * time.Millisecond)
 	if err := tt.Click("Ctrl+V"); err != nil {
 		t.Fatal(err)
 	}
 	if err := tt.Click("游戏模式"); err != nil {
-		t.Fatal(err)
-	}
-	if err := tt.Click("快捷粘贴Alt"); err != nil {
 		t.Fatal(err)
 	}
 	if a.settings.Deduplicate || a.settings.MaxHistory != 200 || !a.settings.DeleteAfterPaste ||
@@ -160,16 +184,18 @@ func TestSettingsAndQuickPaste(t *testing.T) {
 	}
 	tt.Wheel(panelWidth/2, panelHeight/2, 0, -320)
 	tt.Advance(250 * time.Millisecond)
-	if err := tt.Click("剪贴板设置"); err != nil {
+	if err := tt.Click("剪贴板行为"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(250 * time.Millisecond)
 
-	// 界面设置：窗口材质下拉与 Vibrancy 映射
+	// 外观与主题：窗口材质与 Vibrancy 映射
 	tt.SetVibrancy(true)
-	if err := tt.Click("界面设置"); err != nil {
+	if err := tt.Click("外观与主题"); err != nil {
 		t.Fatal(err)
 	}
+	tt.Advance(250 * time.Millisecond)
+	tt.Wheel(panelWidth/2, panelHeight/2, 0, 240)
 	tt.Advance(250 * time.Millisecond)
 	for _, tc := range []struct {
 		itemLabel string
@@ -192,7 +218,9 @@ func TestSettingsAndQuickPaste(t *testing.T) {
 	if backdropVibrancy("mica_alt") != mygo.VibrancyTabbed || backdropVibrancy("acrylic") != mygo.VibrancyAcrylic {
 		t.Fatalf("unexpected vibrancy mapping")
 	}
-	if err := tt.Click("界面设置"); err != nil {
+	tt.Wheel(panelWidth/2, panelHeight/2, 0, -240)
+	tt.Advance(250 * time.Millisecond)
+	if err := tt.Click("外观与主题"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(250 * time.Millisecond)
@@ -202,6 +230,8 @@ func TestSettingsAndQuickPaste(t *testing.T) {
 	if err := tt.Click("默认打开程序"); err != nil {
 		t.Fatal(err)
 	}
+	tt.Advance(250 * time.Millisecond)
+	tt.Wheel(panelWidth/2, panelHeight/2, 0, 200)
 	tt.Advance(250 * time.Millisecond)
 	if err := tt.Click("恢复文本默认打开方式"); err != nil {
 		t.Fatal(err)
@@ -504,7 +534,7 @@ func TestHotkeyRecorder(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(250 * time.Millisecond)
-	if err := tt.Click("剪贴板设置"); err != nil {
+	if err := tt.Click("快捷键"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(250 * time.Millisecond)
@@ -591,7 +621,7 @@ func TestSettingsFollowMouseAnchorUI(t *testing.T) {
 	defer st.Close()
 
 	a := newClipApp(st, nil)
-	a.showSettings, a.expanded.general = true, true
+	a.showSettings, a.expanded.window = true, true
 	tt := ui.NewTester(a.view, panelWidth, panelHeight)
 	tt.SetLocale("zh-Hans")
 
@@ -737,6 +767,8 @@ func TestClearAllModalConfirm(t *testing.T) {
 	if err := tt.Click("数据管理"); err != nil {
 		t.Fatal(err)
 	}
+	tt.Advance(250 * time.Millisecond)
+	tt.Wheel(panelWidth/2, panelHeight/2, 0, 240)
 	tt.Advance(250 * time.Millisecond)
 	if err := tt.Click("清空全部"); err != nil {
 		t.Fatal(err)
@@ -947,7 +979,7 @@ func TestNoFocusModeAndRoutedSearch(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(250 * time.Millisecond)
-	if err := tt.Click("常规设置"); err != nil {
+	if err := tt.Click("窗口行为"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(250 * time.Millisecond)
@@ -1034,7 +1066,7 @@ func TestPrivacyProtectionUI(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(250 * time.Millisecond)
-	if err := tt.Click("剪贴板设置"); err != nil {
+	if err := tt.Click("隐私与规则"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(250 * time.Millisecond)
@@ -1766,9 +1798,11 @@ func TestAccentColorSettings(t *testing.T) {
 	if err := tt.Click("设置"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.Click("界面设置"); err != nil {
+	if err := tt.Click("外观与主题"); err != nil {
 		t.Fatal(err)
 	}
+	tt.Advance(250 * time.Millisecond)
+	tt.Wheel(panelWidth/2, panelHeight/2, 0, 160)
 	tt.Advance(250 * time.Millisecond)
 
 	if err := tt.Click("选择强调色 #8b5cf6"); err != nil {
@@ -1813,7 +1847,7 @@ func TestOverrideWinVSetting(t *testing.T) {
 	if err := tt.Click("设置"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.Click("剪贴板设置"); err != nil {
+	if err := tt.Click("快捷键"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(250 * time.Millisecond)
@@ -1861,9 +1895,11 @@ func TestFontPickerLazyAndPersistence(t *testing.T) {
 	if err := tt.Click("设置"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.Click("界面设置"); err != nil {
+	if err := tt.Click("外观与主题"); err != nil {
 		t.Fatal(err)
 	}
+	tt.Advance(250 * time.Millisecond)
+	tt.Wheel(panelWidth/2, panelHeight/2, 0, 260)
 	tt.Advance(250 * time.Millisecond)
 	if a.systemFontsLoaded {
 		t.Fatalf("expected systemFontsLoaded=false before opening font picker")
@@ -1882,6 +1918,8 @@ func TestFontPickerLazyAndPersistence(t *testing.T) {
 		{Name: "Consolas", Monospaced: true},
 	}
 	tt.Advance(20 * time.Millisecond)
+	tt.Wheel(panelWidth/2, panelHeight/2, 0, 240)
+	tt.Advance(250 * time.Millisecond)
 
 	if err := tt.Click("HarmonyOS Sans SC"); err != nil {
 		t.Fatal(err)
@@ -1932,6 +1970,94 @@ func TestColorModeSyncsThemeSource(t *testing.T) {
 	a.resetSettings()
 	if a.settings.ColorMode != "system" || got != mygo.ThemeSystem {
 		t.Fatalf("expected system after reset, mode=%q got=%q", a.settings.ColorMode, got)
+	}
+}
+
+func TestSettingsSearchAndEscape(t *testing.T) {
+	_, a := newTestAppWithStore(t)
+	a.showSettings = true
+	a.expanded.general = true
+	tt := ui.NewTester(a.view, panelWidth, panelHeight)
+	tt.SetLocale("zh-Hans")
+
+	// 0. Floating search bar is hidden by default until clicking header search button.
+	if a.settingsSearchOpen {
+		t.Fatalf("expected floating search closed by default")
+	}
+	if err := tt.Click("搜索设置"); err != nil {
+		t.Fatalf("click header search button: %v", err)
+	}
+	tt.Frame()
+	if !a.settingsSearchOpen {
+		t.Fatalf("expected floating search open after clicking header search button")
+	}
+
+	// Clicking header search button again closes it cleanly (no blur-then-reopen flicker).
+	if err := tt.Click("搜索设置"); err != nil {
+		t.Fatalf("click header search button to close: %v", err)
+	}
+	if a.settingsSearchOpen {
+		t.Fatalf("expected floating search closed after second click on header search button")
+	}
+
+	// Re-open, let input gain focus, then clicking another group blurs & collapses search without eating the click.
+	if err := tt.Click("搜索设置"); err != nil {
+		t.Fatalf("re-open floating search: %v", err)
+	}
+	tt.Frame()
+	if err := tt.Click("快捷键"); err != nil {
+		t.Fatalf("click group while empty floating search is open: %v", err)
+	}
+	tt.Advance(250 * time.Millisecond)
+	if a.settingsSearchOpen || !a.expanded.shortcuts {
+		t.Fatalf("expected empty floating search auto-closed on blur and clicked group expanded, searchOpen=%v shortcuts=%v",
+			a.settingsSearchOpen, a.expanded.shortcuts)
+	}
+
+	// Re-open for search filtering tests.
+	if err := tt.Click("搜索设置"); err != nil {
+		t.Fatalf("open floating search for filtering: %v", err)
+	}
+	tt.Frame()
+
+	// 1. Pinyin initials search locates matching setting across collapsed groups without mutating a.expanded.
+	a.settingsQuery = "ysbh" // 隐私保护
+	tt.Frame()
+	if !tt.HasText("隐私与规则") || !tt.HasText("隐私保护") || tt.HasText("外观与主题") {
+		t.Fatalf("expected pinyin search to match privacy protection only, texts=%q", tt.Texts())
+	}
+	if a.expanded.privacy {
+		t.Fatalf("expected search expansion not to mutate persisted expanded.privacy")
+	}
+
+	// 2. Keyword search for English option name matches backdrop setting.
+	a.settingsQuery = "Mica"
+	tt.Frame()
+	if !tt.HasText("外观与主题") || !tt.HasText("窗口材质") || tt.HasText("快捷键") {
+		t.Fatalf("expected Mica search to match backdrop setting, texts=%q", tt.Texts())
+	}
+
+	// 3. Unmatched query shows empty state.
+	a.settingsQuery = "nonexistent-setting-xyz"
+	tt.Frame()
+	if !tt.HasText("未找到匹配的设置项") {
+		t.Fatalf("expected empty search state, texts=%q", tt.Texts())
+	}
+
+	// 4. First Escape clears query; second closes floating search; third closes settings.
+	tt.Key(0, ui.KeyEscape)
+	if a.settingsQuery != "" || !a.settingsSearchOpen || !a.showSettings || !a.expanded.general {
+		t.Fatalf("expected first Escape to clear query while keeping floating search open, query=%q searchOpen=%v show=%v general=%v",
+			a.settingsQuery, a.settingsSearchOpen, a.showSettings, a.expanded.general)
+	}
+	tt.Key(0, ui.KeyEscape)
+	if a.settingsSearchOpen || !a.showSettings {
+		t.Fatalf("expected second Escape to close floating search while staying in settings, searchOpen=%v show=%v",
+			a.settingsSearchOpen, a.showSettings)
+	}
+	tt.Key(0, ui.KeyEscape)
+	if a.showSettings {
+		t.Fatalf("expected third Escape to close settings")
 	}
 }
 

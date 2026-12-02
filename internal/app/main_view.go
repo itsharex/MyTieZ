@@ -23,7 +23,7 @@ const (
 	topSettleDuration             = 72 * time.Millisecond
 )
 
-func (a *clipApp) renderHeaderIconBtn(c *ui.Context, icon *ui.SVG, label string, active, danger bool, onClick func()) {
+func (a *clipApp) renderHeaderIconBtn(c *ui.Context, icon *ui.SVG, label string, active, danger bool, onClick func()) ui.Element {
 	t := c.Theme()
 	btn := ui.ButtonBase(c).Size(headerBtnSize, headerBtnSize).Center().Radius(headerBtnRadius).Label(label)
 	a.attachTooltip(c, btn, label)
@@ -60,6 +60,7 @@ func (a *clipApp) renderHeaderIconBtn(c *ui.Context, icon *ui.SVG, label string,
 		Transition(colorTransition).
 		OnClick(onClick).
 		Children(func() { ui.Icon(c, icon).FontSize(16).TextColor(fg) })
+	return btn
 }
 
 func (a *clipApp) renderWindowActionButtons(c *ui.Context) {
@@ -88,8 +89,19 @@ func (a *clipApp) view(c *ui.Context) {
 
 	ui.Box(c.Key("app-pages")).Fill().Clip().Children(func() {
 		if a.showSettings {
-			if !a.recordingHotkey && !a.hasBlockingModal() && c.Shortcut(0, ui.KeyEscape) {
-				a.closeSettings()
+			if !a.recordingHotkey && !a.hasBlockingModal() {
+				if c.Shortcut(ui.Ctrl, ui.KeyF) {
+					a.openSettingsSearch()
+				} else if c.Shortcut(0, ui.KeyEscape) {
+					if a.settingsQuery != "" {
+						a.settingsQuery = ""
+						a.settingsScroll = ui.ScrollState{}
+					} else if a.settingsSearchOpen {
+						a.closeSettingsSearch()
+					} else {
+						a.closeSettings()
+					}
+				}
 			}
 			if a.showSettings {
 				a.settingsView(c)

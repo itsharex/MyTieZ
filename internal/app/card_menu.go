@@ -64,6 +64,18 @@ var cardContextMenuActions = []cardMenuAction{
 		},
 	},
 	{
+		id: "pin_sticker",
+		visible: func(_ *clipApp, item store.ClipItem) bool {
+			return item.Kind == store.KindImage && item.ImagePath != ""
+		},
+		build: func(a *clipApp, _ *ui.Context, msgs locales.Messages, item store.ClipItem, m *ui.Menu) {
+			title := msgs.CardActionPinSticker()
+			if styleCardMenuItem(m.Item(title).ID("card-menu:pin-sticker"), title, "").Chosen() {
+				a.openImageSticker(item)
+			}
+		},
+	},
+	{
 		id: "save_image",
 		visible: func(_ *clipApp, item store.ClipItem) bool {
 			return item.Kind == store.KindImage && item.ImagePath != ""

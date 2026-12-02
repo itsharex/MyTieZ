@@ -3193,3 +3193,123 @@ func SettingsElevatedAutostartErr(err string) string {
 func (msgs Messages) SettingsElevatedAutostartErr(err string) string {
 	return Catalog.Format(msgs.locale, "settingsElevatedAutostartErr", map[string]any{"err": err})
 }
+
+// CardActionPinSticker says "桌面贴图"
+// in the language the app shows.
+func CardActionPinSticker() string { return In(i18n.Locale()).CardActionPinSticker() }
+
+// CardActionPinSticker says "桌面贴图"
+// in the language of msgs.
+func (msgs Messages) CardActionPinSticker() string {
+	return Catalog.Format(msgs.locale, "cardActionPinSticker", nil)
+}
+
+// StickerWindowTitle says "桌面贴图"
+// in the language the app shows.
+func StickerWindowTitle() string { return In(i18n.Locale()).StickerWindowTitle() }
+
+// StickerWindowTitle says "桌面贴图"
+// in the language of msgs.
+func (msgs Messages) StickerWindowTitle() string {
+	return Catalog.Format(msgs.locale, "stickerWindowTitle", nil)
+}
+
+// StickerRotateCW says "顺时针旋转 90°"
+// in the language the app shows.
+func StickerRotateCW() string { return In(i18n.Locale()).StickerRotateCW() }
+
+// StickerRotateCW says "顺时针旋转 90°"
+// in the language of msgs.
+func (msgs Messages) StickerRotateCW() string {
+	return Catalog.Format(msgs.locale, "stickerRotateCW", nil)
+}
+
+// StickerFlipH says "水平翻转"
+// in the language the app shows.
+func StickerFlipH() string { return In(i18n.Locale()).StickerFlipH() }
+
+// StickerFlipH says "水平翻转"
+// in the language of msgs.
+func (msgs Messages) StickerFlipH() string {
+	return Catalog.Format(msgs.locale, "stickerFlipH", nil)
+}
+
+// StickerReset says "重置视图"
+// in the language the app shows.
+func StickerReset() string { return In(i18n.Locale()).StickerReset() }
+
+// StickerReset says "重置视图"
+// in the language of msgs.
+func (msgs Messages) StickerReset() string {
+	return Catalog.Format(msgs.locale, "stickerReset", nil)
+}
+
+// StickerCopyImage says "复制图片"
+// in the language the app shows.
+func StickerCopyImage() string { return In(i18n.Locale()).StickerCopyImage() }
+
+// StickerCopyImage says "复制图片"
+// in the language of msgs.
+func (msgs Messages) StickerCopyImage() string {
+	return Catalog.Format(msgs.locale, "stickerCopyImage", nil)
+}
+
+// StickerSaveImage says "另存为图片"
+// in the language the app shows.
+func StickerSaveImage() string { return In(i18n.Locale()).StickerSaveImage() }
+
+// StickerSaveImage says "另存为图片"
+// in the language of msgs.
+func (msgs Messages) StickerSaveImage() string {
+	return Catalog.Format(msgs.locale, "stickerSaveImage", nil)
+}
+
+// StickerClose says "关闭贴图"
+// in the language the app shows.
+func StickerClose() string { return In(i18n.Locale()).StickerClose() }
+
+// StickerClose says "关闭贴图"
+// in the language of msgs.
+func (msgs Messages) StickerClose() string {
+	return Catalog.Format(msgs.locale, "stickerClose", nil)
+}
+
+// StickerCloseAll says "关闭全部贴图"
+// in the language the app shows.
+func StickerCloseAll() string { return In(i18n.Locale()).StickerCloseAll() }
+
+// StickerCloseAll says "关闭全部贴图"
+// in the language of msgs.
+func (msgs Messages) StickerCloseAll() string {
+	return Catalog.Format(msgs.locale, "stickerCloseAll", nil)
+}
+
+// StickerOpacityHUD says "透明度 {pct}%"
+// in the language the app shows.
+func StickerOpacityHUD(pct int) string { return In(i18n.Locale()).StickerOpacityHUD(pct) }
+
+// StickerOpacityHUD says "透明度 {pct}%"
+// in the language of msgs.
+func (msgs Messages) StickerOpacityHUD(pct int) string {
+	return Catalog.Format(msgs.locale, "stickerOpacityHUD", map[string]any{"pct": pct})
+}
+
+// StickerZoomHUD says "缩放 {pct}%"
+// in the language the app shows.
+func StickerZoomHUD(pct int) string { return In(i18n.Locale()).StickerZoomHUD(pct) }
+
+// StickerZoomHUD says "缩放 {pct}%"
+// in the language of msgs.
+func (msgs Messages) StickerZoomHUD(pct int) string {
+	return Catalog.Format(msgs.locale, "stickerZoomHUD", map[string]any{"pct": pct})
+}
+
+// StatusStickerOpenErr says "打开桌面贴图失败: {err}"
+// in the language the app shows.
+func StatusStickerOpenErr(err string) string { return In(i18n.Locale()).StatusStickerOpenErr(err) }
+
+// StatusStickerOpenErr says "打开桌面贴图失败: {err}"
+// in the language of msgs.
+func (msgs Messages) StatusStickerOpenErr(err string) string {
+	return Catalog.Format(msgs.locale, "statusStickerOpenErr", map[string]any{"err": err})
+}

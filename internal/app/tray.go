@@ -152,6 +152,7 @@ func (a *clipApp) setupTray() {
 			a.stopTrack()
 			a.stopTrack = nil
 		}
+		a.closeAllStickers()
 		a.cleanupTempFiles()
 		if a.tray != nil {
 			a.tray.Destroy()

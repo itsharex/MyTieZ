@@ -319,5 +319,17 @@
   "textEditorSaveErr": "Failed to save: {err}",
   "settingsElevatedAutostart": "Launch as Administrator at Login",
   "settingsElevatedAutostartDesc": "Start elevated silently at login via Task Scheduler; automatically disables standard login autostart",
-  "settingsElevatedAutostartErr": "Failed to update elevated autostart: {err}"
+  "settingsElevatedAutostartErr": "Failed to update elevated autostart: {err}",
+  "cardActionPinSticker": "Pin to Desktop",
+  "stickerWindowTitle": "Pin Sticker",
+  "stickerRotateCW": "Rotate 90° CW",
+  "stickerFlipH": "Flip Horizontal",
+  "stickerReset": "Reset View",
+  "stickerCopyImage": "Copy Image",
+  "stickerSaveImage": "Save Image As...",
+  "stickerClose": "Close Sticker",
+  "stickerCloseAll": "Close All Stickers",
+  "stickerOpacityHUD": "Opacity {pct}%",
+  "stickerZoomHUD": "Zoom {pct}%",
+  "statusStickerOpenErr": "Failed to open desktop sticker: {err}"
 }

@@ -135,7 +135,7 @@ func TestUnifiedContextMenuAcrossAllCardKinds(t *testing.T) {
 	richMenu := []string{msgs.CardActionOpen(), msgs.RichMenuPastePlain(), msgs.CardMenuEditTags(), msgs.CardActionPin(), msgs.CardMenuMultiSelect(), "-", msgs.CardActionDelete()}
 	singleFileMenu := []string{msgs.CardActionOpen(), msgs.FileMenuShowInFolder(), msgs.CardMenuCopyPaths(), msgs.CardMenuEditTags(), msgs.CardActionPin(), msgs.CardMenuMultiSelect(), "-", msgs.CardActionDelete()}
 	multiFileMenu := []string{msgs.CardActionOpen(), msgs.CardMenuCopyPaths(), msgs.CardMenuEditTags(), msgs.CardActionPin(), msgs.CardMenuMultiSelect(), "-", msgs.CardActionDelete()}
-	imageMenu := []string{msgs.CardActionOpen(), msgs.CardMenuSaveImage(), msgs.CardMenuEditTags(), msgs.CardActionPin(), msgs.CardMenuMultiSelect(), "-", msgs.CardActionDelete()}
+	imageMenu := []string{msgs.CardActionOpen(), msgs.CardActionPinSticker(), msgs.CardMenuSaveImage(), msgs.CardMenuEditTags(), msgs.CardActionPin(), msgs.CardMenuMultiSelect(), "-", msgs.CardActionDelete()}
 
 	for _, tc := range []struct {
 		find string

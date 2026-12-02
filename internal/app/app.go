@@ -158,6 +158,8 @@ type clipApp struct {
 	textEditorItemID    int64 // item ID currently being edited
 	textEditorContent   string
 	textEditorHandle    ui.Handle
+	stickers            []*stickerWindow
+	nextStickerID       uint64
 }
 
 func newClipApp(st *store.Store, iconPNG []byte) *clipApp {

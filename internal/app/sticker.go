@@ -1,0 +1,816 @@
+package app
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"image"
+	"image/draw"
+	"image/png"
+	"log"
+	"math"
+	"os"
+	"slices"
+	"strings"
+	"time"
+
+	"mytiez/internal/store"
+	"mytiez/internal/sys"
+	"mytiez/locales"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/transfer"
+	"github.com/egoist/mygo/ui"
+)
+
+const (
+	stickerMinSide      = 64
+	stickerMinZoom      = 0.10
+	stickerMaxZoom      = 8.00
+	stickerMinOpacity   = 0.15
+	stickerMaxOpacity   = 1.00
+	stickerZoomStep     = 1.10
+	stickerOpacityStep  = 0.05
+	stickerCascadeStep     = 24
+	stickerHUDDuration     = 900 * time.Millisecond
+	stickerToolbarFullW    = 156
+	stickerToolbarCompactW = 88
+)
+
+var (
+	newStickerWindowFn  = mygo.NewWindow
+	stickerDisplayFn    = defaultStickerDisplay
+	writeStickerPNGFn   = writeStickerPNGToClipboard
+)
+
+func defaultStickerDisplay() (mygo.Rectangle, float64) {
+	if !mygo.App.IsReady() {
+		return mygo.Rectangle{X: 0, Y: 0, Width: 1920, Height: 1080}, 1
+	}
+	cursor := mygo.Screen.CursorScreenPoint()
+	d := mygo.Screen.DisplayNearestPoint(cursor)
+	scale := d.ScaleFactor
+	if scale <= 0 {
+		scale = 1
+	}
+	wa := d.WorkArea
+	if wa.Width <= 0 || wa.Height <= 0 {
+		wa = mygo.Rectangle{X: 0, Y: 0, Width: 1920, Height: 1080}
+	}
+	return wa, scale
+}
+
+func writeStickerPNGToClipboard(pngBytes []byte) error {
+	if !mygo.App.IsReady() {
+		return nil
+	}
+	return mygo.Clipboard.Write(transfer.New(transfer.NewItem(
+		transfer.Bytes(transfer.PNG, pngBytes),
+	)))
+}
+
+type stickerWindow struct {
+	app          *clipApp
+	id           uint64
+	item         store.ClipItem
+	win          *mygo.Window
+	pngBytes     []byte
+	origW, origH int
+	scaleFactor  float64
+	workArea     mygo.Rectangle
+	zoom         float64
+	baseZoom     float64
+	angle        int // 0, 90, 180, 270 (clockwise before flipH)
+	flipH        bool
+	opacity      float64
+	bmp          *ui.Bitmap
+	hudText      string
+	hudTimer     *time.Timer
+	pendingToast string
+	saving       bool
+	closed       bool
+	bounds       mygo.Rectangle
+}
+
+func (a *clipApp) openImageSticker(item store.ClipItem) *stickerWindow {
+	if item.Kind != store.KindImage || item.ImagePath == "" {
+		a.setStatus(locales.StatusImgMissing())
+		return nil
+	}
+	pngBytes, err := os.ReadFile(item.ImagePath)
+	if err != nil {
+		if os.IsNotExist(err) {
+			a.setStatus(locales.StatusImgMissing())
+		} else {
+			a.setStatus(locales.StatusStickerOpenErr(err.Error()))
+		}
+		return nil
+	}
+	bmp, err := ui.DecodeBitmap(pngBytes)
+	if err != nil {
+		a.setStatus(locales.StatusStickerOpenErr(err.Error()))
+		return nil
+	}
+	origW, origH := bmp.Size()
+	if origW <= 0 || origH <= 0 {
+		a.setStatus(locales.StatusImgMissing())
+		return nil
+	}
+
+	workArea, scale := stickerDisplayFn()
+	if scale <= 0 {
+		scale = 1
+	}
+	a.nextStickerID++
+	st := &stickerWindow{
+		app:         a,
+		id:          a.nextStickerID,
+		item:        item,
+		pngBytes:    pngBytes,
+		origW:       origW,
+		origH:       origH,
+		scaleFactor: scale,
+		workArea:    workArea,
+		opacity:     1.0,
+		bmp:         bmp,
+	}
+	st.baseZoom = st.computeInitialZoom()
+	st.zoom = st.baseZoom
+
+	initW, initH := st.targetWindowSize()
+	initX, initY := computeStickerInitialPos(initW, initH, workArea, len(a.stickers))
+	st.bounds = mygo.Rectangle{X: initX, Y: initY, Width: initW, Height: initH}
+
+	a.stickers = append(a.stickers, st)
+	if mygo.App.IsReady() && newStickerWindowFn != nil {
+		st.win = newStickerWindowFn(mygo.WindowOptions{
+			Title:             locales.StickerWindowTitle(),
+			Frameless:         true,
+			AlwaysOnTop:       true,
+			SkipTaskbar:       true,
+			Transparent:       true,
+			BackgroundColor:   "transparent",
+			DisableResize:     true,
+			DisableMinimize:   true,
+			DisableMaximize:   true,
+			DisableFullScreen: true,
+			Opacity:           st.opacity,
+			X:                 initX,
+			Y:                 initY,
+			Width:             initW,
+			Height:            initH,
+			Content:           ui.View(st.view),
+		})
+		if st.win != nil {
+			st.win.OnClosed(func() {
+				a.onStickerClosed(st)
+			})
+		}
+	}
+	return st
+}
+
+func (a *clipApp) onStickerClosed(st *stickerWindow) {
+	if st == nil {
+		return
+	}
+	st.closed = true
+	st.stopHUDTimer()
+	st.bmp = nil
+	st.pngBytes = nil
+	st.win = nil
+	a.stickers = slices.DeleteFunc(a.stickers, func(cur *stickerWindow) bool {
+		return cur == st
+	})
+}
+
+func (a *clipApp) closeAllStickers() {
+	list := slices.Clone(a.stickers)
+	for _, st := range list {
+		st.close()
+	}
+	a.stickers = nil
+}
+
+func computeStickerInitialPos(w, h int, wa mygo.Rectangle, existingCount int) (int, int) {
+	offset := (existingCount % 6) * stickerCascadeStep
+	x := wa.X + (wa.Width-w)/2 + offset
+	y := wa.Y + (wa.Height-h)/2 + offset
+	if wa.Width > w {
+		x = max(wa.X, min(x, wa.X+wa.Width-w))
+	} else {
+		x = wa.X
+	}
+	if wa.Height > h {
+		y = max(wa.Y, min(y, wa.Y+wa.Height-h))
+	} else {
+		y = wa.Y
+	}
+	return x, y
+}
+
+func (st *stickerWindow) naturalDIPSize() (float64, float64) {
+	scale := st.scaleFactor
+	if scale <= 0 {
+		scale = 1
+	}
+	w := float64(st.origW) / scale
+	h := float64(st.origH) / scale
+	if st.angle == 90 || st.angle == 270 {
+		w, h = h, w
+	}
+	return max(w, 1), max(h, 1)
+}
+
+func (st *stickerWindow) computeInitialZoom() float64 {
+	natW, natH := st.naturalDIPSize()
+	maxW := max(float64(st.workArea.Width)*0.70, float64(stickerMinSide))
+	maxH := max(float64(st.workArea.Height)*0.70, float64(stickerMinSide))
+	z := 1.0
+	if natW > maxW {
+		z = min(z, maxW/natW)
+	}
+	if natH > maxH {
+		z = min(z, maxH/natH)
+	}
+	return clampFloat(z, stickerMinZoom, stickerMaxZoom)
+}
+
+func (st *stickerWindow) targetWindowSize() (int, int) {
+	natW, natH := st.naturalDIPSize()
+	w := int(math.Round(natW * st.zoom))
+	h := int(math.Round(natH * st.zoom))
+	maxW := max(st.workArea.Width*3, 4096)
+	maxH := max(st.workArea.Height*3, 4096)
+	if w < stickerMinSide || h < stickerMinSide {
+		ratio := max(float64(stickerMinSide)/max(float64(w), 1), float64(stickerMinSide)/max(float64(h), 1))
+		w = max(stickerMinSide, int(math.Round(float64(w)*ratio)))
+		h = max(stickerMinSide, int(math.Round(float64(h)*ratio)))
+	}
+	if w > maxW || h > maxH {
+		ratio := min(float64(maxW)/max(float64(w), 1), float64(maxH)/max(float64(h), 1))
+		w = max(stickerMinSide, int(math.Round(float64(w)*ratio)))
+		h = max(stickerMinSide, int(math.Round(float64(h)*ratio)))
+	}
+	return w, h
+}
+
+func (st *stickerWindow) currentBounds() mygo.Rectangle {
+	if st.win != nil && !st.closed {
+		if r := st.win.Bounds(); r.Width > 0 && r.Height > 0 {
+			st.bounds = r
+			return r
+		}
+	}
+	return st.bounds
+}
+
+func (st *stickerWindow) applyBounds(r mygo.Rectangle) {
+	st.bounds = r
+	if st.win != nil && !st.closed {
+		st.win.SetBounds(r)
+	}
+}
+
+func (st *stickerWindow) applyOpacity(op float64) {
+	st.opacity = clampFloat(math.Round(op*100)/100, stickerMinOpacity, stickerMaxOpacity)
+	if st.win != nil && !st.closed {
+		st.win.SetOpacity(st.opacity)
+	}
+}
+
+func (st *stickerWindow) stopHUDTimer() {
+	if st.hudTimer != nil {
+		st.hudTimer.Stop()
+		st.hudTimer = nil
+	}
+}
+
+func (st *stickerWindow) showHUD(text string) {
+	st.hudText = text
+	st.stopHUDTimer()
+	win := st.win
+	if win == nil || st.closed {
+		return
+	}
+	st.hudTimer = time.AfterFunc(stickerHUDDuration, func() {
+		win.Update(func() {
+			if st.closed {
+				return
+			}
+			st.hudText = ""
+			st.hudTimer = nil
+		})
+	})
+}
+
+func (st *stickerWindow) resizeAnchored(newW, newH int, anchorX, anchorY float32) {
+	cur := st.currentBounds()
+	if cur.Width <= 0 || cur.Height <= 0 {
+		st.applyBounds(mygo.Rectangle{X: cur.X, Y: cur.Y, Width: newW, Height: newH})
+		return
+	}
+	rx, ry := 0.5, 0.5
+	if anchorX >= 0 && anchorY >= 0 {
+		rx = clampFloat(float64(anchorX)/float64(cur.Width), 0, 1)
+		ry = clampFloat(float64(anchorY)/float64(cur.Height), 0, 1)
+	}
+	newX := cur.X + int(math.Round(rx*float64(cur.Width-newW)))
+	newY := cur.Y + int(math.Round(ry*float64(cur.Height-newH)))
+	st.applyBounds(mygo.Rectangle{X: newX, Y: newY, Width: newW, Height: newH})
+}
+
+func (st *stickerWindow) setZoom(next float64, anchorX, anchorY float32) {
+	if st.closed {
+		return
+	}
+	st.zoom = clampFloat(next, stickerMinZoom, stickerMaxZoom)
+	newW, newH := st.targetWindowSize()
+	st.resizeAnchored(newW, newH, anchorX, anchorY)
+	st.showHUD(locales.StickerZoomHUD(int(math.Round(st.zoom * 100))))
+}
+
+func (st *stickerWindow) zoomBy(factor float64, anchorX, anchorY float32) {
+	if factor <= 0 || st.closed {
+		return
+	}
+	st.setZoom(st.zoom*factor, anchorX, anchorY)
+}
+
+func (st *stickerWindow) adjustOpacity(delta float64) {
+	if st.closed {
+		return
+	}
+	st.applyOpacity(st.opacity + delta)
+	st.showHUD(locales.StickerOpacityHUD(int(math.Round(st.opacity * 100))))
+}
+
+// rotateCW rotates the currently displayed image 90 degrees clockwise.
+// Since flipH is applied after rotation, rotating a flipped view 90° CW
+// corresponds to rotating the source 270° before applying flipH (D4 group identity).
+func (st *stickerWindow) rotateCW() {
+	if st.closed {
+		return
+	}
+	if st.flipH {
+		st.angle = (st.angle + 270) % 360
+	} else {
+		st.angle = (st.angle + 90) % 360
+	}
+	st.rebuildBitmap()
+	newW, newH := st.targetWindowSize()
+	st.resizeAnchored(newW, newH, -1, -1)
+}
+
+func (st *stickerWindow) toggleFlipH() {
+	if st.closed {
+		return
+	}
+	st.flipH = !st.flipH
+	st.rebuildBitmap()
+}
+
+func (st *stickerWindow) resetView() {
+	if st.closed {
+		return
+	}
+	needRebuild := st.angle != 0 || st.flipH
+	st.angle = 0
+	st.flipH = false
+	st.zoom = st.baseZoom
+	if needRebuild {
+		st.rebuildBitmap()
+	}
+	st.applyOpacity(1.0)
+	newW, newH := st.targetWindowSize()
+	st.resizeAnchored(newW, newH, -1, -1)
+	st.showHUD(locales.StickerZoomHUD(int(math.Round(st.zoom * 100))))
+}
+
+func (st *stickerWindow) close() {
+	if st.closed {
+		return
+	}
+	win := st.win
+	if win != nil {
+		st.closed = true
+		st.stopHUDTimer()
+		win.Close()
+		return
+	}
+	if st.app != nil {
+		st.app.onStickerClosed(st)
+	} else {
+		st.closed = true
+		st.stopHUDTimer()
+	}
+}
+
+func (st *stickerWindow) rebuildBitmap() {
+	if len(st.pngBytes) == 0 {
+		return
+	}
+	if st.angle == 0 && !st.flipH {
+		if bmp, err := ui.DecodeBitmap(st.pngBytes); err == nil {
+			st.bmp = bmp
+		}
+		return
+	}
+	img, _, err := image.Decode(bytes.NewReader(st.pngBytes))
+	if err != nil {
+		log.Printf("decode sticker image: %v", err)
+		return
+	}
+	st.bmp = ui.NewBitmap(transformStickerImage(img, st.angle, st.flipH))
+}
+
+func (st *stickerWindow) currentPNGBytes() ([]byte, error) {
+	if st.angle == 0 && !st.flipH {
+		return st.pngBytes, nil
+	}
+	img, _, err := image.Decode(bytes.NewReader(st.pngBytes))
+	if err != nil {
+		return nil, err
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, transformStickerImage(img, st.angle, st.flipH)); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+func (st *stickerWindow) copyImage() {
+	if st.closed || len(st.pngBytes) == 0 {
+		return
+	}
+	data, err := st.currentPNGBytes()
+	if err != nil {
+		log.Printf("encode sticker copy: %v", err)
+		return
+	}
+	if st.app != nil {
+		if st.angle == 0 && !st.flipH && st.item.Hash != "" {
+			st.app.ignoreHash = st.item.Hash
+		} else {
+			sum := sha256.Sum256(data)
+			st.app.ignoreHash = hex.EncodeToString(sum[:])
+		}
+		st.app.ignoreUntil = time.Now().Add(1500 * time.Millisecond)
+	}
+	if err := writeStickerPNGFn(data); err != nil {
+		log.Printf("copy sticker image: %v", err)
+		return
+	}
+	if st.app != nil {
+		if seq := sys.ClipboardSequenceNumber(); seq != 0 {
+			st.app.ignoreClipSeq = seq
+		}
+	}
+	st.pendingToast = locales.StatusCopied()
+}
+
+func (st *stickerWindow) saveImage() {
+	if st.closed || st.saving || len(st.pngBytes) == 0 {
+		return
+	}
+	data, err := st.currentPNGBytes()
+	if err != nil {
+		st.pendingToast = locales.StatusSaveImageErr(err.Error())
+		return
+	}
+	opts := mygo.SaveDialogOptions{
+		Parent:      st.win,
+		Title:       locales.CardMenuSaveImageTitle(),
+		DefaultPath: defaultSavedImageName(st.item),
+		Filters: []mygo.FileFilter{
+			{Name: locales.CardMenuSaveImageFilterPNG(), Extensions: []string{"png"}},
+		},
+	}
+	st.saving = true
+	if st.win == nil {
+		defer func() { st.saving = false }()
+		dstPath, err := saveImageDialogFn(opts)
+		if err != nil {
+			st.pendingToast = locales.StatusSaveImageErr(err.Error())
+			return
+		}
+		if strings.TrimSpace(dstPath) == "" {
+			return
+		}
+		if err := os.WriteFile(dstPath, data, 0o644); err != nil {
+			st.pendingToast = locales.StatusSaveImageErr(err.Error())
+			return
+		}
+		st.pendingToast = locales.StatusImageSaved()
+		return
+	}
+	win := st.win
+	go func() {
+		dstPath, err := saveImageDialogFn(opts)
+		if err != nil {
+			win.Update(func() {
+				st.saving = false
+				if !st.closed {
+					st.pendingToast = locales.StatusSaveImageErr(err.Error())
+				}
+			})
+			return
+		}
+		if strings.TrimSpace(dstPath) == "" {
+			win.Update(func() { st.saving = false })
+			return
+		}
+		writeErr := os.WriteFile(dstPath, data, 0o644)
+		win.Update(func() {
+			st.saving = false
+			if st.closed {
+				return
+			}
+			if writeErr != nil {
+				st.pendingToast = locales.StatusSaveImageErr(writeErr.Error())
+				return
+			}
+			st.pendingToast = locales.StatusImageSaved()
+		})
+	}()
+}
+
+// transformStickerImage rotates src clockwise by angle (0/90/180/270) and then
+// applies horizontal mirroring when flipH is true.
+func transformStickerImage(src image.Image, angle int, flipH bool) *image.NRGBA {
+	b := src.Bounds()
+	sw, sh := b.Dx(), b.Dy()
+	nrgba := image.NewNRGBA(image.Rect(0, 0, sw, sh))
+	draw.Draw(nrgba, nrgba.Bounds(), src, b.Min, draw.Src)
+
+	angle = ((angle % 360) + 360) % 360
+	dw, dh := sw, sh
+	if angle == 90 || angle == 270 {
+		dw, dh = sh, sw
+	}
+	dst := image.NewNRGBA(image.Rect(0, 0, dw, dh))
+	for sy := 0; sy < sh; sy++ {
+		for sx := 0; sx < sw; sx++ {
+			var dx, dy int
+			switch angle {
+			case 90:
+				dx = sh - 1 - sy
+				dy = sx
+			case 180:
+				dx = sw - 1 - sx
+				dy = sh - 1 - sy
+			case 270:
+				dx = sy
+				dy = sw - 1 - sx
+			default:
+				dx = sx
+				dy = sy
+			}
+			if flipH {
+				dx = dw - 1 - dx
+			}
+			si := sy*nrgba.Stride + sx*4
+			di := dy*dst.Stride + dx*4
+			copy(dst.Pix[di:di+4], nrgba.Pix[si:si+4])
+		}
+	}
+	return dst
+}
+
+func (st *stickerWindow) handleRootScroll(ev ui.InputEvent) bool {
+	switch ev.Kind {
+	case ui.InputScroll:
+		if ev.DY == 0 {
+			return false
+		}
+		up := ev.DY < 0
+		if ev.Mods&ui.Ctrl != 0 {
+			if up {
+				st.adjustOpacity(stickerOpacityStep)
+			} else {
+				st.adjustOpacity(-stickerOpacityStep)
+			}
+			return true
+		}
+		if up {
+			st.zoomBy(stickerZoomStep, ev.X, ev.Y)
+		} else {
+			st.zoomBy(1/stickerZoomStep, ev.X, ev.Y)
+		}
+		return true
+	case ui.InputZoom:
+		if ev.Scale <= 0 || ev.Scale == 1 {
+			return false
+		}
+		if ev.Mods&ui.Ctrl != 0 {
+			if ev.Scale > 1 {
+				st.adjustOpacity(stickerOpacityStep)
+			} else {
+				st.adjustOpacity(-stickerOpacityStep)
+			}
+			return true
+		}
+		st.zoomBy(float64(ev.Scale), ev.X, ev.Y)
+		return true
+	default:
+		return false
+	}
+}
+
+func (st *stickerWindow) handleCanvasInput(ev ui.InputEvent) bool {
+	if ev.Kind == ui.InputPointerDown && ev.Button == 0 && ev.Clicks >= 2 {
+		st.close()
+		return true
+	}
+	return false
+}
+
+func (st *stickerWindow) buildContextMenu(c *ui.Context, m *ui.Menu) {
+	msgs := locales.In(c.Locale())
+	if m.Item(msgs.StickerCopyImage()).ID("sticker:copy").Chosen() {
+		st.copyImage()
+	}
+	if m.Item(msgs.StickerSaveImage()).ID("sticker:save").Chosen() {
+		st.saveImage()
+	}
+	m.Separator()
+	if m.Item(msgs.StickerRotateCW()).ID("sticker:rotate").Chosen() {
+		st.rotateCW()
+	}
+	if m.Item(msgs.StickerFlipH()).ID("sticker:flip").Chosen() {
+		st.toggleFlipH()
+	}
+	if m.Item(msgs.StickerReset()).ID("sticker:reset").Chosen() {
+		st.resetView()
+	}
+	m.Separator()
+	if m.Item(msgs.StickerClose()).ID("sticker:close").Chosen() {
+		st.close()
+	}
+	if st.app != nil && len(st.app.stickers) > 1 {
+		if m.Item(msgs.StickerCloseAll()).ID("sticker:close-all").Danger().Chosen() {
+			st.app.closeAllStickers()
+		}
+	}
+}
+
+func (st *stickerWindow) renderToolbarBtn(c *ui.Context, key string, icon *ui.SVG, label string, danger bool, onClick func()) {
+	btn := ui.ButtonBase(c.Key(key)).
+		Size(22, 22).Center().Radius(11).
+		Label(label).Tooltip(label)
+	bg := ui.Transparent
+	fg := ui.RGBA(255, 255, 255, 0.88)
+	if btn.Hovered() {
+		if danger {
+			bg = ui.RGBA(220, 38, 38, 0.85)
+			fg = ui.RGB(255, 255, 255)
+		} else {
+			bg = ui.RGBA(255, 255, 255, 0.16)
+			fg = ui.RGB(255, 255, 255)
+		}
+	}
+	btn.Background(bg).Transition(colorTransition).
+		OnClick(onClick).
+		Children(func() {
+			ui.Icon(c, icon).FontSize(12.5).TextColor(fg)
+		})
+}
+
+func (st *stickerWindow) view(c *ui.Context) {
+	if st.closed {
+		return
+	}
+	if st.app != nil {
+		c.SetTheme(st.app.resolveTheme(c))
+	}
+	t := c.Theme()
+	msgs := locales.In(c.Locale())
+	c.Root().Background(ui.Transparent)
+
+	if c.Shortcut(0, ui.KeyEscape) {
+		st.close()
+		return
+	}
+	if c.Shortcut(0, ui.KeySpace) {
+		st.resetView()
+	}
+	if c.Shortcut(0, ui.KeyR) {
+		st.rotateCW()
+	}
+	if c.Shortcut(0, ui.KeyH) {
+		st.toggleFlipH()
+	}
+	if c.Shortcut(ui.Ctrl, ui.KeyC) {
+		st.copyImage()
+	}
+	if c.Shortcut(ui.Ctrl, ui.KeyS) {
+		st.saveImage()
+	}
+	if c.Shortcut(0, ui.KeyEqual) || c.Shortcut(ui.Shift, ui.KeyEqual) {
+		st.zoomBy(stickerZoomStep, -1, -1)
+	}
+	if c.Shortcut(0, ui.KeyMinus) {
+		st.zoomBy(1/stickerZoomStep, -1, -1)
+	}
+	if c.Shortcut(0, ui.Key1) {
+		st.setZoom(1.0, -1, -1)
+	}
+
+	root := ui.Box(c.Key("sticker-root")).Fill()
+	hovered := root.Hovered()
+	borderColor := ui.RGBA(0, 0, 0, 0.24)
+	if t.Dark {
+		borderColor = ui.RGBA(255, 255, 255, 0.22)
+	}
+	if hovered {
+		borderColor = t.Accent.Alpha(0.72)
+	}
+
+	root.Background(ui.Transparent).
+		Border(1, borderColor).
+		HandleInput(st.handleRootScroll).
+		ContextMenu(func(m *ui.Menu) {
+			st.buildContextMenu(c, m)
+		}).
+		Children(func() {
+			ui.Box(c.Key("sticker-canvas")).Fill().
+				DragWindow().
+				HandleInput(st.handleCanvasInput).
+				Children(func() {
+					if st.bmp != nil {
+						ui.Image(c, st.bmp).Fill().Fit(ui.Contain)
+					}
+				})
+
+			if hovered {
+				w := st.currentBounds().Width
+				ui.Row(c.Key("sticker-toolbar")).
+					Absolute().Top(6).Right(6).ZIndex(10).
+					Padding(3, 4).Gap(2).Radius(999).AlignItems(ui.Center).
+					Background(ui.RGBA(18, 18, 22, 0.78)).
+					Border(1, ui.RGBA(255, 255, 255, 0.14)).
+					Children(func() {
+						if w >= stickerToolbarCompactW {
+							st.renderToolbarBtn(c, "sticker-btn-rotate", iconRotateCw, msgs.StickerRotateCW(), false, st.rotateCW)
+							st.renderToolbarBtn(c, "sticker-btn-flip", iconFlipHorizontal, msgs.StickerFlipH(), false, st.toggleFlipH)
+						}
+						if w >= stickerToolbarFullW {
+							st.renderToolbarBtn(c, "sticker-btn-reset", iconRotateCcw, msgs.StickerReset(), false, st.resetView)
+							st.renderToolbarBtn(c, "sticker-btn-copy", iconCopy, msgs.StickerCopyImage(), false, st.copyImage)
+							st.renderToolbarBtn(c, "sticker-btn-save", iconDownload, msgs.StickerSaveImage(), false, st.saveImage)
+						}
+						st.renderToolbarBtn(c, "sticker-btn-close", iconClear, msgs.StickerClose(), true, st.close)
+					})
+			}
+
+			if st.hudText != "" {
+				ui.Row(c.Key("sticker-hud")).
+					Absolute().Bottom(8).Left(0).Right(0).ZIndex(9).
+					Justify(ui.Center).
+					Children(func() {
+						ui.Box(c).Padding(4, 10).Radius(999).
+							Background(ui.RGBA(18, 18, 22, 0.78)).
+							Border(1, ui.RGBA(255, 255, 255, 0.14)).
+							Children(func() {
+								ui.Text(c, st.hudText).FontSize(11.5).FontWeight(500).
+									TextColor(ui.RGB(255, 255, 255)).SingleLine()
+							})
+					})
+			}
+		})
+
+	st.flushToast(c)
+}
+
+func (st *stickerWindow) flushToast(c *ui.Context) {
+	if st.pendingToast != "" {
+		c.Toast(st.pendingToast)
+		st.pendingToast = ""
+	}
+	ui.ToastViewportBase(c, func(viewport ui.Element, toasts []ui.Toast) {
+		viewport.Bottom(10).Justify(ui.End).AlignItems(ui.Center).Gap(4).ZIndex(30)
+		for _, ts := range toasts {
+			p := ui.ToastBase(c, ts)
+			op := p.Root.Animate("sticker-toast-opacity", 1, 120*time.Millisecond)
+			p.Root.Row().Justify(ui.Center).AlignItems(ui.Center).
+				Padding(6, 12).Radius(999).
+				Background(ui.RGBA(18, 18, 22, 0.86)).
+				Border(1, ui.RGBA(255, 255, 255, 0.14)).
+				Opacity(op).
+				Children(func() {
+					ui.Text(c, ts.Title).FontSize(12).FontWeight(500).
+						TextColor(ui.RGB(255, 255, 255)).SingleLine()
+				})
+		}
+	})
+}
+
+func clampFloat(v, lo, hi float64) float64 {
+	if v < lo {
+		return lo
+	}
+	if v > hi {
+		return hi
+	}
+	return v
+}

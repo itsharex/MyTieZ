@@ -423,5 +423,32 @@
     "placeholders": {
       "err": { "type": "String" }
     }
+  },
+  "cardActionPinSticker": "桌面贴图",
+  "stickerWindowTitle": "桌面贴图",
+  "stickerRotateCW": "顺时针旋转 90°",
+  "stickerFlipH": "水平翻转",
+  "stickerReset": "重置视图",
+  "stickerCopyImage": "复制图片",
+  "stickerSaveImage": "另存为图片",
+  "stickerClose": "关闭贴图",
+  "stickerCloseAll": "关闭全部贴图",
+  "stickerOpacityHUD": "透明度 {pct}%",
+  "@stickerOpacityHUD": {
+    "placeholders": {
+      "pct": { "type": "int", "example": "80" }
+    }
+  },
+  "stickerZoomHUD": "缩放 {pct}%",
+  "@stickerZoomHUD": {
+    "placeholders": {
+      "pct": { "type": "int", "example": "100" }
+    }
+  },
+  "statusStickerOpenErr": "打开桌面贴图失败: {err}",
+  "@statusStickerOpenErr": {
+    "placeholders": {
+      "err": { "type": "String" }
+    }
   }
 }

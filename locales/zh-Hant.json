@@ -319,5 +319,17 @@
   "textEditorSaveErr": "儲存失敗: {err}",
   "settingsElevatedAutostart": "以系統管理員身分開機自啟",
   "settingsElevatedAutostartDesc": "透過工作排程器在登入時自動提權靜默啟動，開啟後將自動關閉一般開機自啟",
-  "settingsElevatedAutostartErr": "設定系統管理員開機自啟失敗: {err}"
+  "settingsElevatedAutostartErr": "設定系統管理員開機自啟失敗: {err}",
+  "cardActionPinSticker": "桌面貼圖",
+  "stickerWindowTitle": "桌面貼圖",
+  "stickerRotateCW": "順時針旋轉 90°",
+  "stickerFlipH": "水平翻轉",
+  "stickerReset": "重設檢視",
+  "stickerCopyImage": "複製圖片",
+  "stickerSaveImage": "另存為圖片",
+  "stickerClose": "關閉貼圖",
+  "stickerCloseAll": "關閉全部貼圖",
+  "stickerOpacityHUD": "透明度 {pct}%",
+  "stickerZoomHUD": "縮放 {pct}%",
+  "statusStickerOpenErr": "開啟桌面貼圖失敗: {err}"
 }

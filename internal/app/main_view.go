@@ -513,6 +513,11 @@ func (a *clipApp) renderCard(row ui.ListRow, item store.ClipItem, items []store.
 							a.pasteItem(item, true)
 						})
 					}
+					if item.Kind == store.KindImage && item.ImagePath != "" {
+						a.renderCardActionBtn(c, iconSticker, msgs.CardActionPinSticker(), false, func() {
+							a.openImageSticker(item)
+						})
+					}
 					if showAllActions {
 						if isMultiFile {
 							a.renderFileOpenMenuBtn(c, item, fileMenuOpen)

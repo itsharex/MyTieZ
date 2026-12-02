@@ -118,7 +118,7 @@ func TestCopyFilePathsContextMenuAction(t *testing.T) {
 	}
 }
 
-func TestEditContentAndNewTextSnippetDialogs(t *testing.T) {
+func TestEditContentDialogAndTopToast(t *testing.T) {
 	msgs := locales.In("zh-Hans")
 	st, a := newTestAppWithStore(t)
 
@@ -151,6 +151,22 @@ func TestEditContentAndNewTextSnippetDialogs(t *testing.T) {
 		t.Fatalf("expected hasBlockingModal true while text editor is open")
 	}
 
+	// Empty content should stay open and show the toast above the open editor dialog.
+	a.textEditorContent = "   "
+	tt.Frame()
+	if err := tt.Click(msgs.TextEditorSave()); err != nil {
+		t.Fatalf("click save empty: %v", err)
+	}
+	if !a.textEditorOpen {
+		t.Fatalf("expected editor to stay open on empty content")
+	}
+	if !tt.HasText(msgs.TextEditorEmptyErr()) {
+		t.Fatalf("expected empty-content toast visible while editor dialog is open, texts=%q", tt.Texts())
+	}
+	if _, ok := tt.AccessByRole(ui.RoleStatus, msgs.TextEditorEmptyErr()); !ok {
+		t.Fatalf("expected toast status element above modal dialog (not inert behind it)")
+	}
+
 	// Modify text to a URL and save via Save button.
 	a.textEditorContent = "https://example.com/updated-snippet"
 	tt.Frame()
@@ -168,63 +184,33 @@ func TestEditContentAndNewTextSnippetDialogs(t *testing.T) {
 		t.Fatalf("expected updated URL item, got kind=%s text=%q", updated.Kind, updated.Text)
 	}
 
-	// Open New Text Snippet from top header button.
-	if err := tt.Click(msgs.HeaderNewSnippet()); err != nil {
-		t.Fatalf("click header new snippet: %v", err)
-	}
-	if !a.textEditorOpen || a.textEditorItemID != 0 || a.textEditorContent != "" {
-		t.Fatalf("expected new snippet editor open, open=%v id=%d content=%q", a.textEditorOpen, a.textEditorItemID, a.textEditorContent)
-	}
-
-	// Empty content should stay open and set error toast.
-	a.textEditorContent = "   "
+	// Save edited text via Ctrl+Enter shortcut.
+	a.openEditTextEditor(updated)
 	tt.Frame()
-	if err := tt.Click(msgs.TextEditorSave()); err != nil {
-		t.Fatalf("click save empty: %v", err)
-	}
-	if !a.textEditorOpen {
-		t.Fatalf("expected editor to stay open on empty content")
-	}
-
-	// Save valid snippet with Ctrl+Enter shortcut.
-	a.textEditorContent = "Reusable template snippet"
+	a.textEditorContent = "Updated via shortcut"
 	tt.Frame()
 	tt.Key(ui.Ctrl, ui.KeyEnter)
 	if a.textEditorOpen {
-		t.Fatalf("expected Ctrl+Enter to save and close snippet editor")
+		t.Fatalf("expected Ctrl+Enter to save and close text editor")
 	}
-	if len(a.items) != 2 {
-		t.Fatalf("expected 2 items after creating snippet, got %d", len(a.items))
-	}
-	newest, err := st.GetByID(a.items[0].ID)
+	updated2, err := st.GetByID(item.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if newest.Text != "Reusable template snippet" || newest.SourceApp != "MyTieZ" {
-		t.Fatalf("unexpected created snippet: %+v", newest)
+	if updated2.Text != "Updated via shortcut" {
+		t.Fatalf("unexpected updated item after Ctrl+Enter: %+v", updated2)
 	}
 
-	// Open via context menu and cancel with Escape.
-	snippetRect, ok := tt.Find("Reusable template snippet")
-	if !ok {
-		t.Fatalf("expected created snippet card in view")
-	}
-	tt.RightClickAt(snippetRect.X+16, snippetRect.Y+snippetRect.H/2)
-	newInfo, ok := tt.AccessByRole(ui.RoleMenuItem, msgs.CardMenuNewSnippet())
-	if !ok {
-		t.Fatalf("expected New Text Snippet in context menu, got %q", tt.Menu())
-	}
-	clickCenter(tt, newInfo.Bounds)
-	if !a.textEditorOpen || a.textEditorItemID != 0 {
-		t.Fatalf("expected new snippet editor open from context menu")
-	}
+	// Cancel with Escape.
+	a.openEditTextEditor(updated2)
+	tt.Frame()
 	tt.Key(0, ui.KeyEscape)
 	if a.textEditorOpen {
 		t.Fatalf("expected Escape to close text editor")
 	}
 
 	// Closing via backdrop (DialogBase toggling textEditorOpen to false) must clear stale editor state.
-	a.openEditTextEditor(newest)
+	a.openEditTextEditor(updated2)
 	tt.Frame()
 	a.textEditorOpen = false
 	tt.Frame()

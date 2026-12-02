@@ -155,7 +155,7 @@ type clipApp struct {
 	backupBusy          bool
 	backupPassHandle    ui.Handle
 	textEditorOpen      bool
-	textEditorItemID    int64 // 0 = new text snippet, >0 = edit existing item
+	textEditorItemID    int64 // item ID currently being edited
 	textEditorContent   string
 	textEditorHandle    ui.Handle
 }

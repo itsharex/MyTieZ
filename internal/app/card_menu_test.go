@@ -131,11 +131,11 @@ func TestUnifiedContextMenuAcrossAllCardKinds(t *testing.T) {
 	a.reload()
 
 	tt := ui.NewTester(a.view, panelWidth, 1200)
-	textMenu := []string{msgs.CardActionOpen(), msgs.CardMenuEditContent(), msgs.CardMenuEditTags(), msgs.CardActionPin(), msgs.CardMenuMultiSelect(), msgs.CardMenuNewSnippet(), "-", msgs.CardActionDelete()}
-	richMenu := []string{msgs.CardActionOpen(), msgs.RichMenuPastePlain(), msgs.CardMenuEditTags(), msgs.CardActionPin(), msgs.CardMenuMultiSelect(), msgs.CardMenuNewSnippet(), "-", msgs.CardActionDelete()}
-	singleFileMenu := []string{msgs.CardActionOpen(), msgs.FileMenuShowInFolder(), msgs.CardMenuCopyPaths(), msgs.CardMenuEditTags(), msgs.CardActionPin(), msgs.CardMenuMultiSelect(), msgs.CardMenuNewSnippet(), "-", msgs.CardActionDelete()}
-	multiFileMenu := []string{msgs.CardActionOpen(), msgs.CardMenuCopyPaths(), msgs.CardMenuEditTags(), msgs.CardActionPin(), msgs.CardMenuMultiSelect(), msgs.CardMenuNewSnippet(), "-", msgs.CardActionDelete()}
-	imageMenu := []string{msgs.CardActionOpen(), msgs.CardMenuSaveImage(), msgs.CardMenuEditTags(), msgs.CardActionPin(), msgs.CardMenuMultiSelect(), msgs.CardMenuNewSnippet(), "-", msgs.CardActionDelete()}
+	textMenu := []string{msgs.CardActionOpen(), msgs.CardMenuEditContent(), msgs.CardMenuEditTags(), msgs.CardActionPin(), msgs.CardMenuMultiSelect(), "-", msgs.CardActionDelete()}
+	richMenu := []string{msgs.CardActionOpen(), msgs.RichMenuPastePlain(), msgs.CardMenuEditTags(), msgs.CardActionPin(), msgs.CardMenuMultiSelect(), "-", msgs.CardActionDelete()}
+	singleFileMenu := []string{msgs.CardActionOpen(), msgs.FileMenuShowInFolder(), msgs.CardMenuCopyPaths(), msgs.CardMenuEditTags(), msgs.CardActionPin(), msgs.CardMenuMultiSelect(), "-", msgs.CardActionDelete()}
+	multiFileMenu := []string{msgs.CardActionOpen(), msgs.CardMenuCopyPaths(), msgs.CardMenuEditTags(), msgs.CardActionPin(), msgs.CardMenuMultiSelect(), "-", msgs.CardActionDelete()}
+	imageMenu := []string{msgs.CardActionOpen(), msgs.CardMenuSaveImage(), msgs.CardMenuEditTags(), msgs.CardActionPin(), msgs.CardMenuMultiSelect(), "-", msgs.CardActionDelete()}
 
 	for _, tc := range []struct {
 		find string
@@ -403,7 +403,7 @@ func TestShowAllCardActionsAndRichActionAlignment(t *testing.T) {
 
 	richRect, _ := tt.Find("rich row")
 	tt.RightClickAt(richRect.X+16, richRect.Y+richRect.H/2)
-	wantRich := []string{msgs.CardActionOpen(), msgs.RichMenuPastePlain(), msgs.CardMenuEditTags(), msgs.CardActionPin(), msgs.CardMenuMultiSelect(), msgs.CardMenuNewSnippet(), "-", msgs.CardActionDelete()}
+	wantRich := []string{msgs.CardActionOpen(), msgs.RichMenuPastePlain(), msgs.CardMenuEditTags(), msgs.CardActionPin(), msgs.CardMenuMultiSelect(), "-", msgs.CardActionDelete()}
 	if got := tt.Menu(); !slices.Equal(got, wantRich) {
 		t.Fatalf("expected full context menu %q, got %q", wantRich, got)
 	}
@@ -602,7 +602,7 @@ func TestContextMenuDismissedOnHidePanelAndReopens(t *testing.T) {
 
 	// Right-clicking again after re-show must still open the menu normally.
 	tt.RightClickAt(rect.X+16, rect.Y+rect.H/2)
-	want := []string{msgs.CardActionOpen(), msgs.CardMenuEditContent(), msgs.CardMenuEditTags(), msgs.CardActionPin(), msgs.CardMenuMultiSelect(), msgs.CardMenuNewSnippet(), "-", msgs.CardActionDelete()}
+	want := []string{msgs.CardActionOpen(), msgs.CardMenuEditContent(), msgs.CardMenuEditTags(), msgs.CardActionPin(), msgs.CardMenuMultiSelect(), "-", msgs.CardActionDelete()}
 	if got := tt.Menu(); !slices.Equal(got, want) {
 		t.Fatalf("expected context menu %q to reopen normally, got %q", want, got)
 	}

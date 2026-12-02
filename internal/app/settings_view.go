@@ -345,7 +345,6 @@ func (a *clipApp) settingsView(c *ui.Context) {
 			})
 		})
 
-		a.flushPendingToast(c)
 		a.renderBackupDialog(c)
 	})
 }

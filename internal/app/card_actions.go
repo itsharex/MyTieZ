@@ -141,17 +141,6 @@ func (a *clipApp) saveImageAs(item store.ClipItem) {
 	}()
 }
 
-func (a *clipApp) openNewSnippetEditor() {
-	a.closeFileMenus()
-	a.editingTagsID = 0
-	a.tagInput = ""
-	a.textEditorItemID = 0
-	a.textEditorContent = ""
-	a.textEditorOpen = true
-	a.stopKeyRouting()
-	a.activatePanelForInput()
-}
-
 func (a *clipApp) openEditTextEditor(item store.ClipItem) {
 	if !isEditableTextKind(item.Kind) {
 		return
@@ -174,26 +163,11 @@ func (a *clipApp) closeTextEditor() {
 }
 
 func (a *clipApp) saveTextEditor() {
-	if a.store == nil {
+	if a.store == nil || a.textEditorItemID <= 0 {
 		return
 	}
 	if strings.TrimSpace(a.textEditorContent) == "" {
 		a.setStatus(locales.TextEditorEmptyErr())
-		return
-	}
-	if a.textEditorItemID == 0 {
-		opts := store.SaveOptions{
-			Deduplicate: a.settings.Deduplicate,
-			MaxHistory:  a.settings.MaxHistory,
-			SourceApp:   "MyTieZ",
-		}
-		if _, err := a.saveTextWithPrivacy(a.textEditorContent, opts); err != nil {
-			a.setStatus(locales.TextEditorSaveErr(err.Error()))
-			return
-		}
-		a.closeTextEditor()
-		a.reload()
-		a.scrollListToTop()
 		return
 	}
 
@@ -210,22 +184,18 @@ func (a *clipApp) saveTextEditor() {
 }
 
 func (a *clipApp) renderTextEditorDialog(c *ui.Context) {
-	if !a.textEditorOpen {
-		if a.textEditorItemID != 0 || a.textEditorContent != "" {
+	if !a.textEditorOpen || a.textEditorItemID <= 0 {
+		if a.textEditorOpen || a.textEditorItemID != 0 || a.textEditorContent != "" {
 			a.closeTextEditor()
 		}
 		return
 	}
 	msgs := locales.In(c.Locale())
 	t := c.Theme()
-
-	title := msgs.TextEditorNewTitle()
-	if a.textEditorItemID != 0 {
-		title = msgs.TextEditorEditTitle()
-	}
+	title := msgs.TextEditorEditTitle()
 
 	ui.DialogBase(c, &a.textEditorOpen, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.4))
+		backdrop.Background(ui.Transparent)
 		if backdrop.OverlayShortcut(0, ui.KeyEscape) {
 			a.closeTextEditor()
 			return
@@ -234,18 +204,20 @@ func (a *clipApp) renderTextEditorDialog(c *ui.Context) {
 			a.saveTextEditor()
 			return
 		}
-		room := max(float32(280), a.panelWidth()-40)
-		panel.Width(min(float32(360), room)).
-			Padding(16).Gap(10).Radius(radiusCard).
-			Background(a.floatingSurface(c, t)).Border(1, t.Border).
-			Shadow(0, 10, 30, 0, ui.RGBA(0, 0, 0, shadowAlpha(t, 0.16, 0.4))).
+		room := max(float32(280), a.panelWidth()-32)
+		panelBorder := t.Border.Mix(t.TextMuted, 0.22)
+		panel.Width(min(float32(368), room)).
+			Padding(12, 14, 12, 14).Gap(8).Radius(radiusCard).
+			Background(a.floatingSurface(c, t)).Border(1, panelBorder).
+			Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, shadowAlpha(t, 0.14, 0.38))).
 			Children(func() {
-				ui.Text(c, title).FontSize(15).FontWeight(600).TextColor(t.Text)
+				ui.Text(c, title).FontSize(13.5).FontWeight(600).TextColor(t.Text)
 
 				area := ui.TextArea(c.Key("text-editor-area"), &a.textEditorContent).
 					Bind(&a.textEditorHandle).
-					FillWidth().Height(180).Padding(10).Radius(radiusGroup).
-					FontSize(13).Background(t.Surface).Border(1, t.Border).
+					FillWidth().Height(160).Padding(9, 10).Radius(radiusGroup).
+					FontSize(13).LineHeight(1.45).
+					Background(t.Background).Border(1, t.Border).
 					Placeholder(msgs.TextEditorPlaceholder()).
 					Label(title).
 					AutoFocus().
@@ -258,20 +230,24 @@ func (a *clipApp) renderTextEditorDialog(c *ui.Context) {
 					a.activatePanelForInput()
 				}
 
-				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Margin(2, 0, 0, 0).Children(func() {
+				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(6).Margin(2, 0, 0, 0).Children(func() {
 					ui.Text(c, msgs.TextEditorHint()).Grow(1).Shrink(1).
-						FontSize(11.5).TextColor(t.TextMuted).SingleLine()
+						FontSize(11).TextColor(t.TextMuted).SingleLine()
 
-					cancelBtn := ui.ButtonBase(c.Key("text-editor-cancel")).Height(pillHeight).Padding(0, 12).Radius(radiusGroup).Label(msgs.DialogCancel())
-					cancelBtn.Background(surfaceBg(t, cancelBtn.Hovered())).Border(1, t.Border.Alpha(0.7)).Transition(colorTransition).
+					cancelBtn := ui.ButtonBase(c.Key("text-editor-cancel")).Height(28).Padding(0, 11).Radius(radiusGroup).Label(msgs.DialogCancel())
+					cancelBg := ui.Transparent
+					if cancelBtn.Hovered() {
+						cancelBg = t.SurfaceHover
+					}
+					cancelBtn.Background(cancelBg).Border(1, t.Border.Alpha(0.7)).Transition(colorTransition).
 						OnClick(func() {
 							a.closeTextEditor()
 						}).
 						Children(func() {
-							ui.Text(c, msgs.DialogCancel()).FontSize(13).FontWeight(500).TextColor(t.Text)
+							ui.Text(c, msgs.DialogCancel()).FontSize(12.5).FontWeight(500).TextColor(t.TextMuted)
 						})
 
-					saveBtn := ui.ButtonBase(c.Key("text-editor-save")).Height(pillHeight).Padding(0, 14).Radius(radiusGroup).Label(msgs.TextEditorSave())
+					saveBtn := ui.ButtonBase(c.Key("text-editor-save")).Height(28).Padding(0, 13).Radius(radiusGroup).Label(msgs.TextEditorSave())
 					sBg := t.Accent
 					if saveBtn.Hovered() {
 						sBg = t.AccentHover
@@ -281,7 +257,7 @@ func (a *clipApp) renderTextEditorDialog(c *ui.Context) {
 							a.saveTextEditor()
 						}).
 						Children(func() {
-							ui.Text(c, msgs.TextEditorSave()).FontSize(13).FontWeight(500).TextColor(t.AccentText)
+							ui.Text(c, msgs.TextEditorSave()).FontSize(12.5).FontWeight(500).TextColor(t.AccentText)
 						})
 				})
 			})

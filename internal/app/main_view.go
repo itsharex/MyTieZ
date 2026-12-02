@@ -112,6 +112,7 @@ func (a *clipApp) view(c *ui.Context) {
 		a.resetSettings()
 	}
 	a.renderTextEditorDialog(c)
+	a.flushPendingToast(c)
 }
 
 func (a *clipApp) mainView(c *ui.Context) {
@@ -164,9 +165,6 @@ func (a *clipApp) mainView(c *ui.Context) {
 				ui.Text(c, "MyTieZ").FontSize(18).Bold().TextColor(t.Text)
 				ui.Box(c).Grow(1)
 
-				a.renderHeaderIconBtn(c, iconPlus, msgs.HeaderNewSnippet(), false, false, func() {
-					a.openNewSnippetEditor()
-				})
 				a.renderHeaderIconBtn(c, iconPin, msgs.HeaderPin(), a.winPinned, false, func() {
 					a.toggleWindowPin()
 				})
@@ -328,8 +326,6 @@ func (a *clipApp) mainView(c *ui.Context) {
 			a.renderScrollTopButton(c, t)
 		})
 
-		a.flushPendingToast(c)
-
 		a.renderSearchTagPopover(c, t)
 	})
 }
@@ -342,7 +338,7 @@ func (a *clipApp) flushPendingToast(c *ui.Context) {
 	t := c.Theme()
 	sa := shadowAlpha(t, 0.12, 0.32)
 	ui.ToastViewportBase(c, func(viewport ui.Element, toasts []ui.Toast) {
-		viewport.Top(52).Justify(ui.Start).AlignItems(ui.Center).Gap(6)
+		viewport.Top(52).Justify(ui.Start).AlignItems(ui.Center).Gap(6).ZIndex(1000)
 		maxW := max(240, a.panelWidth()-48)
 		for _, ts := range toasts {
 			p := ui.ToastBase(c, ts)

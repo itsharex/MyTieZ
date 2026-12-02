@@ -3022,16 +3022,6 @@ func (msgs Messages) SettingsSeqPasteResetA11y() string {
 	return Catalog.Format(msgs.locale, "settingsSeqPasteResetA11y", nil)
 }
 
-// HeaderNewSnippet says "新建文本片段"
-// in the language the app shows.
-func HeaderNewSnippet() string { return In(i18n.Locale()).HeaderNewSnippet() }
-
-// HeaderNewSnippet says "新建文本片段"
-// in the language of msgs.
-func (msgs Messages) HeaderNewSnippet() string {
-	return Catalog.Format(msgs.locale, "headerNewSnippet", nil)
-}
-
 // CardMenuSaveImage says "另存为图片"
 // in the language the app shows.
 func CardMenuSaveImage() string { return In(i18n.Locale()).CardMenuSaveImage() }
@@ -3112,16 +3102,6 @@ func (msgs Messages) CardMenuEditContent() string {
 	return Catalog.Format(msgs.locale, "cardMenuEditContent", nil)
 }
 
-// CardMenuNewSnippet says "新建文本片段"
-// in the language the app shows.
-func CardMenuNewSnippet() string { return In(i18n.Locale()).CardMenuNewSnippet() }
-
-// CardMenuNewSnippet says "新建文本片段"
-// in the language of msgs.
-func (msgs Messages) CardMenuNewSnippet() string {
-	return Catalog.Format(msgs.locale, "cardMenuNewSnippet", nil)
-}
-
 // TextEditorEditTitle says "编辑内容"
 // in the language the app shows.
 func TextEditorEditTitle() string { return In(i18n.Locale()).TextEditorEditTitle() }
@@ -3130,16 +3110,6 @@ func TextEditorEditTitle() string { return In(i18n.Locale()).TextEditorEditTitle
 // in the language of msgs.
 func (msgs Messages) TextEditorEditTitle() string {
 	return Catalog.Format(msgs.locale, "textEditorEditTitle", nil)
-}
-
-// TextEditorNewTitle says "新建文本片段"
-// in the language the app shows.
-func TextEditorNewTitle() string { return In(i18n.Locale()).TextEditorNewTitle() }
-
-// TextEditorNewTitle says "新建文本片段"
-// in the language of msgs.
-func (msgs Messages) TextEditorNewTitle() string {
-	return Catalog.Format(msgs.locale, "textEditorNewTitle", nil)
 }
 
 // TextEditorPlaceholder says "输入或修改文本内容..."

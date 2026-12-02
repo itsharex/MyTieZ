@@ -186,18 +186,6 @@ var cardContextMenuActions = []cardMenuAction{
 		},
 	},
 	{
-		id: "new_snippet",
-		visible: func(_ *clipApp, _ store.ClipItem) bool {
-			return true
-		},
-		build: func(a *clipApp, _ *ui.Context, msgs locales.Messages, _ store.ClipItem, m *ui.Menu) {
-			title := msgs.CardMenuNewSnippet()
-			if styleCardMenuItem(m.Item(title).ID("card-menu:new-snippet"), title, "").Chosen() {
-				a.openNewSnippetEditor()
-			}
-		},
-	},
-	{
 		id:              "delete",
 		separatorBefore: true,
 		visible: func(_ *clipApp, _ store.ClipItem) bool {

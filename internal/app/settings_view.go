@@ -171,13 +171,13 @@ func (a *clipApp) settingsView(c *ui.Context) {
 					}, 0)
 				})
 			}
-			topPad := float32(14)
+			topPad := float32(12)
 			if searching && a.settingsSearchOpen {
 				// 仅在展示搜索结果时为顶部悬浮栏预留空间；刚打开搜索栏时不挤压下方卡片
 				topPad = 12 + searchBoxHeight + 10
 			}
 			scroll.Children(func() {
-				ui.Column(c).FillWidth().Padding(topPad, 16, 18, 16).Gap(7).Children(func() {
+				ui.Column(c).FillWidth().Padding(topPad, 16, 10, 16).Gap(7).Children(func() {
 					matchedGroups := 0
 					for _, g := range groups {
 						group := g
@@ -333,9 +333,9 @@ func (a *clipApp) renderSettingsSearchEmpty(c *ui.Context, msgs locales.Messages
 
 func (a *clipApp) renderSettingsFooter(c *ui.Context, msgs locales.Messages) {
 	t := c.Theme()
-	ui.Column(c).FillWidth().AlignItems(ui.Center).Padding(10, 0, 4, 0).Gap(12).Children(func() {
+	ui.Column(c).FillWidth().AlignItems(ui.Center).Padding(7, 0, 0, 0).Gap(10).Children(func() {
 		resetBg, resetBorder, resetText := t.Surface, t.Border, t.Text
-		resetBtn := ui.ButtonBase(c).Height(38).Padding(0, 18).Radius(radiusCard).Label(msgs.SettingsResetAll())
+		resetBtn := ui.ButtonBase(c).Height(36).Padding(0, 18).Radius(radiusCard).Label(msgs.SettingsResetAll())
 		if resetBtn.Hovered() {
 			resetBg = t.SurfaceHover
 			resetBorder = t.Border.Mix(t.TextMuted, 0.35)
@@ -354,7 +354,7 @@ func (a *clipApp) renderSettingsFooter(c *ui.Context, msgs locales.Messages) {
 				})
 			})
 
-		ui.Column(c).AlignItems(ui.Center).Gap(6).Children(func() {
+		ui.Column(c).AlignItems(ui.Center).Gap(5).Children(func() {
 			ui.Text(c, "MyTieZ v"+appVersion()).FontSize(13).TextColor(t.TextMuted)
 			a.renderUpdateControls(c, msgs)
 		})

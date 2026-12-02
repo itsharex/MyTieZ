@@ -68,7 +68,7 @@ func (a *clipApp) renderSettingsGroup(c *ui.Context, key, title string, icon *ui
 		Shadow(0, 2, 8, 0, ui.RGBA(0, 0, 0, sa)).
 		Children(func() {
 			p := ui.CollapsibleBase(c, expanded)
-			tr := p.Trigger.FillWidth().MinHeight(46).Padding(0, 14, 0, 12).Radius(radiusControl).
+			tr := p.Trigger.FillWidth().MinHeight(44).Padding(0, 14, 0, 12).Radius(radiusControl).
 				Justify(ui.SpaceBetween).AlignItems(ui.Center).Label(title)
 			if tr.Hovered() {
 				tr.Background(t.SurfaceHover)

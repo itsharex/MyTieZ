@@ -1623,7 +1623,7 @@ func TestReleaseHiddenMemoryPreservesWarmCaches(t *testing.T) {
 	a.appIcons.put("i1", &ui.Bitmap{})
 	a.richSpans = map[int64][]ui.Span{1: {{Text: "span"}}}
 
-	// Immediate hide release keeps warm caches intact instead of triggering an instantaneous 96 MB trim.
+	// Immediate hide release keeps warm caches intact instead of triggering an instantaneous 128 MB trim.
 	a.releaseHiddenMemory()
 	if a.thumbs.len() != warmThumbCacheLimit {
 		t.Fatalf("expected %d warm thumbnails preserved on hide, got %d", warmThumbCacheLimit, a.thumbs.len())
@@ -1632,7 +1632,7 @@ func TestReleaseHiddenMemoryPreservesWarmCaches(t *testing.T) {
 		t.Fatalf("expected icons and richSpans preserved on hide, got icons=%d spans=%d", a.appIcons.len(), len(a.richSpans))
 	}
 
-	// Clearing warm caches (invoked only if working set remains >96 MB after 5s FreeOSMemory) evicts them.
+	// Clearing warm caches (invoked only if total working set remains >128 MB after 5s FreeOSMemory) evicts them.
 	a.clearHiddenWarmCaches()
 	if a.thumbs.len() != 0 || a.appIcons.len() != 0 || len(a.richSpans) != 0 {
 		t.Fatalf("expected warm caches cleared, got thumbs=%d icons=%d spans=%d", a.thumbs.len(), a.appIcons.len(), len(a.richSpans))

@@ -42,20 +42,58 @@ func (s *Store) UpdateTags(id int64, tags []string) ([]string, error) {
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var curText, curHTML, curPreview string
-	if err := tx.QueryRow(`SELECT text_content, html_content, preview FROM clip_items WHERE id = ?`, id).Scan(&curText, &curHTML, &curPreview); err != nil {
-		return nil, err
+	wantSensitive := HasSensitiveTag(cleaned)
+	prefixLen := len(EncryptPrefix)
+	var needsRewrite int
+	if wantSensitive {
+		err = tx.QueryRow(
+			`SELECT CASE WHEN
+				(text_content != '' AND substr(text_content, 1, ?) != ?) OR
+				(html_content != '' AND substr(html_content, 1, ?) != ?) OR
+				(preview != '' AND substr(preview, 1, ?) != ?)
+			THEN 1 ELSE 0 END FROM clip_items WHERE id = ?`,
+			prefixLen, EncryptPrefix,
+			prefixLen, EncryptPrefix,
+			prefixLen, EncryptPrefix,
+			id,
+		).Scan(&needsRewrite)
+	} else {
+		err = tx.QueryRow(
+			`SELECT CASE WHEN
+				substr(text_content, 1, ?) = ? OR
+				substr(html_content, 1, ?) = ? OR
+				substr(preview, 1, ?) = ?
+			THEN 1 ELSE 0 END FROM clip_items WHERE id = ?`,
+			prefixLen, EncryptPrefix,
+			prefixLen, EncryptPrefix,
+			prefixLen, EncryptPrefix,
+			id,
+		).Scan(&needsRewrite)
 	}
-
-	nextText, nextHTML, nextPreview, err := encryptSensitiveFields(curText, curHTML, curPreview, HasSensitiveTag(cleaned))
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(
-		`UPDATE clip_items SET tags_json = ?, text_content = ?, html_content = ?, preview = ? WHERE id = ?`,
-		raw, nextText, nextHTML, nextPreview, id,
-	); err != nil {
-		return nil, err
+
+	if needsRewrite == 0 {
+		if _, err := tx.Exec(`UPDATE clip_items SET tags_json = ? WHERE id = ?`, raw, id); err != nil {
+			return nil, err
+		}
+	} else {
+		var curText, curHTML, curPreview string
+		if err := tx.QueryRow(`SELECT text_content, html_content, preview FROM clip_items WHERE id = ?`, id).Scan(&curText, &curHTML, &curPreview); err != nil {
+			return nil, err
+		}
+
+		nextText, nextHTML, nextPreview, err := encryptSensitiveFields(curText, curHTML, curPreview, wantSensitive)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := tx.Exec(
+			`UPDATE clip_items SET tags_json = ?, text_content = ?, html_content = ?, preview = ? WHERE id = ?`,
+			raw, nextText, nextHTML, nextPreview, id,
+		); err != nil {
+			return nil, err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, err

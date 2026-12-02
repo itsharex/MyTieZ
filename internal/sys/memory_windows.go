@@ -28,11 +28,17 @@ type processMemoryCounters struct {
 }
 
 const (
-	// MemoryTrimThresholdBytes is the working set size threshold (96 MB) below which
-	// the process leaves caches and physical pages untouched.
-	MemoryTrimThresholdBytes = 96 << 20
-	memorySoftMinBytes       = 24 << 20
-	memorySoftMaxBytes       = 48 << 20
+	// MemoryTrimThresholdBytes is the total working set size threshold (128 MB)
+	// below which the 5s hidden-panel release leaves caches and physical pages untouched.
+	MemoryTrimThresholdBytes = 128 << 20
+	// Active/short-hide trim keeps a 48-80 MB soft working set target so hot code,
+	// shared system DLLs, and GPU/font pages stay resident without page-fault thrash.
+	memoryActiveSoftMinBytes = 48 << 20
+	memoryActiveSoftMaxBytes = 80 << 20
+	// Idle-unload trim (after 1m hidden) uses a 32-64 MB soft working set target
+	// aligned with the unloaded process's natural total working set.
+	memoryIdleSoftMinBytes = 32 << 20
+	memoryIdleSoftMaxBytes = 64 << 20
 )
 
 // WorkingSetBytes returns the current physical working set size of the process in bytes.
@@ -50,19 +56,19 @@ func WorkingSetBytes() uintptr {
 	return pmc.workingSetSize
 }
 
-// TrimMemory gently trims excess physical pages when the working set exceeds 96 MB,
-// keeping a 24-48 MB soft working set target to avoid aggressive page-out thrashing.
+// TrimMemory gently trims excess physical pages when the total working set exceeds 128 MB,
+// keeping a 48-80 MB soft working set target to avoid aggressive page-out thrashing.
 func TrimMemory() bool {
-	return trimWorkingSetAbove(MemoryTrimThresholdBytes)
+	return trimWorkingSetAbove(MemoryTrimThresholdBytes, memoryActiveSoftMinBytes, memoryActiveSoftMaxBytes)
 }
 
 // TrimIdleMemory trims excess physical pages when the app has been hidden and
-// unloaded for an idle period, using the 48 MB soft ceiling as threshold.
+// unloaded for an idle period, using the 64 MB idle soft ceiling as threshold.
 func TrimIdleMemory() bool {
-	return trimWorkingSetAbove(memorySoftMaxBytes)
+	return trimWorkingSetAbove(memoryIdleSoftMaxBytes, memoryIdleSoftMinBytes, memoryIdleSoftMaxBytes)
 }
 
-func trimWorkingSetAbove(threshold uintptr) bool {
+func trimWorkingSetAbove(threshold, softMin, softMax uintptr) bool {
 	proc, _, _ := procGetCurrentProcess.Call()
 	if proc == 0 {
 		return false
@@ -73,6 +79,6 @@ func trimWorkingSetAbove(threshold uintptr) bool {
 	if ok == 0 || pmc.workingSetSize <= threshold {
 		return false
 	}
-	_, _, _ = procSetProcessWorkingSet.Call(proc, memorySoftMinBytes, memorySoftMaxBytes)
+	_, _, _ = procSetProcessWorkingSet.Call(proc, softMin, softMax)
 	return true
 }

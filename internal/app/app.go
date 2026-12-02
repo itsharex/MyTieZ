@@ -264,7 +264,7 @@ func (a *clipApp) releaseHiddenHeapForGen(gen uint64) {
 
 // releaseHiddenHeap returns idle Go heap spans to the OS after the panel stays
 // hidden briefly (heapReleaseDelay), without clearing warm bitmaps so D3D11
-// textures stay reusable. Only if working set still exceeds 96 MB after
+// textures stay reusable. Only if total working set still exceeds 128 MB after
 // FreeOSMemory does it shrink SQLite, trim OS working set, and clear warm caches.
 func (a *clipApp) releaseHiddenHeap() {
 	a.stopHeapReleaseTimer()
@@ -311,13 +311,15 @@ func (a *clipApp) clearHiddenWarmCaches() {
 
 // releaseImagePasteMemory returns transient full-resolution image decode
 // buffers to the OS immediately after writing an image to the clipboard,
-// including when the window is pinned or in click-copy-only mode.
+// including when the window is pinned or in click-copy-only mode. OS working
+// set trimming only runs if total working set still exceeds the 128 MB active
+// threshold so foreground/warm pages are not paged out unnecessarily.
 func (a *clipApp) releaseImagePasteMemory() {
 	if a.memTrimming.CompareAndSwap(false, true) {
 		go func() {
 			defer a.memTrimming.Store(false)
 			debug.FreeOSMemory()
-			sys.TrimIdleMemory()
+			sys.TrimMemory()
 		}()
 	}
 }
@@ -389,7 +391,7 @@ func (a *clipApp) unloadHiddenIdleState() {
 }
 
 // releaseHiddenMemory prunes ephemeral hidden-panel state on hide while keeping
-// up to warmThumbCacheLimit (4) recently viewed thumbnails intact. Over-96 MB
+// up to warmThumbCacheLimit (4) recently viewed thumbnails intact. Over-128 MB
 // trimming is deferred to releaseHiddenHeap() (5s) so transient spikes do not
 // immediately evict warm caches or thrash OS working set pages.
 func (a *clipApp) releaseHiddenMemory() {

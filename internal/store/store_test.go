@@ -680,6 +680,18 @@ func TestSensitiveEncryptionLifecycle(t *testing.T) {
 		t.Fatalf("expected re-encrypted fields after adding sensitive tag, got text=%q", rawText)
 	}
 
+	// Updating non-sensitive tags on an already-sensitive row should not rewrite encrypted columns.
+	prevRawText, prevRawHTML, prevRawPreview := rawText, rawHTML, rawPreview
+	if _, err := st.UpdateTags(it.ID, []string{"work", "pinned-note", SensitiveTag}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.db.QueryRow(`SELECT text_content, html_content, preview FROM clip_items WHERE id = ?`, it.ID).Scan(&rawText, &rawHTML, &rawPreview); err != nil {
+		t.Fatal(err)
+	}
+	if rawText != prevRawText || rawHTML != prevRawHTML || rawPreview != prevRawPreview {
+		t.Fatal("expected already-encrypted columns to stay untouched when updating non-sensitive tags")
+	}
+
 	// Simulate legacy plaintext sensitive row and verify OpenStore aligns it.
 	legacy, err := st.SaveText("legacy-secret-1234", SaveOptions{Tags: []string{"normal"}})
 	if err != nil {
@@ -705,6 +717,41 @@ func TestSensitiveEncryptionLifecycle(t *testing.T) {
 	aligned, err := st2.GetByID(legacy.ID)
 	if err != nil || aligned.Text != "legacy-secret-1234" {
 		t.Fatalf("expected aligned item decrypted on read, got %+v err=%v", aligned, err)
+	}
+}
+
+func TestUpdateTagsNonSensitiveFastPathAndMissingID(t *testing.T) {
+	st, err := OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	largeText := strings.Repeat("hello-world-", 1024)
+	largeHTML := "<p>" + strings.Repeat("rich-content-", 1024) + "</p>"
+	it, err := st.SaveText(largeText, SaveOptions{HTML: largeHTML, Tags: []string{"alpha"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tags, err := st.UpdateTags(it.ID, []string{"alpha", "beta"})
+	if err != nil {
+		t.Fatalf("UpdateTags normal item: %v", err)
+	}
+	if !slices.Equal(tags, []string{"alpha", "beta"}) {
+		t.Fatalf("unexpected tags: %v", tags)
+	}
+
+	got, err := st.GetByID(it.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Text != largeText || got.HTML != largeHTML || !slices.Equal(got.Tags, []string{"alpha", "beta"}) {
+		t.Fatalf("expected content preserved and tags updated, got tags=%v len(text)=%d len(html)=%d", got.Tags, len(got.Text), len(got.HTML))
+	}
+
+	if _, err := st.UpdateTags(999999, []string{"missing"}); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("expected sql.ErrNoRows for missing ID, got %v", err)
 	}
 }
 

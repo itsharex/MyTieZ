@@ -185,7 +185,7 @@
   "settingsFontPickerA11y": "Select interface font",
   "settingsCompactMode": "Compact Cards",
   "settingsShowAllCardActions": "Show All Card Actions",
-  "settingsShowAllCardActionsDesc": "Show open, plain-text paste, and tag buttons on cards; when off, only pin and delete remain (other actions stay in the context menu)",
+  "settingsShowAllCardActionsDesc": "Show open and tag buttons on cards; when off, only pin, delete, and rich-text plain paste remain (other actions stay in the context menu)",
   "settingsHideCardActions": "Show Actions on Hover",
   "settingsShowSourceIcon": "Show Source App Icon",
 

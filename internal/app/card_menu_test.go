@@ -131,7 +131,7 @@ func TestUnifiedContextMenuAcrossAllCardKinds(t *testing.T) {
 	a.reload()
 
 	tt := ui.NewTester(a.view, panelWidth, 1200)
-	baseMenu := []string{msgs.CardActionOpen(), msgs.CardMenuEditTags(), msgs.CardActionPin(), "-", msgs.CardActionDelete()}
+	baseMenu := []string{msgs.CardActionOpen(), msgs.CardMenuEditTags(), msgs.CardActionPin(), msgs.CardMenuMultiSelect(), "-", msgs.CardActionDelete()}
 
 	for _, tc := range []struct {
 		find string
@@ -140,8 +140,8 @@ func TestUnifiedContextMenuAcrossAllCardKinds(t *testing.T) {
 		{"plain text card", baseMenu},
 		{"https://example.com/docs", baseMenu},
 		{"func main() {\n\tfmt.Println(1)\n}", baseMenu},
-		{"rich card", []string{msgs.CardActionOpen(), msgs.RichMenuPastePlain(), msgs.CardMenuEditTags(), msgs.CardActionPin(), "-", msgs.CardActionDelete()}},
-		{"single-doc.txt", []string{msgs.CardActionOpen(), msgs.FileMenuShowInFolder(), msgs.CardMenuEditTags(), msgs.CardActionPin(), "-", msgs.CardActionDelete()}},
+		{"rich card", []string{msgs.CardActionOpen(), msgs.RichMenuPastePlain(), msgs.CardMenuEditTags(), msgs.CardActionPin(), msgs.CardMenuMultiSelect(), "-", msgs.CardActionDelete()}},
+		{"single-doc.txt", []string{msgs.CardActionOpen(), msgs.FileMenuShowInFolder(), msgs.CardMenuEditTags(), msgs.CardActionPin(), msgs.CardMenuMultiSelect(), "-", msgs.CardActionDelete()}},
 		{"multi-a.txt", baseMenu},
 	} {
 		rect, ok := tt.Find(tc.find)
@@ -379,10 +379,19 @@ func TestShowAllCardActionsAndRichActionAlignment(t *testing.T) {
 	}
 	tt.Advance(250 * time.Millisecond)
 
-	for _, unexpected := range []string{msgs.CardActionOpen(), msgs.CardActionTag(), msgs.RichMenuPastePlain()} {
+	for _, unexpected := range []string{msgs.CardActionOpen(), msgs.CardActionTag()} {
 		if _, ok := tt.AccessByRole(ui.RoleButton, unexpected); ok {
 			t.Fatalf("expected button %q hidden when ShowAllCardActions=false", unexpected)
 		}
+	}
+	if _, ok := tt.AccessByRole(ui.RoleButton, msgs.RichMenuPastePlain()); !ok {
+		t.Fatalf("expected rich-text plain paste button visible when ShowAllCardActions=false")
+	}
+	if err := tt.Click(msgs.RichMenuPastePlain()); err != nil {
+		t.Fatalf("click rich-text plain paste button when ShowAllCardActions=false: %v", err)
+	}
+	if len(*writes) != 2 || !(*writes)[1].plainText || (*writes)[1].item.Text != "rich row" {
+		t.Fatalf("expected plain paste triggered when ShowAllCardActions=false, writes=%+v", *writes)
 	}
 	if _, ok := tt.AccessByRole(ui.RoleButton, msgs.CardActionPin()); !ok {
 		t.Fatalf("expected Pin button visible when ShowAllCardActions=false")
@@ -390,7 +399,7 @@ func TestShowAllCardActionsAndRichActionAlignment(t *testing.T) {
 
 	richRect, _ := tt.Find("rich row")
 	tt.RightClickAt(richRect.X+16, richRect.Y+richRect.H/2)
-	wantRich := []string{msgs.CardActionOpen(), msgs.RichMenuPastePlain(), msgs.CardMenuEditTags(), msgs.CardActionPin(), "-", msgs.CardActionDelete()}
+	wantRich := []string{msgs.CardActionOpen(), msgs.RichMenuPastePlain(), msgs.CardMenuEditTags(), msgs.CardActionPin(), msgs.CardMenuMultiSelect(), "-", msgs.CardActionDelete()}
 	if got := tt.Menu(); !slices.Equal(got, wantRich) {
 		t.Fatalf("expected full context menu %q, got %q", wantRich, got)
 	}
@@ -589,7 +598,7 @@ func TestContextMenuDismissedOnHidePanelAndReopens(t *testing.T) {
 
 	// Right-clicking again after re-show must still open the menu normally.
 	tt.RightClickAt(rect.X+16, rect.Y+rect.H/2)
-	want := []string{msgs.CardActionOpen(), msgs.CardMenuEditTags(), msgs.CardActionPin(), "-", msgs.CardActionDelete()}
+	want := []string{msgs.CardActionOpen(), msgs.CardMenuEditTags(), msgs.CardActionPin(), msgs.CardMenuMultiSelect(), "-", msgs.CardActionDelete()}
 	if got := tt.Menu(); !slices.Equal(got, want) {
 		t.Fatalf("expected context menu %q to reopen normally, got %q", want, got)
 	}

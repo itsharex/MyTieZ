@@ -504,16 +504,16 @@ func (a *clipApp) renderCard(row ui.ListRow, item store.ClipItem, items []store.
 				}
 
 				if !a.settings.HideCardActions || hovered || fileMenuOpen {
-					if showAllActions {
-						if item.Kind == store.KindRichText {
-							plainLabel := msgs.RichMenuPastePlain()
-							if a.settings.ClickCopyOnly {
-								plainLabel = msgs.RichMenuCopyPlain()
-							}
-							a.renderCardActionBtn(c, iconPlainPaste, plainLabel, false, func() {
-								a.pasteItem(item, true)
-							})
+					if item.Kind == store.KindRichText {
+						plainLabel := msgs.RichMenuPastePlain()
+						if a.settings.ClickCopyOnly {
+							plainLabel = msgs.RichMenuCopyPlain()
 						}
+						a.renderCardActionBtn(c, iconPlainPaste, plainLabel, false, func() {
+							a.pasteItem(item, true)
+						})
+					}
+					if showAllActions {
 						if isMultiFile {
 							a.renderFileOpenMenuBtn(c, item, fileMenuOpen)
 						} else {

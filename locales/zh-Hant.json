@@ -185,7 +185,7 @@
   "settingsFontPickerA11y": "選擇介面字型",
   "settingsCompactMode": "緊湊卡片模式",
   "settingsShowAllCardActions": "顯示全部卡片操作",
-  "settingsShowAllCardActionsDesc": "開啟後顯示開啟、純文字貼上、標籤等全部快捷按鈕；關閉後僅保留釘選與刪除，其餘操作仍可透過右鍵選單使用",
+  "settingsShowAllCardActionsDesc": "開啟後顯示開啟、標籤等全部快捷按鈕；關閉後僅保留釘選、刪除及富文字純文字貼上，其餘操作仍可透過右鍵選單使用",
   "settingsHideCardActions": "懸停顯示卡片操作",
   "settingsShowSourceIcon": "顯示來源應用圖示",
 

@@ -147,12 +147,19 @@ func (a *clipApp) setElevatedAutoStart(on bool) {
 		}
 		a.settings.ElevatedAutoStart = on
 		if on {
-			if a.settings.AutoStart || (mygo.App.IsReady() && openAtLoginFn()) {
+			if a.settings.AutoStart || (appIsReadyFn() && openAtLoginFn()) {
 				if stdErr := setOpenAtLoginFn(false); stdErr != nil {
 					log.Printf("disable standard open at login: %v", stdErr)
 				} else {
 					a.settings.AutoStart = false
 				}
+			} else {
+				a.settings.AutoStart = false
+			}
+		} else if a.settings.AutoStart {
+			if stdErr := setOpenAtLoginFn(false); stdErr != nil {
+				log.Printf("disable standard open at login: %v", stdErr)
+				a.setStatus(locales.SettingsAutostartErr(stdErr.Error()))
 			} else {
 				a.settings.AutoStart = false
 			}

@@ -120,3 +120,36 @@ func TestElevatedAutoStartMutualExclusionAndRollback(t *testing.T) {
 		t.Fatalf("expected both off after clicking Off, got elev=%v std=%v", a.settings.ElevatedAutoStart, a.settings.AutoStart)
 	}
 }
+
+func TestSetAutoStartModeOffClearsBothWhenCoexisting(t *testing.T) {
+	stdCalls, elevCalls, stdErr, _ := stubAutoStartHooks(t)
+
+	st, a := newTestAppWithStore(t)
+	a.settings.AutoStart = true
+	a.settings.ElevatedAutoStart = true
+
+	// Switching to Off while both standard and elevated flags are set clears both.
+	a.setAutoStartMode("off")
+	if a.settings.ElevatedAutoStart || a.settings.AutoStart {
+		t.Fatalf("expected both autostart modes disabled, got elev=%v std=%v", a.settings.ElevatedAutoStart, a.settings.AutoStart)
+	}
+	if len(*elevCalls) != 1 || (*elevCalls)[0] || len(*stdCalls) != 1 || (*stdCalls)[0] {
+		t.Fatalf("expected elev=[false] std=[false], got elev=%v std=%v", *elevCalls, *stdCalls)
+	}
+	if loaded, err := st.LoadSettings(); err != nil || loaded.ElevatedAutoStart || loaded.AutoStart {
+		t.Fatalf("expected persisted both off, err=%v cfg=%+v", err, loaded)
+	}
+
+	// If disabling the coexisting standard autostart fails, keep AutoStart=true and report status.
+	a.settings.AutoStart = true
+	a.settings.ElevatedAutoStart = true
+	*stdErr = errors.New("registry denied")
+	a.setAutoStartMode("off")
+	if a.settings.ElevatedAutoStart || !a.settings.AutoStart {
+		t.Fatalf("expected ElevatedAutoStart=false and AutoStart=true on std error, got elev=%v std=%v",
+			a.settings.ElevatedAutoStart, a.settings.AutoStart)
+	}
+	if a.pendingToast == "" {
+		t.Fatalf("expected error status toast when disabling coexisting standard autostart fails")
+	}
+}

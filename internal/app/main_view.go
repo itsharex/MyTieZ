@@ -115,7 +115,7 @@ func (a *clipApp) view(c *ui.Context) {
 
 func (a *clipApp) mainView(c *ui.Context) {
 	t := c.Theme()
-	var enterPressed, plainPastePressed bool
+	var enterPressed bool
 	if !a.hasBlockingModal() && !a.hasOpenFileMenu() {
 		if a.editingTagsID != 0 && c.Shortcut(0, ui.KeyEscape) {
 			a.editingTagsID = 0
@@ -145,14 +145,7 @@ func (a *clipApp) mainView(c *ui.Context) {
 			a.moveSelection(-1)
 		}
 		a.handleQuickPasteShortcut(c)
-		if a.editingTagsID == 0 {
-			if mods, key, _, ok := parsePanelShortcut(a.settings.PlainPasteShortcut); ok && c.Shortcut(mods, key) {
-				plainPastePressed = true
-			}
-		}
-		if !plainPastePressed {
-			enterPressed = c.Shortcut(0, ui.KeyEnter)
-		}
+		enterPressed = c.Shortcut(0, ui.KeyEnter)
 	}
 
 	msgs := locales.In(c.Locale())
@@ -324,9 +317,7 @@ func (a *clipApp) mainView(c *ui.Context) {
 				})
 			a.syncThumbWindow(items, firstVisible, lastVisible)
 
-			if plainPastePressed && !a.multiSelectMode {
-				a.pasteSelectedPlainText()
-			} else if (enterPressed || list.Submitted()) && !a.multiSelectMode {
+			if (enterPressed || list.Submitted()) && !a.multiSelectMode {
 				a.pasteSelected()
 			}
 			a.renderFloatingQueueOrMultiBar(c, t)

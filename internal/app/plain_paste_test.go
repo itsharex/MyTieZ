@@ -1,11 +1,9 @@
 package app
 
 import (
-	"strings"
 	"testing"
 
 	"mytiez/internal/store"
-	"mytiez/internal/sys"
 	"mytiez/locales"
 
 	"github.com/egoist/mygo/ui"
@@ -32,9 +30,6 @@ func TestRichTextContextMenuPlainPasteAndCopyOnly(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected %q in rich text context menu, menu=%q", msgs.RichMenuPastePlain(), tt.Menu())
 	}
-	if strings.Contains(plainInfo.Description, "Shift+Enter") {
-		t.Fatalf("did not expect plain paste item description to include shortcut hint, got %+v", plainInfo)
-	}
 	clickCenter(tt, plainInfo.Bounds)
 
 	if len(*writes) != 1 || !(*writes)[0].plainText || (*writes)[0].item.Text != richText {
@@ -55,81 +50,6 @@ func TestRichTextContextMenuPlainPasteAndCopyOnly(t *testing.T) {
 	clickCenter(tt, copyPlainInfo.Bounds)
 	if len(*writes) != 2 || !(*writes)[1].plainText {
 		t.Fatalf("expected second plain-text copy write, got %+v", *writes)
-	}
-}
-
-func TestPlainPasteShortcutFocusedAndNoFocus(t *testing.T) {
-	writes := stubWriteClipItem(t)
-	a := newTestAppWithRichText(t, "Shortcut Rich", "<em>Shortcut Rich</em>")
-	tt := ui.NewTester(a.view, panelWidth, panelHeight)
-
-	// 1. Default Shift+Enter in focused mode.
-	tt.Key(ui.Shift, ui.KeyEnter)
-	if len(*writes) != 1 || !(*writes)[0].plainText {
-		t.Fatalf("expected Shift+Enter to trigger plain paste in focused mode, got %+v", *writes)
-	}
-
-	// 2. Customize shortcut to Alt+P and test both focused mode and no-focus routed key.
-	a.applyPlainPasteShortcut("Alt+P")
-	tt.Frame()
-	tt.Key(ui.Alt, ui.KeyP)
-	if len(*writes) != 2 || !(*writes)[1].plainText {
-		t.Fatalf("expected Alt+P to trigger plain paste in focused mode, got %+v", *writes)
-	}
-
-	a.applyRoutedKey(sys.RoutedKey{VK: 'P', Alt: true})
-	if len(*writes) != 3 || !(*writes)[2].plainText {
-		t.Fatalf("expected Alt+P to trigger plain paste in no-focus key router, got %+v", *writes)
-	}
-
-	// Disabled shortcut must not trigger plain paste.
-	a.applyPlainPasteShortcut("")
-	a.applyRoutedKey(sys.RoutedKey{VK: 'P', Alt: true})
-	if len(*writes) != 3 {
-		t.Fatalf("expected disabled shortcut not to paste, got %+v", *writes)
-	}
-}
-
-func TestPlainPasteShortcutRecordingAndValidation(t *testing.T) {
-	a := newTestAppWithRichText(t, "Record Test", "<i>Record Test</i>")
-	a.showSettings = true
-	a.expanded.clipboard = true
-	tt := ui.NewTester(a.view, panelWidth, 1200)
-
-	msgs := locales.In("zh-Hans")
-	if err := tt.Click(msgs.SettingsPlainPasteRecA11y()); err != nil {
-		t.Fatalf("click plain paste recorder: %v", err)
-	}
-	if !a.recordingHotkey || a.recordingTarget != recordTargetPlainPaste {
-		t.Fatalf("expected plain paste recording active, got recording=%v target=%q", a.recordingHotkey, a.recordingTarget)
-	}
-
-	// Shift+A (printable) must be rejected.
-	a.handleHotkeyInput(ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyA, Mods: ui.Shift})
-	if !a.recordingHotkey || a.settings.PlainPasteShortcut != "Shift+Enter" {
-		t.Fatalf("expected Shift+A rejected, recording=%v shortcut=%q", a.recordingHotkey, a.settings.PlainPasteShortcut)
-	}
-
-	// Ctrl+Enter must be accepted and persisted.
-	a.handleHotkeyInput(ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyEnter, Mods: ui.Ctrl})
-	if a.recordingHotkey || a.settings.PlainPasteShortcut != "Ctrl+Enter" {
-		t.Fatalf("expected Ctrl+Enter saved, recording=%v shortcut=%q", a.recordingHotkey, a.settings.PlainPasteShortcut)
-	}
-
-	// Re-enter recording and press Backspace to disable.
-	a.startPlainShortcutRecording()
-	a.handleHotkeyInput(ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyBackspace})
-	if a.recordingHotkey || a.settings.PlainPasteShortcut != "" {
-		t.Fatalf("expected Backspace to disable shortcut, recording=%v shortcut=%q", a.recordingHotkey, a.settings.PlainPasteShortcut)
-	}
-
-	// Reset button should restore default Shift+Enter.
-	tt.Frame()
-	if err := tt.Click(msgs.SettingsPlainPasteResetA11y()); err != nil {
-		t.Fatalf("click reset plain paste shortcut: %v", err)
-	}
-	if a.settings.PlainPasteShortcut != "Shift+Enter" {
-		t.Fatalf("expected reset to restore Shift+Enter, got %q", a.settings.PlainPasteShortcut)
 	}
 }
 
@@ -175,6 +95,25 @@ func TestGlobalPlainPasteHotkeyAndLatestItem(t *testing.T) {
 		t.Fatalf("expected conflicting Alt+V rejected, got %q", a.settings.GlobalPlainPasteHotkey)
 	}
 
+	// While sequential paste mode is off, Alt+Shift+V (default sequential hotkey)
+	// must NOT be treated as conflicting with global plain paste hotkey.
+	a.settings.SequentialPasteEnabled = false
+	a.startGlobalPlainHotkeyRecording()
+	a.handleHotkeyInput(ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyV, Mods: ui.Alt | ui.Shift})
+	if a.recordingHotkey || a.settings.GlobalPlainPasteHotkey != "Alt+Shift+V" {
+		t.Fatalf("expected Alt+Shift+V allowed when sequential mode is off, recording=%v got=%q", a.recordingHotkey, a.settings.GlobalPlainPasteHotkey)
+	}
+
+	// Once sequential paste mode is enabled, conflict with its active hotkey is rejected.
+	a.applyGlobalPlainPasteHotkey("")
+	a.settings.SequentialPasteEnabled = true
+	a.startGlobalPlainHotkeyRecording()
+	a.handleHotkeyInput(ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyV, Mods: ui.Alt | ui.Shift})
+	if a.settings.GlobalPlainPasteHotkey != "" {
+		t.Fatalf("expected Alt+Shift+V rejected while sequential mode is active, got %q", a.settings.GlobalPlainPasteHotkey)
+	}
+	a.settings.SequentialPasteEnabled = false
+
 	// Valid combo Ctrl+Shift+V succeeds, then Backspace disables it.
 	a.startGlobalPlainHotkeyRecording()
 	a.handleHotkeyInput(ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyV, Mods: ui.Ctrl | ui.Shift})
@@ -186,6 +125,31 @@ func TestGlobalPlainPasteHotkeyAndLatestItem(t *testing.T) {
 	if a.recordingHotkey || a.settings.GlobalPlainPasteHotkey != "" {
 		t.Fatalf("expected Backspace to clear global plain paste hotkey, got %q", a.settings.GlobalPlainPasteHotkey)
 	}
+
+	// Recording any hotkey suppresses global plain paste trigger.
+	beforeWrites := len(*writes)
+	a.recordingHotkey = true
+	a.pasteLatestPlainTextGlobal()
+	a.recordingHotkey = false
+	if len(*writes) != beforeWrites {
+		t.Fatalf("expected global plain paste ignored while recording hotkey")
+	}
+
+	// Selection is only used when panel is visible and list is not covered.
+	a.selected = 0
+	if !a.plainPasteUsesSelection(true) {
+		t.Fatalf("expected selection used when panel visible and list uncovered")
+	}
+	a.showSettings = true
+	if a.plainPasteUsesSelection(true) {
+		t.Fatalf("expected selection ignored while settings page is open")
+	}
+	a.showSettings = false
+	a.multiSelectMode = true
+	if a.plainPasteUsesSelection(true) {
+		t.Fatalf("expected selection ignored in multi-select mode")
+	}
+	a.multiSelectMode = false
 
 	// Verify settings UI renders with Auto paste method and global plain paste recorder.
 	a.showSettings = true

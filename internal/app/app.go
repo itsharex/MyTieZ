@@ -130,11 +130,10 @@ type clipApp struct {
 	copyRuleAppInput    string
 	copyRuleAppHandle   ui.Handle
 	recordingHotkey     bool
-	recordingTarget     string // "" | "global" | "plain_paste" | "global_plain_paste" | "seq_paste"
+	recordingTarget     string // "" | "global" | "global_plain_paste" | "seq_paste"
 	hotkeyFocusPending  bool
 	hotkeyMods          ui.Modifiers
 	hotkeyHandle        ui.Handle
-	plainShortcutHandle ui.Handle
 	globalPlainHandle   ui.Handle
 	seqHotkeyHandle     ui.Handle
 	pasteQueue          []int64
@@ -173,7 +172,6 @@ func newClipApp(st *store.Store, iconPNG []byte) *clipApp {
 		thumbs:          newBitmapCacheWithBudget(1, maxThumbCacheBytes),
 		appIcons:        newBitmapCacheWithBudget(2, maxAppIconCacheBytes),
 	}
-	a.syncPlainPasteShortcut()
 	return a
 }
 

@@ -327,7 +327,6 @@ func (a *clipApp) resetSettings() {
 	if a.panel != nil {
 		a.panel.SetSize(a.settings.WindowWidth, a.settings.WindowHeight)
 	}
-	a.syncPlainPasteShortcut()
 	a.syncGlobalPlainPasteHotkey()
 	a.clearPasteQueue()
 	a.exitMultiSelect()
@@ -350,14 +349,6 @@ func (a *clipApp) hydrateItem(item store.ClipItem) store.ClipItem {
 var writeClipItemFn = writeClipItem
 
 func (a *clipApp) pasteSelected() {
-	a.pasteSelectedWith(false)
-}
-
-func (a *clipApp) pasteSelectedPlainText() {
-	a.pasteSelectedWith(true)
-}
-
-func (a *clipApp) pasteSelectedWith(plainText bool) {
 	if len(a.items) == 0 {
 		return
 	}
@@ -365,7 +356,7 @@ func (a *clipApp) pasteSelectedWith(plainText bool) {
 	if idx < 0 || idx >= len(a.items) {
 		idx = 0
 	}
-	a.pasteItem(a.items[idx], plainText)
+	a.pasteItem(a.items[idx], false)
 }
 
 type pasteOptions struct {
@@ -374,9 +365,23 @@ type pasteOptions struct {
 	fromBackground bool
 }
 
+func (a *clipApp) plainPasteUsesSelection(panelVisible bool) bool {
+	if !panelVisible {
+		return false
+	}
+	if a.showSettings || a.editingTagsID != 0 || a.multiSelectMode ||
+		a.confirmClearOpen || a.confirmClearAllOpen || a.confirmResetOpen || a.backupDialogOpen {
+		return false
+	}
+	return a.selected >= 0 && a.selected < len(a.items)
+}
+
 func (a *clipApp) pasteLatestPlainTextGlobal() {
+	if a.recordingHotkey {
+		return
+	}
 	panelVisible := a.panel != nil && a.panel.IsVisible()
-	if panelVisible && a.selected >= 0 && a.selected < len(a.items) {
+	if a.plainPasteUsesSelection(panelVisible) {
 		a.pasteItemWithOptions(a.items[a.selected], pasteOptions{
 			plainText:  true,
 			forcePaste: true,
@@ -404,7 +409,7 @@ func (a *clipApp) pasteItem(raw store.ClipItem, plainText bool) {
 func (a *clipApp) pasteItemWithOptions(raw store.ClipItem, opts pasteOptions) {
 	plainText := opts.plainText
 	item := a.hydrateItem(raw)
-	if plainText && item.HTML != "" {
+	if plainText && item.HTML != "" && item.Text != "" {
 		a.ignoreHash = store.TextContentHash(item.Text, "")
 	} else {
 		a.ignoreHash = item.Hash
@@ -488,7 +493,7 @@ func writeClipItem(item store.ClipItem, plainText bool) error {
 	}
 	switch item.Kind {
 	case store.KindText, store.KindRichText, store.KindURL, store.KindCode:
-		if item.HTML != "" && !plainText {
+		if item.HTML != "" && (!plainText || item.Text == "") {
 			return mygo.Clipboard.Write(transfer.New(transfer.NewItem(
 				transfer.Bytes(transfer.Text, []byte(item.Text)),
 				transfer.Bytes(transfer.HTML, []byte(item.HTML)),

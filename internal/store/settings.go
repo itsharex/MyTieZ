@@ -27,7 +27,6 @@ type Settings struct {
 	DeleteAfterPaste         bool     `json:"delete_after_paste"`
 	PasteMethod              string        `json:"paste_method"`              // "auto" | "shift_insert" | "ctrl_v" | "game_mode"
 	QuickPasteModifier       string        `json:"quick_paste_modifier"`      // "none" | "alt" | "ctrl"
-	PlainPasteShortcut       string        `json:"plain_paste_shortcut"`      // e.g. "Shift+Enter" (panel-only)
 	GlobalPlainPasteHotkey   string        `json:"global_plain_paste_hotkey"` // e.g. "Ctrl+Shift+V" (global, ""=disabled)
 	SequentialPasteEnabled   bool          `json:"sequential_paste_enabled"`  // auto-enqueue newly copied items
 	SequentialPasteHotkey    string        `json:"sequential_paste_hotkey"`   // e.g. "Alt+Shift+V" (global when active)
@@ -74,9 +73,8 @@ func DefaultSettings() Settings {
 		ClickCopyOnly:       false,
 		MoveToTopOnPaste:    true,
 		DeleteAfterPaste:    false,
-		PasteMethod:         "auto",
+		PasteMethod:           "auto",
 		QuickPasteModifier:    "none",
-		PlainPasteShortcut:    "Shift+Enter",
 		SequentialPasteHotkey: "Alt+Shift+V",
 		PrivacyProtection:   true,
 		PrivacyKinds:        DefaultPrivacyKinds(),

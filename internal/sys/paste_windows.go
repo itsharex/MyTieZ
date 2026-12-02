@@ -97,7 +97,7 @@ func SendPasteWith(method, text string, isTextKind bool) error {
 
 	effective := method
 	if effective == "auto" {
-		effective = ResolveAutoPasteMethod(foregroundProcessName())
+		effective = ResolveAutoPasteMethod(foregroundWindowInfo())
 	}
 	if effective == "game_mode" && (!isTextKind || text == "") {
 		effective = "ctrl_v"
@@ -109,8 +109,8 @@ func SendPasteWith(method, text string, isTextKind bool) error {
 		shiftScan := scanCode(vkShift)
 		vScan := scanCode(vkV)
 		if err := sendInputs(
+			inputStruct{inputType: inputKeyboard, ki: keyboardInput{wVk: vkShift, wScan: shiftScan, dwFlags: keyeventfScancode}},
 			inputStruct{inputType: inputKeyboard, ki: keyboardInput{wScan: ctrlScan, dwFlags: keyeventfScancode}},
-			inputStruct{inputType: inputKeyboard, ki: keyboardInput{wScan: shiftScan, dwFlags: keyeventfScancode}},
 			inputStruct{inputType: inputKeyboard, ki: keyboardInput{wScan: vScan, dwFlags: keyeventfScancode}},
 		); err != nil {
 			return err
@@ -118,8 +118,8 @@ func SendPasteWith(method, text string, isTextKind bool) error {
 		time.Sleep(50 * time.Millisecond)
 		return sendInputs(
 			inputStruct{inputType: inputKeyboard, ki: keyboardInput{wScan: vScan, dwFlags: keyeventfScancode | keyeventfKeyUp}},
-			inputStruct{inputType: inputKeyboard, ki: keyboardInput{wScan: shiftScan, dwFlags: keyeventfScancode | keyeventfKeyUp}},
 			inputStruct{inputType: inputKeyboard, ki: keyboardInput{wScan: ctrlScan, dwFlags: keyeventfScancode | keyeventfKeyUp}},
+			inputStruct{inputType: inputKeyboard, ki: keyboardInput{wVk: vkShift, wScan: shiftScan, dwFlags: keyeventfScancode | keyeventfKeyUp}},
 		)
 
 	case "ctrl_v":
@@ -167,13 +167,19 @@ func SendPasteWith(method, text string, isTextKind bool) error {
 	}
 }
 
-func foregroundProcessName() string {
+func foregroundWindowInfo() (string, string) {
 	hwnd, _, _ := procGetForegroundWindow.Call()
 	if hwnd == 0 {
-		return ""
+		return "", ""
 	}
-	name, _ := resolveWindowProcess(hwnd, uint32(os.Getpid()), false)
-	return name
+	buf := make([]uint16, 256)
+	n, _, _ := procGetClassNameW.Call(hwnd, uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
+	className := ""
+	if n > 0 {
+		className = windows.UTF16ToString(buf[:n])
+	}
+	name, _ := resolveWindowProcess(hwnd, uint32(os.Getpid()), true)
+	return className, name
 }
 
 func sendGameModeText(text string, seq uint64) error {

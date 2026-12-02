@@ -33,9 +33,13 @@ func (a *clipApp) applyWinVOverride() {
 		if a.trayOpenItem != nil {
 			a.trayOpenItem.SetAccelerator("Win+V")
 		}
+		a.syncGlobalPlainPasteHotkey()
+		a.syncSequentialPasteHotkey()
 		return
 	}
 	sys.StopGlobalHotkeyHook()
+	a.syncGlobalPlainPasteHotkey()
+	a.syncSequentialPasteHotkey()
 	if a.settings.Hotkey != "" {
 		_ = a.switchHotkey(a.settings.Hotkey)
 	}

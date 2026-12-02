@@ -106,8 +106,28 @@ func (a *clipApp) renderSettingsSearchGroup(c *ui.Context, key, title string, ic
 		})
 }
 
-func (a *clipApp) renderPrivacySubgroup(c *ui.Context, key, title, desc string, expanded *bool, body func()) {
+func (a *clipApp) renderPrivacySubgroup(c *ui.Context, key, title, desc string, expanded *bool, forceExpanded bool, body func()) {
 	t := c.Theme()
+	if forceExpanded {
+		ui.Column(c.Key("privacy-search-sub-"+key)).FillWidth().Children(func() {
+			ui.Box(c).FillWidth().Height(1).Background(t.Border.Alpha(0.28))
+			ui.Row(c).FillWidth().MinHeight(36).Padding(0, 4).Gap(8).AlignItems(ui.Center).Children(func() {
+				ui.Box(c).Size(20, 20).Center().Radius(10).Border(1, t.Border.Alpha(0.75)).
+					Background(t.Background.Alpha(0.5)).
+					Children(func() {
+						ui.Icon(c, iconChevronRight).FontSize(12).TextColor(t.TextMuted).Rotate(90)
+					})
+				ui.Row(c).AlignItems(ui.Center).Gap(5).Children(func() {
+					ui.Text(c, title).FontSize(13).FontWeight(500).TextColor(t.Text).SingleLine()
+					if desc != "" {
+						a.renderHelpTooltip(c, desc)
+					}
+				})
+			})
+			ui.Column(c).FillWidth().Children(body)
+		})
+		return
+	}
 	ui.Column(c.Key("privacy-sub-"+key)).FillWidth().Children(func() {
 		ui.Box(c).FillWidth().Height(1).Background(t.Border.Alpha(0.28))
 		p := ui.CollapsibleBase(c, expanded)

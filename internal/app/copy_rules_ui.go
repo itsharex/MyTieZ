@@ -17,7 +17,7 @@ import (
 
 var openAppRuleDialogFn = mygo.Dialog.Open
 
-func (a *clipApp) renderCopyRulesSettings(c *ui.Context, msgs locales.Messages) {
+func (a *clipApp) renderCopyRulesSettings(c *ui.Context, msgs locales.Messages, forceExpand bool) {
 	t := c.Theme()
 	a.renderSwitchRow(c, msgs.SettingsCopyRules(), msgs.SettingsCopyRulesDesc(), &a.settings.CopyRulesEnabled, func(bool) {
 		a.persistSettings()
@@ -27,7 +27,7 @@ func (a *clipApp) renderCopyRulesSettings(c *ui.Context, msgs locales.Messages) 
 	}
 
 	ui.Column(c).FillWidth().Padding(0, 14, 6, 18).Children(func() {
-		a.renderPrivacySubgroup(c, "copy-apps", msgs.SettingsCopyAppRules(), msgs.SettingsCopyAppRulesDesc(), &a.expanded.copyRulesApps, func() {
+		a.renderPrivacySubgroup(c, "copy-apps", msgs.SettingsCopyAppRules(), msgs.SettingsCopyAppRulesDesc(), &a.expanded.copyRulesApps, forceExpand, func() {
 			ui.Column(c).FillWidth().Padding(2, 8, 8, 28).Gap(8).Children(func() {
 				// 手动输入进程名快速添加
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(6).Children(func() {
@@ -96,7 +96,7 @@ func (a *clipApp) renderCopyRulesSettings(c *ui.Context, msgs locales.Messages) 
 			})
 		})
 
-		a.renderPrivacySubgroup(c, "copy-cleanup", msgs.SettingsCopyCleanupRules(), msgs.SettingsCopyCleanupRulesDesc(), &a.expanded.copyRulesCleanup, func() {
+		a.renderPrivacySubgroup(c, "copy-cleanup", msgs.SettingsCopyCleanupRules(), msgs.SettingsCopyCleanupRulesDesc(), &a.expanded.copyRulesCleanup, forceExpand, func() {
 			ui.Column(c).FillWidth().Padding(2, 8, 8, 28).Gap(6).Children(func() {
 				rulesBox := ui.TextArea(c.Key("copy-cleanup-global"), &a.settings.CleanupRules).
 					FillWidth().Height(84).Padding(8, 10).Radius(radiusControl).

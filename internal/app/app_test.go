@@ -2061,4 +2061,133 @@ func TestSettingsSearchAndEscape(t *testing.T) {
 	}
 }
 
+func TestSettingsSearchClearAndEscapeAfterBlur(t *testing.T) {
+	msgs := locales.In("zh-Hans")
+	_, a := newTestAppWithStore(t)
+	a.showSettings = true
+	tt := ui.NewTester(a.view, panelWidth, panelHeight)
+	tt.SetLocale("zh-Hans")
+
+	// Open search and let input become focused.
+	if err := tt.Click(msgs.SettingsSearchLabel()); err != nil {
+		t.Fatalf("open search: %v", err)
+	}
+	tt.Frame()
+
+	// Filter to a switch and click it so focus leaves the search box.
+	a.settingsQuery = msgs.SettingsCompactMode()
+	tt.Frame()
+	if err := tt.Click(msgs.SettingsSwitchA11y(msgs.SettingsCompactMode())); err != nil {
+		t.Fatalf("click matched switch: %v", err)
+	}
+	tt.Frame()
+	if !a.settings.CompactMode || !a.settingsSearchOpen {
+		t.Fatalf("expected switch toggled and search bar kept open, compact=%v open=%v", a.settings.CompactMode, a.settingsSearchOpen)
+	}
+
+	// First Escape must clear the query and refocus the search box rather than closing it.
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	if a.settingsQuery != "" || !a.settingsSearchOpen {
+		t.Fatalf("expected first Escape after blur to clear query and keep search open, query=%q open=%v", a.settingsQuery, a.settingsSearchOpen)
+	}
+
+	// Empty state clear button also clears and keeps search open.
+	a.settingsQuery = "nonexistent-setting-xyz"
+	tt.Frame()
+	if err := tt.Click(msgs.SettingsSearchClear()); err != nil {
+		t.Fatalf("click empty state clear button: %v", err)
+	}
+	tt.Frame()
+	if a.settingsQuery != "" || !a.settingsSearchOpen {
+		t.Fatalf("expected clear button to reset query and keep search open, query=%q open=%v", a.settingsQuery, a.settingsSearchOpen)
+	}
+}
+
+func TestSettingsHotkeyRecordingCancelsWhenHiddenBySearchOrCollapse(t *testing.T) {
+	_, a := newTestAppWithStore(t)
+	a.showSettings = true
+	tt := ui.NewTester(a.view, panelWidth, panelHeight)
+	tt.SetLocale("zh-Hans")
+
+	// Start recording hotkey from search results.
+	if err := tt.Click("搜索设置"); err != nil {
+		t.Fatalf("open search: %v", err)
+	}
+	tt.Frame()
+	a.settingsQuery = "呼出快捷键"
+	tt.Frame()
+	if err := tt.Click("录制呼出快捷键"); err != nil {
+		t.Fatalf("start hotkey recording in search results: %v", err)
+	}
+	tt.Frame()
+	if !a.recordingHotkey {
+		t.Fatalf("expected recordingHotkey active")
+	}
+
+	// Filtering out the hotkey group cancels recording automatically instead of leaking state.
+	a.settingsQuery = "外观"
+	tt.Frame()
+	if a.recordingHotkey {
+		t.Fatalf("expected recordingHotkey canceled when recorder is filtered out by search")
+	}
+
+	// Starting recording in normal group then collapsing the group also cancels recording.
+	a.closeSettingsSearch()
+	a.expanded.shortcuts = true
+	tt.Advance(250 * time.Millisecond)
+	if err := tt.Click("录制呼出快捷键"); err != nil {
+		t.Fatalf("start hotkey recording in expanded group: %v", err)
+	}
+	tt.Frame()
+	if !a.recordingHotkey {
+		t.Fatalf("expected recordingHotkey active in group")
+	}
+	if err := tt.Click("快捷键"); err != nil {
+		t.Fatalf("collapse shortcuts group: %v", err)
+	}
+	tt.Advance(250 * time.Millisecond)
+	if a.recordingHotkey {
+		t.Fatalf("expected recordingHotkey canceled when shortcuts group collapsed")
+	}
+}
+
+func TestSettingsSearchExpandsPrivacyAndCopyRuleSubgroups(t *testing.T) {
+	msgs := locales.In("zh-Hans")
+	_, a := newTestAppWithStore(t)
+	a.showSettings = true
+	a.settings.PrivacyProtection = true
+	a.settings.CopyRulesEnabled = true
+	tt := ui.NewTester(a.view, panelWidth, panelHeight)
+	tt.SetLocale("zh-Hans")
+
+	// Searching masking/URL keywords surfaces privacy subgroup controls without mutating a.expanded.
+	a.settingsSearchOpen = true
+	a.settingsQuery = "掩码"
+	tt.Frame()
+	if !tt.HasText(msgs.SettingsMaskPrefix()) || !tt.HasText(msgs.SettingsPrivacyKinds()) {
+		t.Fatalf("expected privacy subgroups expanded in search mode, texts=%q", tt.Texts())
+	}
+	if a.expanded.privacy || a.expanded.privacyMasking || a.expanded.privacyKinds {
+		t.Fatalf("expected search expansion not to mutate a.expanded: %+v", a.expanded)
+	}
+
+	// Searching password manager surfaces copy rules subgroup controls without mutating a.expanded.
+	a.settingsQuery = "密码管理器"
+	tt.Frame()
+	if !tt.HasText(msgs.SettingsCopyAppPresetPwdMgr()) {
+		t.Fatalf("expected copy rules subgroup expanded in search mode, texts=%q", tt.Texts())
+	}
+	if a.expanded.copyRulesApps || a.expanded.copyRulesCleanup {
+		t.Fatalf("expected copy rules search not to mutate a.expanded: %+v", a.expanded)
+	}
+
+	// Searching terminal matches Shift+Insert paste method description.
+	a.settingsQuery = "终端"
+	tt.Frame()
+	if !tt.HasText(msgs.SettingsPasteMethod()) {
+		t.Fatalf("expected terminal keyword to match paste method, texts=%q", tt.Texts())
+	}
+}
+
 

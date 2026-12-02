@@ -55,19 +55,61 @@ var settingsFloatingSearchTransition = ui.ElementTransition{
 }
 
 func (a *clipApp) openSettingsSearch() {
+	a.cancelHotkeyRecording()
 	a.settingsSearchOpen = true
 	a.settingsSearchFocusPending = true
 	a.settingsSearchWasFocused = false
 	a.activatePanelForInput()
 }
 
+func (a *clipApp) clearSettingsSearch() {
+	a.cancelHotkeyRecording()
+	a.settingsQuery = ""
+	a.settingsScroll = ui.ScrollState{}
+	a.settingsSearchFocusPending = true
+	a.settingsSearchWasFocused = false
+	a.activatePanelForInput()
+}
+
 func (a *clipApp) closeSettingsSearch() {
+	a.cancelHotkeyRecording()
 	a.settingsSearchOpen = false
 	a.settingsSearchFocusPending = false
 	a.settingsSearchWasFocused = false
 	if a.settingsQuery != "" {
 		a.settingsQuery = ""
 		a.settingsScroll = ui.ScrollState{}
+	}
+}
+
+func (a *clipApp) activeHotkeyRecorderHandle() *ui.Handle {
+	switch a.recordingTarget {
+	case recordTargetGlobal:
+		return &a.hotkeyHandle
+	case recordTargetGlobalPlain:
+		return &a.globalPlainHandle
+	case recordTargetSeqPaste:
+		return &a.seqHotkeyHandle
+	default:
+		return nil
+	}
+}
+
+func (a *clipApp) syncHotkeyRecordingFocus(c *ui.Context) {
+	if !a.recordingHotkey || a.hotkeyFocusPending {
+		return
+	}
+	if h := a.activeHotkeyRecorderHandle(); h == nil || !h.Focused(c) {
+		a.cancelHotkeyRecording()
+	}
+}
+
+func (a *clipApp) cancelHotkeyRecordingIfUnmounted(c *ui.Context) {
+	if !a.recordingHotkey {
+		return
+	}
+	if h := a.activeHotkeyRecorderHandle(); h == nil || !c.Resolve(*h).Valid() {
+		a.cancelHotkeyRecording()
 	}
 }
 
@@ -121,6 +163,8 @@ func (a *clipApp) settingsView(c *ui.Context) {
 	t := c.Theme()
 	msgs := locales.In(c.Locale())
 
+	a.syncHotkeyRecordingFocus(c)
+
 	// 空搜索栏失焦（高亮边框消失）时在同一帧同步收起，且顶栏按钮同步取消高亮
 	if a.settingsSearchOpen && a.settingsSearchWasFocused && !a.settingsSearchFocusPending &&
 		strings.TrimSpace(a.settingsQuery) == "" &&
@@ -150,9 +194,9 @@ func (a *clipApp) settingsView(c *ui.Context) {
 		fade := seam.Animate("seam", b2f(scrolled), 140*time.Millisecond)
 		seam.Background(t.Border.Alpha(0.16 + 0.42*fade))
 
-		groups := a.buildSettingsGroups(c, msgs)
 		query := strings.TrimSpace(a.settingsQuery)
 		searching := query != ""
+		groups := a.buildSettingsGroups(c, msgs, searching)
 
 		ui.Box(c.Key("settings-body")).FillWidth().Grow(1).Clip().Children(func() {
 			scroll := ui.Scroll(c.Key("settings-scroll")).TrackScroll(&a.settingsScroll).Fill()
@@ -211,12 +255,15 @@ func (a *clipApp) settingsView(c *ui.Context) {
 						})
 					}
 
-					footerMatched := !searching || settingsMatchQuery(
-						query,
+					footerFields := []string{
 						msgs.SettingsResetAll(),
 						msgs.SettingsCheckUpdate(),
 						"reset update version 重置 恢复 更新 版本",
-					)
+					}
+					if a.settings.HideTrayIcon {
+						footerFields = append(footerFields, msgs.SettingsQuitApp(), "quit exit 退出")
+					}
+					footerMatched := !searching || settingsMatchQuery(query, footerFields...)
 
 					if searching && matchedGroups == 0 && !footerMatched {
 						a.renderSettingsSearchEmpty(c, msgs)
@@ -233,6 +280,8 @@ func (a *clipApp) settingsView(c *ui.Context) {
 				a.renderSettingsFloatingSearch(c, msgs)
 			}
 		})
+
+		a.cancelHotkeyRecordingIfUnmounted(c)
 
 		a.renderBackupDialog(c)
 	})
@@ -281,11 +330,7 @@ func (a *clipApp) renderSettingsFloatingSearch(c *ui.Context, msgs locales.Messa
 				if clr.Hovered() {
 					clr.Background(t.SurfaceHover)
 				}
-				clr.Transition(colorTransition).OnClick(func() {
-					a.settingsQuery = ""
-					a.settingsScroll = ui.ScrollState{}
-					a.settingsSearchFocusPending = true
-				}).Children(func() {
+				clr.Transition(colorTransition).OnClick(a.clearSettingsSearch).Children(func() {
 					ui.Icon(c, iconClear).FontSize(16).TextColor(t.TextMuted)
 				})
 			}
@@ -320,11 +365,7 @@ func (a *clipApp) renderSettingsSearchEmpty(c *ui.Context, msgs locales.Messages
 		ui.Text(c, msgs.SettingsSearchEmpty()).FontSize(13.5).TextColor(t.TextMuted)
 		clr := ui.ButtonBase(c).Height(pillHeight).Padding(0, 14).Radius(radiusGroup).Label(msgs.SettingsSearchClear())
 		clr.Background(surfaceBg(t, clr.Hovered())).Border(1, t.Border.Alpha(0.7)).Transition(colorTransition).
-			OnClick(func() {
-				a.settingsQuery = ""
-				a.settingsScroll = ui.ScrollState{}
-				a.settingsSearchFocusPending = true
-			}).
+			OnClick(a.clearSettingsSearch).
 			Children(func() {
 				ui.Text(c, msgs.SettingsSearchClear()).FontSize(12.5).FontWeight(500).TextColor(t.Text)
 			})
@@ -334,25 +375,49 @@ func (a *clipApp) renderSettingsSearchEmpty(c *ui.Context, msgs locales.Messages
 func (a *clipApp) renderSettingsFooter(c *ui.Context, msgs locales.Messages) {
 	t := c.Theme()
 	ui.Column(c).FillWidth().AlignItems(ui.Center).Padding(7, 0, 0, 0).Gap(10).Children(func() {
-		resetBg, resetBorder, resetText := t.Surface, t.Border, t.Text
-		resetBtn := ui.ButtonBase(c).Height(36).Padding(0, 18).Radius(radiusCard).Label(msgs.SettingsResetAll())
-		if resetBtn.Hovered() {
-			resetBg = t.SurfaceHover
-			resetBorder = t.Border.Mix(t.TextMuted, 0.35)
-		}
-		if resetBtn.Pressed() {
-			resetBtn.AnimatePose(ui.Pose{Scale: 0.96}, ui.Snappy)
-		} else {
-			resetBtn.AnimatePose(ui.Pose{}, ui.Snappy)
-		}
-		resetBtn.Background(resetBg).Border(1, resetBorder).Transition(colorTransition).
-			OnClick(func() { a.confirmResetOpen = true }).
-			Children(func() {
-				ui.Row(c).AlignItems(ui.Center).Gap(7).Children(func() {
-					ui.Icon(c, iconRotateCcw).FontSize(16).TextColor(resetText)
-					ui.Text(c, msgs.SettingsResetAll()).FontSize(14).TextColor(resetText)
+		ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
+			resetBg, resetBorder, resetText := t.Surface, t.Border, t.Text
+			resetBtn := ui.ButtonBase(c).Height(36).Padding(0, 18).Radius(radiusCard).Label(msgs.SettingsResetAll())
+			if resetBtn.Hovered() {
+				resetBg = t.SurfaceHover
+				resetBorder = t.Border.Mix(t.TextMuted, 0.35)
+			}
+			if resetBtn.Pressed() {
+				resetBtn.AnimatePose(ui.Pose{Scale: 0.96}, ui.Snappy)
+			} else {
+				resetBtn.AnimatePose(ui.Pose{}, ui.Snappy)
+			}
+			resetBtn.Background(resetBg).Border(1, resetBorder).Transition(colorTransition).
+				OnClick(func() { a.confirmResetOpen = true }).
+				Children(func() {
+					ui.Row(c).AlignItems(ui.Center).Gap(7).Children(func() {
+						ui.Icon(c, iconRotateCcw).FontSize(16).TextColor(resetText)
+						ui.Text(c, msgs.SettingsResetAll()).FontSize(14).TextColor(resetText)
+					})
 				})
-			})
+
+			if a.settings.HideTrayIcon {
+				quitBg, quitBorder, quitText := t.Surface, t.Border, t.Danger
+				quitBtn := ui.ButtonBase(c.Key("settings-quit-app")).Height(36).Padding(0, 16).Radius(radiusCard).Label(msgs.SettingsQuitApp())
+				if quitBtn.Hovered() {
+					quitBg = t.Surface.Mix(t.Danger, 0.12)
+					quitBorder = t.Danger.Alpha(0.75)
+				}
+				if quitBtn.Pressed() {
+					quitBtn.AnimatePose(ui.Pose{Scale: 0.96}, ui.Snappy)
+				} else {
+					quitBtn.AnimatePose(ui.Pose{}, ui.Snappy)
+				}
+				quitBtn.Background(quitBg).Border(1, quitBorder).Transition(colorTransition).
+					OnClick(a.quitApp).
+					Children(func() {
+						ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
+							ui.Icon(c, iconPower).FontSize(15).TextColor(quitText)
+							ui.Text(c, msgs.SettingsQuitApp()).FontSize(14).TextColor(quitText)
+						})
+					})
+			}
+		})
 
 		ui.Column(c).AlignItems(ui.Center).Gap(5).Children(func() {
 			ui.Text(c, "MyTieZ v"+appVersion()).FontSize(13).TextColor(t.TextMuted)

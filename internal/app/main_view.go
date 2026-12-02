@@ -94,8 +94,7 @@ func (a *clipApp) view(c *ui.Context) {
 					a.openSettingsSearch()
 				} else if c.Shortcut(0, ui.KeyEscape) {
 					if a.settingsQuery != "" {
-						a.settingsQuery = ""
-						a.settingsScroll = ui.ScrollState{}
+						a.clearSettingsSearch()
 					} else if a.settingsSearchOpen {
 						a.closeSettingsSearch()
 					} else {

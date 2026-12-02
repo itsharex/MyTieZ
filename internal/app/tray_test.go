@@ -1,6 +1,8 @@
 package app
 
 import (
+	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -191,5 +193,64 @@ func TestHideTrayIconIgnoredInDevMode(t *testing.T) {
 	if a.tray == nil || tray.destroyed != 0 || len(*created) != 1 {
 		t.Fatalf("expected tray kept alive in dev mode, tray=%v destroyed=%d created=%d",
 			a.tray != nil, tray.destroyed, len(*created))
+	}
+}
+
+func TestEnsureTrayErrorSetsStatus(t *testing.T) {
+	origReady := appIsReadyFn
+	origIsDev := isDevFn
+	origNewTray := newTrayFn
+	appIsReadyFn = func() bool { return true }
+	isDevFn = func() bool { return false }
+	newTrayFn = func(mygo.TrayOptions) (trayHandle, error) {
+		return nil, errors.New("shell tray unavailable")
+	}
+	t.Cleanup(func() {
+		appIsReadyFn = origReady
+		isDevFn = origIsDev
+		newTrayFn = origNewTray
+	})
+
+	_, a := newTestAppWithStore(t)
+	a.syncTray()
+	if a.tray != nil {
+		t.Fatalf("expected nil tray on creation error")
+	}
+	if !strings.Contains(a.pendingToast, "shell tray unavailable") {
+		t.Fatalf("expected tray creation error toast, got %q", a.pendingToast)
+	}
+}
+
+func TestSettingsFooterQuitButtonWhenTrayHidden(t *testing.T) {
+	quitCalls := 0
+	origQuit := appQuitFn
+	appQuitFn = func() { quitCalls++ }
+	t.Cleanup(func() { appQuitFn = origQuit })
+
+	msgs := locales.In("zh-Hans")
+	_, a := newTestAppWithStore(t)
+	a.showSettings = true
+	tt := ui.NewTester(a.view, panelWidth, panelHeight)
+	tt.SetLocale("zh-Hans")
+	tt.Frame()
+
+	// Hidden when tray icon is visible.
+	if tt.HasText(msgs.SettingsQuitApp()) {
+		t.Fatalf("did not expect quit button when tray icon is visible")
+	}
+
+	// Shown and searchable when HideTrayIcon is enabled.
+	a.settings.HideTrayIcon = true
+	a.settingsSearchOpen = true
+	a.settingsQuery = "退出"
+	tt.Frame()
+	if !tt.HasText(msgs.SettingsQuitApp()) {
+		t.Fatalf("expected quit button searchable when HideTrayIcon=true, texts=%q", tt.Texts())
+	}
+	if err := tt.Click(msgs.SettingsQuitApp()); err != nil {
+		t.Fatalf("click quit app button: %v", err)
+	}
+	if !a.quitting || quitCalls != 1 {
+		t.Fatalf("expected quitApp triggered once, quitting=%v quitCalls=%d", a.quitting, quitCalls)
 	}
 }

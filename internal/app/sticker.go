@@ -33,8 +33,8 @@ const (
 	stickerOpacityStep  = 0.05
 	stickerCascadeStep     = 24
 	stickerHUDDuration     = 900 * time.Millisecond
-	stickerToolbarFullW    = 156
-	stickerToolbarCompactW = 88
+	stickerToolbarFullW    = 220
+	stickerToolbarCompactW = 120
 )
 
 var (
@@ -190,6 +190,14 @@ func (a *clipApp) closeAllStickers() {
 		st.close()
 	}
 	a.stickers = nil
+}
+
+func (a *clipApp) invalidateStickers() {
+	for _, st := range a.stickers {
+		if st != nil && st.win != nil && !st.closed {
+			st.win.Invalidate()
+		}
+	}
 }
 
 func computeStickerInitialPos(w, h int, wa mygo.Rectangle, existingCount int) (int, int) {
@@ -654,25 +662,78 @@ func (st *stickerWindow) buildContextMenu(c *ui.Context, m *ui.Menu) {
 	}
 }
 
-func (st *stickerWindow) renderToolbarBtn(c *ui.Context, key string, icon *ui.SVG, label string, danger bool, onClick func()) {
+type stickerPalette struct {
+	pillBg        ui.Color
+	pillBorder    ui.Color
+	pillShadow    ui.Color
+	toastBg       ui.Color
+	fg            ui.Color
+	fgHover       ui.Color
+	btnHoverBg    ui.Color
+	dangerHoverBg ui.Color
+	dangerHoverFg ui.Color
+	windowBorder  ui.Color
+}
+
+func stickerColors(t *ui.Theme) stickerPalette {
+	if t != nil && t.Dark {
+		return stickerPalette{
+			pillBg:        ui.RGBA(28, 28, 32, 0.88),
+			pillBorder:    ui.RGBA(255, 255, 255, 0.16),
+			pillShadow:    ui.RGBA(0, 0, 0, 0.36),
+			toastBg:       ui.RGBA(28, 28, 32, 0.92),
+			fg:            t.Text.Alpha(0.90),
+			fgHover:       ui.RGB(255, 255, 255),
+			btnHoverBg:    ui.RGBA(255, 255, 255, 0.14),
+			dangerHoverBg: t.Danger.Alpha(0.88),
+			dangerHoverFg: ui.RGB(255, 255, 255),
+			windowBorder:  ui.RGBA(255, 255, 255, 0.22),
+		}
+	}
+	text := myTiezLightTheme.Text
+	danger := myTiezLightTheme.Danger
+	if t != nil {
+		text = t.Text
+		danger = t.Danger
+	}
+	return stickerPalette{
+		pillBg:        ui.RGBA(255, 255, 255, 0.92),
+		pillBorder:    ui.RGBA(24, 34, 53, 0.14),
+		pillShadow:    ui.RGBA(0, 0, 0, 0.12),
+		toastBg:       ui.RGBA(255, 255, 255, 0.95),
+		fg:            text.Alpha(0.86),
+		fgHover:       text,
+		btnHoverBg:    text.Alpha(0.09),
+		dangerHoverBg: danger.Alpha(0.90),
+		dangerHoverFg: ui.RGB(255, 255, 255),
+		windowBorder:  ui.RGBA(0, 0, 0, 0.24),
+	}
+}
+
+func (st *stickerWindow) renderToolbarBtn(c *ui.Context, pal stickerPalette, key string, icon *ui.SVG, label string, danger bool, onClick func()) {
 	btn := ui.ButtonBase(c.Key(key)).
-		Size(22, 22).Center().Radius(11).
-		Label(label).Tooltip(label)
+		Size(28, 28).Center().Radius(14).
+		Label(label)
+	if st.app != nil {
+		st.app.attachTooltip(c, btn, label)
+	} else {
+		btn.Tooltip(label)
+	}
 	bg := ui.Transparent
-	fg := ui.RGBA(255, 255, 255, 0.88)
+	fg := pal.fg
 	if btn.Hovered() {
 		if danger {
-			bg = ui.RGBA(220, 38, 38, 0.85)
-			fg = ui.RGB(255, 255, 255)
+			bg = pal.dangerHoverBg
+			fg = pal.dangerHoverFg
 		} else {
-			bg = ui.RGBA(255, 255, 255, 0.16)
-			fg = ui.RGB(255, 255, 255)
+			bg = pal.btnHoverBg
+			fg = pal.fgHover
 		}
 	}
 	btn.Background(bg).Transition(colorTransition).
 		OnClick(onClick).
 		Children(func() {
-			ui.Icon(c, icon).FontSize(12.5).TextColor(fg)
+			ui.Icon(c, icon).FontSize(15).TextColor(fg)
 		})
 }
 
@@ -684,6 +745,7 @@ func (st *stickerWindow) view(c *ui.Context) {
 		c.SetTheme(st.app.resolveTheme(c))
 	}
 	t := c.Theme()
+	pal := stickerColors(t)
 	msgs := locales.In(c.Locale())
 	c.Root().Background(ui.Transparent)
 
@@ -718,10 +780,7 @@ func (st *stickerWindow) view(c *ui.Context) {
 
 	root := ui.Box(c.Key("sticker-root")).Fill()
 	hovered := root.Hovered()
-	borderColor := ui.RGBA(0, 0, 0, 0.24)
-	if t.Dark {
-		borderColor = ui.RGBA(255, 255, 255, 0.22)
-	}
+	borderColor := pal.windowBorder
 	if hovered {
 		borderColor = t.Accent.Alpha(0.72)
 	}
@@ -745,61 +804,64 @@ func (st *stickerWindow) view(c *ui.Context) {
 			if hovered {
 				w := st.currentBounds().Width
 				ui.Row(c.Key("sticker-toolbar")).
-					Absolute().Top(6).Right(6).ZIndex(10).
-					Padding(3, 4).Gap(2).Radius(999).AlignItems(ui.Center).
-					Background(ui.RGBA(18, 18, 22, 0.78)).
-					Border(1, ui.RGBA(255, 255, 255, 0.14)).
+					Absolute().Top(8).Right(8).ZIndex(10).
+					Padding(4, 6).Gap(4).Radius(999).AlignItems(ui.Center).
+					Background(pal.pillBg).
+					Border(1, pal.pillBorder).
+					Shadow(0, 2, 8, 0, pal.pillShadow).
 					Children(func() {
 						if w >= stickerToolbarCompactW {
-							st.renderToolbarBtn(c, "sticker-btn-rotate", iconRotateCw, msgs.StickerRotateCW(), false, st.rotateCW)
-							st.renderToolbarBtn(c, "sticker-btn-flip", iconFlipHorizontal, msgs.StickerFlipH(), false, st.toggleFlipH)
+							st.renderToolbarBtn(c, pal, "sticker-btn-rotate", iconRotateCw, msgs.StickerRotateCW(), false, st.rotateCW)
+							st.renderToolbarBtn(c, pal, "sticker-btn-flip", iconFlipHorizontal, msgs.StickerFlipH(), false, st.toggleFlipH)
 						}
 						if w >= stickerToolbarFullW {
-							st.renderToolbarBtn(c, "sticker-btn-reset", iconRotateCcw, msgs.StickerReset(), false, st.resetView)
-							st.renderToolbarBtn(c, "sticker-btn-copy", iconCopy, msgs.StickerCopyImage(), false, st.copyImage)
-							st.renderToolbarBtn(c, "sticker-btn-save", iconDownload, msgs.StickerSaveImage(), false, st.saveImage)
+							st.renderToolbarBtn(c, pal, "sticker-btn-reset", iconRotateCcw, msgs.StickerReset(), false, st.resetView)
+							st.renderToolbarBtn(c, pal, "sticker-btn-copy", iconCopy, msgs.StickerCopyImage(), false, st.copyImage)
+							st.renderToolbarBtn(c, pal, "sticker-btn-save", iconDownload, msgs.StickerSaveImage(), false, st.saveImage)
 						}
-						st.renderToolbarBtn(c, "sticker-btn-close", iconClear, msgs.StickerClose(), true, st.close)
+						st.renderToolbarBtn(c, pal, "sticker-btn-close", iconClear, msgs.StickerClose(), true, st.close)
 					})
 			}
 
 			if st.hudText != "" {
 				ui.Row(c.Key("sticker-hud")).
-					Absolute().Bottom(8).Left(0).Right(0).ZIndex(9).
+					Absolute().Bottom(10).Left(0).Right(0).ZIndex(9).
 					Justify(ui.Center).
 					Children(func() {
-						ui.Box(c).Padding(4, 10).Radius(999).
-							Background(ui.RGBA(18, 18, 22, 0.78)).
-							Border(1, ui.RGBA(255, 255, 255, 0.14)).
+						ui.Box(c).Padding(6, 14).Radius(999).
+							Background(pal.pillBg).
+							Border(1, pal.pillBorder).
+							Shadow(0, 2, 8, 0, pal.pillShadow).
 							Children(func() {
-								ui.Text(c, st.hudText).FontSize(11.5).FontWeight(500).
-									TextColor(ui.RGB(255, 255, 255)).SingleLine()
+								ui.Text(c, st.hudText).FontSize(13).FontWeight(500).
+									TextColor(pal.fgHover).SingleLine()
 							})
 					})
 			}
 		})
 
-	st.flushToast(c)
+	st.flushToast(c, pal)
 }
 
-func (st *stickerWindow) flushToast(c *ui.Context) {
+func (st *stickerWindow) flushToast(c *ui.Context, pal stickerPalette) {
 	if st.pendingToast != "" {
 		c.Toast(st.pendingToast)
 		st.pendingToast = ""
 	}
 	ui.ToastViewportBase(c, func(viewport ui.Element, toasts []ui.Toast) {
-		viewport.Bottom(10).Justify(ui.End).AlignItems(ui.Center).Gap(4).ZIndex(30)
+		viewport.Bottom(12).Justify(ui.End).AlignItems(ui.Center).Gap(4).ZIndex(30)
 		for _, ts := range toasts {
 			p := ui.ToastBase(c, ts)
 			op := p.Root.Animate("sticker-toast-opacity", 1, 120*time.Millisecond)
 			p.Root.Row().Justify(ui.Center).AlignItems(ui.Center).
-				Padding(6, 12).Radius(999).
-				Background(ui.RGBA(18, 18, 22, 0.86)).
-				Border(1, ui.RGBA(255, 255, 255, 0.14)).
+				Padding(8, 16).Radius(999).
+				Background(pal.toastBg).
+				Border(1, pal.pillBorder).
+				Shadow(0, 3, 10, 0, pal.pillShadow).
 				Opacity(op).
 				Children(func() {
-					ui.Text(c, ts.Title).FontSize(12).FontWeight(500).
-						TextColor(ui.RGB(255, 255, 255)).SingleLine()
+					ui.Text(c, ts.Title).FontSize(13).FontWeight(500).
+						TextColor(pal.fgHover).SingleLine()
 				})
 		}
 	})

@@ -287,3 +287,44 @@ func TestStickerEscapeClosesWindow(t *testing.T) {
 		t.Fatalf("expected Esc to close sticker, closed=%v remaining=%d", sw.closed, len(a.stickers))
 	}
 }
+
+func TestStickerThemeAdaptsLightAndDark(t *testing.T) {
+	lightPal := stickerColors(myTiezLightTheme)
+	darkPal := stickerColors(myTiezDarkTheme)
+
+	if lightPal.pillBg.R < 220 || lightPal.pillBg.G < 220 || lightPal.pillBg.B < 220 {
+		t.Fatalf("expected bright pill background in light mode, got %+v", lightPal.pillBg)
+	}
+	if lightPal.fg.R > 80 || lightPal.fg.G > 80 || lightPal.fg.B > 80 {
+		t.Fatalf("expected dark foreground in light mode, got %+v", lightPal.fg)
+	}
+	if darkPal.pillBg.R > 60 || darkPal.pillBg.G > 60 || darkPal.pillBg.B > 60 {
+		t.Fatalf("expected dark pill background in dark mode, got %+v", darkPal.pillBg)
+	}
+	if darkPal.fg.R < 180 || darkPal.fg.G < 180 || darkPal.fg.B < 180 {
+		t.Fatalf("expected light foreground in dark mode, got %+v", darkPal.fg)
+	}
+
+	stubStickerDisplay(t, mygo.Rectangle{X: 0, Y: 0, Width: 1920, Height: 1080}, 1)
+	st, a := newTestAppWithStore(t)
+	imgItem := saveAsymmetricTestImage(t, st, 220, 140)
+	sw := a.openImageSticker(imgItem)
+	if sw == nil {
+		t.Fatalf("expected sticker opened")
+	}
+	tt := ui.NewTester(sw.view, sw.bounds.Width, sw.bounds.Height)
+	msgs := locales.In("zh-Hans")
+
+	for _, mode := range []string{"light", "dark"} {
+		a.setColorMode(mode)
+		sw.hudText = msgs.StickerZoomHUD(100)
+		sw.pendingToast = msgs.StatusCopied()
+		tt.Move(200, 16)
+		if _, ok := tt.AccessByRole(ui.RoleButton, msgs.StickerRotateCW()); !ok {
+			t.Fatalf("mode %s: expected Rotate button in hover toolbar", mode)
+		}
+		if _, ok := tt.Find(sw.hudText); !ok {
+			t.Fatalf("mode %s: expected HUD text %q", mode, sw.hudText)
+		}
+	}
+}

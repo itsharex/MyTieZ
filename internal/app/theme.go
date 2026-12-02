@@ -283,6 +283,7 @@ func themeSourceFor(mode string) mygo.ThemeSource {
 
 func (a *clipApp) applyColorMode() {
 	applyThemeSourceFn(themeSourceFor(a.settings.ColorMode))
+	a.invalidateStickers()
 }
 
 func (a *clipApp) applyBackdrop() {

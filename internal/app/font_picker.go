@@ -73,6 +73,7 @@ func (a *clipApp) ensureSystemFonts() {
 
 func (a *clipApp) setFontFamily(family string) {
 	a.settings.FontFamily = strings.TrimSpace(family)
+	a.invalidateStickers()
 	a.persistSettings()
 }
 

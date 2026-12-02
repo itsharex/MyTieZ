@@ -662,6 +662,7 @@ func (a *clipApp) setColorMode(mode string) {
 
 func (a *clipApp) setAccentColor(hex string) {
 	a.settings.AccentColor = store.NormalizeHexColor(hex)
+	a.invalidateStickers()
 	a.persistSettings()
 }
 

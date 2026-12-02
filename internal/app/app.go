@@ -72,6 +72,8 @@ type clipApp struct {
 	richSpansDark        bool
 	revealedSensitive    map[int64]bool
 	tempFiles            map[string]struct{}
+	externalEditWatches  map[string]*externalEditWatch
+	externalEditDispatch func(func())
 	fileMenuOpen         map[int64]*bool
 	fileMenuStatID       int64
 	fileMenuStatAt       time.Time

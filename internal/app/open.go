@@ -59,12 +59,15 @@ func (a *clipApp) openItem(item store.ClipItem) {
 			return
 		}
 		tmpPath := filepath.Join(os.TempDir(), fmt.Sprintf("MyTieZ_entry_%d.txt", item.ID))
+		a.stopExternalEditWatch(tmpPath)
 		if err := os.WriteFile(tmpPath, []byte(item.Text), 0o600); err != nil {
 			a.setStatus(locales.StatusWriteTmpErr(err.Error()))
 			return
 		}
 		a.trackTempFile(tmpPath)
+		a.watchExternalEdit(item.ID, tmpPath, item.Text)
 		if err := launchTarget(appPath, tmpPath); err != nil {
+			a.stopExternalEditWatch(tmpPath)
 			a.setStatus(locales.StatusOpenErr(err.Error()))
 			return
 		}
@@ -196,11 +199,12 @@ func (a *clipApp) trackTempFile(p string) {
 }
 
 func (a *clipApp) removeTempFilesForID(id int64) {
-	if id == 0 || len(a.tempFiles) == 0 {
+	if id == 0 || (len(a.tempFiles) == 0 && len(a.externalEditWatches) == 0) {
 		return
 	}
 	for _, ext := range []string{".txt", ".html"} {
 		p := filepath.Join(os.TempDir(), fmt.Sprintf("MyTieZ_entry_%d%s", id, ext))
+		a.stopExternalEditWatch(p)
 		if _, ok := a.tempFiles[p]; ok {
 			_ = os.Remove(p)
 			delete(a.tempFiles, p)
@@ -209,6 +213,7 @@ func (a *clipApp) removeTempFilesForID(id int64) {
 }
 
 func (a *clipApp) cleanupTempFiles() {
+	a.stopAllExternalEditWatches()
 	for p := range a.tempFiles {
 		_ = os.Remove(p)
 	}

@@ -261,8 +261,8 @@ func TestCardTagsInteractions(t *testing.T) {
 	if err := tt.Click("标签"); err != nil {
 		t.Fatal(err)
 	}
-	if a.editingTagsID == 0 || !tt.HasText("添加") {
-		t.Fatalf("expected inline tag editor visible, editingTagsID=%d texts=%q", a.editingTagsID, tt.Texts())
+	if a.tags.editingID == 0 || !tt.HasText("添加") {
+		t.Fatalf("expected inline tag editor visible, editingID=%d texts=%q", a.tags.editingID, tt.Texts())
 	}
 	if err := tt.Click("标签输入框"); err != nil {
 		t.Fatal(err)
@@ -295,8 +295,8 @@ func TestCardTagsInteractions(t *testing.T) {
 	if err := tt.Click("展开全部标签"); err != nil {
 		t.Fatal(err)
 	}
-	if a.editingTagsID != a.items[0].ID || !tt.HasText("第五个标签") {
-		t.Fatalf("expected clicking +N to open full tag editor, editingTagsID=%d texts=%q", a.editingTagsID, tt.Texts())
+	if a.tags.editingID != a.items[0].ID || !tt.HasText("第五个标签") {
+		t.Fatalf("expected clicking +N to open full tag editor, editingID=%d texts=%q", a.tags.editingID, tt.Texts())
 	}
 	if err := tt.Click("完成标签编辑"); err != nil {
 		t.Fatal(err)
@@ -410,13 +410,13 @@ func TestClearUnpinnedModalConfirm(t *testing.T) {
 	if err := tt.Click("清空记录"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.confirmClearOpen || len(a.items) != 3 {
-		t.Fatalf("expected modal open without clearing yet, open=%v len=%d", a.confirmClearOpen, len(a.items))
+	if !a.confirm.clearUnpinned || len(a.items) != 3 {
+		t.Fatalf("expected modal open without clearing yet, open=%v len=%d", a.confirm.clearUnpinned, len(a.items))
 	}
 	// Destructive button must not take default focus; Enter cancels safely.
 	tt.Key(0, ui.KeyEnter)
-	if a.confirmClearOpen || len(a.items) != 3 {
-		t.Fatalf("expected Enter to cancel destructive clear modal without deleting, open=%v len=%d", a.confirmClearOpen, len(a.items))
+	if a.confirm.clearUnpinned || len(a.items) != 3 {
+		t.Fatalf("expected Enter to cancel destructive clear modal without deleting, open=%v len=%d", a.confirm.clearUnpinned, len(a.items))
 	}
 
 	if err := tt.Click("清空记录"); err != nil {
@@ -425,8 +425,8 @@ func TestClearUnpinnedModalConfirm(t *testing.T) {
 	if err := tt.Click("取消"); err != nil {
 		t.Fatal(err)
 	}
-	if a.confirmClearOpen || len(a.items) != 3 {
-		t.Fatalf("expected modal closed and items preserved, open=%v len=%d", a.confirmClearOpen, len(a.items))
+	if a.confirm.clearUnpinned || len(a.items) != 3 {
+		t.Fatalf("expected modal closed and items preserved, open=%v len=%d", a.confirm.clearUnpinned, len(a.items))
 	}
 
 	if err := tt.Click("清空记录"); err != nil {
@@ -435,8 +435,8 @@ func TestClearUnpinnedModalConfirm(t *testing.T) {
 	if err := tt.Click("清空"); err != nil {
 		t.Fatal(err)
 	}
-	if a.confirmClearOpen || len(a.items) != 2 {
-		t.Fatalf("expected pinned and tagged items kept after confirm, open=%v items=%+v", a.confirmClearOpen, a.items)
+	if a.confirm.clearUnpinned || len(a.items) != 2 {
+		t.Fatalf("expected pinned and tagged items kept after confirm, open=%v items=%+v", a.confirm.clearUnpinned, a.items)
 	}
 }
 
@@ -483,8 +483,8 @@ func TestClearAllModalConfirm(t *testing.T) {
 	if err := tt.Click("清空全部"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.confirmClearAllOpen || len(a.items) != 3 {
-		t.Fatalf("expected clear-all modal open without clearing yet, open=%v len=%d", a.confirmClearAllOpen, len(a.items))
+	if !a.confirm.clearAll || len(a.items) != 3 {
+		t.Fatalf("expected clear-all modal open without clearing yet, open=%v len=%d", a.confirm.clearAll, len(a.items))
 	}
 	if !tt.HasText("清空全部记录？") {
 		t.Fatalf("expected clear-all modal title, got %q", tt.Texts())
@@ -492,9 +492,9 @@ func TestClearAllModalConfirm(t *testing.T) {
 
 	// Escape should dismiss only the global modal and keep settings open.
 	tt.Key(0, ui.KeyEscape)
-	if a.confirmClearAllOpen || !a.showSettings || len(a.items) != 3 {
+	if a.confirm.clearAll || !a.showSettings || len(a.items) != 3 {
 		t.Fatalf("expected Escape to dismiss modal while keeping settings open and items intact, open=%v showSettings=%v len=%d",
-			a.confirmClearAllOpen, a.showSettings, len(a.items))
+			a.confirm.clearAll, a.showSettings, len(a.items))
 	}
 
 	if err := tt.Click("清空全部"); err != nil {
@@ -502,8 +502,8 @@ func TestClearAllModalConfirm(t *testing.T) {
 	}
 	// Destructive button must not take default focus; Enter cancels safely.
 	tt.Key(0, ui.KeyEnter)
-	if a.confirmClearAllOpen || len(a.items) != 3 {
-		t.Fatalf("expected Enter to cancel destructive clear-all modal, open=%v len=%d", a.confirmClearAllOpen, len(a.items))
+	if a.confirm.clearAll || len(a.items) != 3 {
+		t.Fatalf("expected Enter to cancel destructive clear-all modal, open=%v len=%d", a.confirm.clearAll, len(a.items))
 	}
 
 	if err := tt.Click("清空全部"); err != nil {
@@ -512,8 +512,8 @@ func TestClearAllModalConfirm(t *testing.T) {
 	if err := tt.Click("取消"); err != nil {
 		t.Fatal(err)
 	}
-	if a.confirmClearAllOpen || len(a.items) != 3 {
-		t.Fatalf("expected modal closed and items preserved on cancel, open=%v len=%d", a.confirmClearAllOpen, len(a.items))
+	if a.confirm.clearAll || len(a.items) != 3 {
+		t.Fatalf("expected modal closed and items preserved on cancel, open=%v len=%d", a.confirm.clearAll, len(a.items))
 	}
 
 	if err := tt.Click("清空全部"); err != nil {
@@ -522,8 +522,8 @@ func TestClearAllModalConfirm(t *testing.T) {
 	if err := tt.Click("确认清空全部"); err != nil {
 		t.Fatal(err)
 	}
-	if a.confirmClearAllOpen || len(a.items) != 0 {
-		t.Fatalf("expected all items including pinned and tagged cleared after confirm, open=%v items=%+v", a.confirmClearAllOpen, a.items)
+	if a.confirm.clearAll || len(a.items) != 0 {
+		t.Fatalf("expected all items including pinned and tagged cleared after confirm, open=%v items=%+v", a.confirm.clearAll, a.items)
 	}
 }
 

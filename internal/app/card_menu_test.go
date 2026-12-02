@@ -224,8 +224,8 @@ func TestUnifiedContextMenuActions(t *testing.T) {
 	tt.RightClickAt(rect.X+16, rect.Y+rect.H/2)
 	editInfo, _ := tt.AccessByRole(ui.RoleMenuItem, msgs.CardMenuEditTags())
 	clickCenter(tt, editInfo.Bounds)
-	if a.editingTagsID != item.ID || len(tt.Menu()) != 0 {
-		t.Fatalf("expected tag editor open (%d) and menu closed, got id=%d menu=%q", item.ID, a.editingTagsID, tt.Menu())
+	if a.tags.editingID != item.ID || len(tt.Menu()) != 0 {
+		t.Fatalf("expected tag editor open (%d) and menu closed, got id=%d menu=%q", item.ID, a.tags.editingID, tt.Menu())
 	}
 	if err := tt.Click(msgs.TagsDoneA11y()); err != nil {
 		t.Fatal(err)

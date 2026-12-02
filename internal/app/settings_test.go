@@ -240,18 +240,18 @@ func TestHotkeyRecorder(t *testing.T) {
 	if err := tt.Click("录制呼出快捷键"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.recordingHotkey || !tt.HasText("请按下快捷键...") {
-		t.Fatalf("expected recording state active, recording=%v texts=%q", a.recordingHotkey, tt.Texts())
+	if !a.hotkeyRec.recording || !tt.HasText("请按下快捷键...") {
+		t.Fatalf("expected recording state active, recording=%v texts=%q", a.hotkeyRec.recording, tt.Texts())
 	}
 
 	// 无修饰键普通按键应被拒绝
 	tt.Key(0, ui.KeyA)
-	if !a.recordingHotkey || a.settings.Hotkey != "Alt+V" || !tt.HasText(locales.SettingsHotkeyNeedMod()) {
-		t.Fatalf("expected plain key A rejected with toast, recording=%v hotkey=%q", a.recordingHotkey, a.settings.Hotkey)
+	if !a.hotkeyRec.recording || a.settings.Hotkey != "Alt+V" || !tt.HasText(locales.SettingsHotkeyNeedMod()) {
+		t.Fatalf("expected plain key A rejected with toast, recording=%v hotkey=%q", a.hotkeyRec.recording, a.settings.Hotkey)
 	}
 
 	tt.Key(0, ui.KeyEscape)
-	if a.recordingHotkey {
+	if a.hotkeyRec.recording {
 		t.Fatal("expected Esc to cancel recording")
 	}
 
@@ -260,14 +260,14 @@ func TestHotkeyRecorder(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Key(ui.Ctrl|ui.Shift, ui.KeyK)
-	if a.recordingHotkey || a.settings.Hotkey != "Ctrl+Shift+K" || a.shortcut != "Ctrl+Shift+K" {
+	if a.hotkeyRec.recording || a.settings.Hotkey != "Ctrl+Shift+K" || a.shortcut != "Ctrl+Shift+K" {
 		t.Fatalf("expected recorded Ctrl+Shift+K, hotkey=%q shortcut=%q", a.settings.Hotkey, a.shortcut)
 	}
 	if err := tt.Click("录制呼出快捷键"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Key(0, ui.KeyF8)
-	if a.recordingHotkey || a.settings.Hotkey != "F8" {
+	if a.hotkeyRec.recording || a.settings.Hotkey != "F8" {
 		t.Fatalf("expected recorded F8, hotkey=%q", a.settings.Hotkey)
 	}
 	if err := tt.Click("恢复默认快捷键"); err != nil {
@@ -335,8 +335,8 @@ func TestResetSettingsModalConfirm(t *testing.T) {
 	if err := tt.Click("恢复初始设置"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.confirmResetOpen || !a.settings.CompactMode || a.settings.FollowMouse {
-		t.Fatalf("expected reset modal open without resetting yet, open=%v cfg=%+v", a.confirmResetOpen, a.settings)
+	if !a.confirm.resetSettings || !a.settings.CompactMode || a.settings.FollowMouse {
+		t.Fatalf("expected reset modal open without resetting yet, open=%v cfg=%+v", a.confirm.resetSettings, a.settings)
 	}
 	if !tt.HasText("恢复初始设置？") {
 		t.Fatalf("expected reset modal title, got %q", tt.Texts())
@@ -344,9 +344,9 @@ func TestResetSettingsModalConfirm(t *testing.T) {
 
 	// Escape should dismiss only the global modal and keep settings open.
 	tt.Key(0, ui.KeyEscape)
-	if a.confirmResetOpen || !a.showSettings || !a.settings.CompactMode {
+	if a.confirm.resetSettings || !a.showSettings || !a.settings.CompactMode {
 		t.Fatalf("expected Escape to dismiss modal while keeping settings open and unchanged, open=%v showSettings=%v compact=%v",
-			a.confirmResetOpen, a.showSettings, a.settings.CompactMode)
+			a.confirm.resetSettings, a.showSettings, a.settings.CompactMode)
 	}
 
 	if err := tt.Click("恢复初始设置"); err != nil {
@@ -354,8 +354,8 @@ func TestResetSettingsModalConfirm(t *testing.T) {
 	}
 	// Destructive button must not take default focus; Enter cancels safely.
 	tt.Key(0, ui.KeyEnter)
-	if a.confirmResetOpen || !a.settings.CompactMode {
-		t.Fatalf("expected Enter to cancel destructive reset modal, open=%v compact=%v", a.confirmResetOpen, a.settings.CompactMode)
+	if a.confirm.resetSettings || !a.settings.CompactMode {
+		t.Fatalf("expected Enter to cancel destructive reset modal, open=%v compact=%v", a.confirm.resetSettings, a.settings.CompactMode)
 	}
 
 	if err := tt.Click("恢复初始设置"); err != nil {
@@ -364,8 +364,8 @@ func TestResetSettingsModalConfirm(t *testing.T) {
 	if err := tt.Click("取消"); err != nil {
 		t.Fatal(err)
 	}
-	if a.confirmResetOpen || !a.settings.CompactMode {
-		t.Fatalf("expected modal closed and settings preserved on cancel, open=%v compact=%v", a.confirmResetOpen, a.settings.CompactMode)
+	if a.confirm.resetSettings || !a.settings.CompactMode {
+		t.Fatalf("expected modal closed and settings preserved on cancel, open=%v compact=%v", a.confirm.resetSettings, a.settings.CompactMode)
 	}
 
 	if err := tt.Click("恢复初始设置"); err != nil {
@@ -374,8 +374,8 @@ func TestResetSettingsModalConfirm(t *testing.T) {
 	if err := tt.Click("确认恢复"); err != nil {
 		t.Fatal(err)
 	}
-	if a.confirmResetOpen || a.settings.CompactMode || !a.settings.FollowMouse {
-		t.Fatalf("expected settings reset to defaults after confirm, open=%v cfg=%+v", a.confirmResetOpen, a.settings)
+	if a.confirm.resetSettings || a.settings.CompactMode || !a.settings.FollowMouse {
+		t.Fatalf("expected settings reset to defaults after confirm, open=%v cfg=%+v", a.confirm.resetSettings, a.settings)
 	}
 	if len(a.items) != 1 {
 		t.Fatalf("expected clipboard history preserved after reset, len=%d", len(a.items))
@@ -581,8 +581,8 @@ func TestFontPickerLazyAndPersistence(t *testing.T) {
 	a.reload()
 	tt := ui.NewTester(a.view, panelWidth, panelHeight)
 
-	if a.systemFontsLoaded {
-		t.Fatalf("expected systemFontsLoaded=false on startup (lazy load)")
+	if a.fontPicker.loaded {
+		t.Fatalf("expected fontPicker.loaded=false on startup (lazy load)")
 	}
 	if err := tt.Click("设置"); err != nil {
 		t.Fatal(err)
@@ -593,19 +593,19 @@ func TestFontPickerLazyAndPersistence(t *testing.T) {
 	tt.Advance(250 * time.Millisecond)
 	tt.Wheel(panelWidth/2, panelHeight/2, 0, 260)
 	tt.Advance(250 * time.Millisecond)
-	if a.systemFontsLoaded {
-		t.Fatalf("expected systemFontsLoaded=false before opening font picker")
+	if a.fontPicker.loaded {
+		t.Fatalf("expected fontPicker.loaded=false before opening font picker")
 	}
 
 	// 预先注入测试字体列表或直接触发点击展开验证懒加载触发
 	if err := tt.Click("选择界面字体"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.systemFontsLoaded {
-		t.Fatalf("expected systemFontsLoaded=true after opening font picker")
+	if !a.fontPicker.loaded {
+		t.Fatalf("expected fontPicker.loaded=true after opening font picker")
 	}
 	// 注入确定字体集合用于测试选择与搜索
-	a.systemFonts = []ui.FontFamily{
+	a.fontPicker.fonts = []ui.FontFamily{
 		{Name: "HarmonyOS Sans SC"},
 		{Name: "Consolas", Monospaced: true},
 	}
@@ -634,9 +634,9 @@ func TestFontPickerLazyAndPersistence(t *testing.T) {
 	if err := tt.Click("返回"); err != nil {
 		t.Fatal(err)
 	}
-	if a.showSettings || !a.expanded.appearance || a.expanded.fontPicker || a.expanded.accentPicker || a.fontQuery != "" || a.settingsScroll != (ui.ScrollState{}) {
+	if a.showSettings || !a.expanded.appearance || a.expanded.fontPicker || a.expanded.accentPicker || a.fontPicker.query != "" || a.settingsScroll != (ui.ScrollState{}) {
 		t.Fatalf("expected sub-pickers settled and appearance preserved on close: show=%v expanded=%+v query=%q scroll=%+v",
-			a.showSettings, a.expanded, a.fontQuery, a.settingsScroll)
+			a.showSettings, a.expanded, a.fontPicker.query, a.settingsScroll)
 	}
 }
 
@@ -673,14 +673,14 @@ func TestSettingsSearchAndEscape(t *testing.T) {
 	tt.SetLocale("zh-Hans")
 
 	// 0. Floating search bar is hidden by default until clicking header search button.
-	if a.settingsSearchOpen {
+	if a.settingsSearch.open {
 		t.Fatalf("expected floating search closed by default")
 	}
 	if err := tt.Click("搜索设置"); err != nil {
 		t.Fatalf("click header search button: %v", err)
 	}
 	tt.Frame()
-	if !a.settingsSearchOpen {
+	if !a.settingsSearch.open {
 		t.Fatalf("expected floating search open after clicking header search button")
 	}
 
@@ -688,7 +688,7 @@ func TestSettingsSearchAndEscape(t *testing.T) {
 	if err := tt.Click("搜索设置"); err != nil {
 		t.Fatalf("click header search button to close: %v", err)
 	}
-	if a.settingsSearchOpen {
+	if a.settingsSearch.open {
 		t.Fatalf("expected floating search closed after second click on header search button")
 	}
 
@@ -701,9 +701,9 @@ func TestSettingsSearchAndEscape(t *testing.T) {
 		t.Fatalf("click group while empty floating search is open: %v", err)
 	}
 	tt.Advance(250 * time.Millisecond)
-	if a.settingsSearchOpen || !a.expanded.shortcuts {
+	if a.settingsSearch.open || !a.expanded.shortcuts {
 		t.Fatalf("expected empty floating search auto-closed on blur and clicked group expanded, searchOpen=%v shortcuts=%v",
-			a.settingsSearchOpen, a.expanded.shortcuts)
+			a.settingsSearch.open, a.expanded.shortcuts)
 	}
 
 	// Re-open for search filtering tests.
@@ -713,7 +713,7 @@ func TestSettingsSearchAndEscape(t *testing.T) {
 	tt.Frame()
 
 	// 1. Pinyin initials search locates matching setting across collapsed groups without mutating a.expanded.
-	a.settingsQuery = "ysbh" // 隐私保护
+	a.settingsSearch.query = "ysbh" // 隐私保护
 	tt.Frame()
 	if !tt.HasText("隐私与规则") || !tt.HasText("隐私保护") || tt.HasText("外观与主题") {
 		t.Fatalf("expected pinyin search to match privacy protection only, texts=%q", tt.Texts())
@@ -723,14 +723,14 @@ func TestSettingsSearchAndEscape(t *testing.T) {
 	}
 
 	// 2. Keyword search for English option name matches backdrop setting.
-	a.settingsQuery = "Mica"
+	a.settingsSearch.query = "Mica"
 	tt.Frame()
 	if !tt.HasText("外观与主题") || !tt.HasText("窗口材质") || tt.HasText("快捷键") {
 		t.Fatalf("expected Mica search to match backdrop setting, texts=%q", tt.Texts())
 	}
 
 	// 3. Unmatched query shows empty state.
-	a.settingsQuery = "nonexistent-setting-xyz"
+	a.settingsSearch.query = "nonexistent-setting-xyz"
 	tt.Frame()
 	if !tt.HasText("未找到匹配的设置项") {
 		t.Fatalf("expected empty search state, texts=%q", tt.Texts())
@@ -738,14 +738,14 @@ func TestSettingsSearchAndEscape(t *testing.T) {
 
 	// 4. First Escape clears query; second closes floating search; third closes settings.
 	tt.Key(0, ui.KeyEscape)
-	if a.settingsQuery != "" || !a.settingsSearchOpen || !a.showSettings || !a.expanded.general {
+	if a.settingsSearch.query != "" || !a.settingsSearch.open || !a.showSettings || !a.expanded.general {
 		t.Fatalf("expected first Escape to clear query while keeping floating search open, query=%q searchOpen=%v show=%v general=%v",
-			a.settingsQuery, a.settingsSearchOpen, a.showSettings, a.expanded.general)
+			a.settingsSearch.query, a.settingsSearch.open, a.showSettings, a.expanded.general)
 	}
 	tt.Key(0, ui.KeyEscape)
-	if a.settingsSearchOpen || !a.showSettings {
+	if a.settingsSearch.open || !a.showSettings {
 		t.Fatalf("expected second Escape to close floating search while staying in settings, searchOpen=%v show=%v",
-			a.settingsSearchOpen, a.showSettings)
+			a.settingsSearch.open, a.showSettings)
 	}
 	tt.Key(0, ui.KeyEscape)
 	if a.showSettings {
@@ -767,32 +767,32 @@ func TestSettingsSearchClearAndEscapeAfterBlur(t *testing.T) {
 	tt.Frame()
 
 	// Filter to a switch and click it so focus leaves the search box.
-	a.settingsQuery = msgs.SettingsCompactMode()
+	a.settingsSearch.query = msgs.SettingsCompactMode()
 	tt.Frame()
 	if err := tt.Click(msgs.SettingsSwitchA11y(msgs.SettingsCompactMode())); err != nil {
 		t.Fatalf("click matched switch: %v", err)
 	}
 	tt.Frame()
-	if !a.settings.CompactMode || !a.settingsSearchOpen {
-		t.Fatalf("expected switch toggled and search bar kept open, compact=%v open=%v", a.settings.CompactMode, a.settingsSearchOpen)
+	if !a.settings.CompactMode || !a.settingsSearch.open {
+		t.Fatalf("expected switch toggled and search bar kept open, compact=%v open=%v", a.settings.CompactMode, a.settingsSearch.open)
 	}
 
 	// First Escape must clear the query and refocus the search box rather than closing it.
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
-	if a.settingsQuery != "" || !a.settingsSearchOpen {
-		t.Fatalf("expected first Escape after blur to clear query and keep search open, query=%q open=%v", a.settingsQuery, a.settingsSearchOpen)
+	if a.settingsSearch.query != "" || !a.settingsSearch.open {
+		t.Fatalf("expected first Escape after blur to clear query and keep search open, query=%q open=%v", a.settingsSearch.query, a.settingsSearch.open)
 	}
 
 	// Empty state clear button also clears and keeps search open.
-	a.settingsQuery = "nonexistent-setting-xyz"
+	a.settingsSearch.query = "nonexistent-setting-xyz"
 	tt.Frame()
 	if err := tt.Click(msgs.SettingsSearchClear()); err != nil {
 		t.Fatalf("click empty state clear button: %v", err)
 	}
 	tt.Frame()
-	if a.settingsQuery != "" || !a.settingsSearchOpen {
-		t.Fatalf("expected clear button to reset query and keep search open, query=%q open=%v", a.settingsQuery, a.settingsSearchOpen)
+	if a.settingsSearch.query != "" || !a.settingsSearch.open {
+		t.Fatalf("expected clear button to reset query and keep search open, query=%q open=%v", a.settingsSearch.query, a.settingsSearch.open)
 	}
 }
 
@@ -807,21 +807,21 @@ func TestSettingsHotkeyRecordingCancelsWhenHiddenBySearchOrCollapse(t *testing.T
 		t.Fatalf("open search: %v", err)
 	}
 	tt.Frame()
-	a.settingsQuery = "呼出快捷键"
+	a.settingsSearch.query = "呼出快捷键"
 	tt.Frame()
 	if err := tt.Click("录制呼出快捷键"); err != nil {
 		t.Fatalf("start hotkey recording in search results: %v", err)
 	}
 	tt.Frame()
-	if !a.recordingHotkey {
-		t.Fatalf("expected recordingHotkey active")
+	if !a.hotkeyRec.recording {
+		t.Fatalf("expected hotkeyRec.recording active")
 	}
 
 	// Filtering out the hotkey group cancels recording automatically instead of leaking state.
-	a.settingsQuery = "外观"
+	a.settingsSearch.query = "外观"
 	tt.Frame()
-	if a.recordingHotkey {
-		t.Fatalf("expected recordingHotkey canceled when recorder is filtered out by search")
+	if a.hotkeyRec.recording {
+		t.Fatalf("expected hotkeyRec.recording canceled when recorder is filtered out by search")
 	}
 
 	// Starting recording in normal group then collapsing the group also cancels recording.
@@ -832,15 +832,15 @@ func TestSettingsHotkeyRecordingCancelsWhenHiddenBySearchOrCollapse(t *testing.T
 		t.Fatalf("start hotkey recording in expanded group: %v", err)
 	}
 	tt.Frame()
-	if !a.recordingHotkey {
-		t.Fatalf("expected recordingHotkey active in group")
+	if !a.hotkeyRec.recording {
+		t.Fatalf("expected hotkeyRec.recording active in group")
 	}
 	if err := tt.Click("快捷键"); err != nil {
 		t.Fatalf("collapse shortcuts group: %v", err)
 	}
 	tt.Advance(250 * time.Millisecond)
-	if a.recordingHotkey {
-		t.Fatalf("expected recordingHotkey canceled when shortcuts group collapsed")
+	if a.hotkeyRec.recording {
+		t.Fatalf("expected hotkeyRec.recording canceled when shortcuts group collapsed")
 	}
 }
 
@@ -854,8 +854,8 @@ func TestSettingsSearchExpandsPrivacyAndCopyRuleSubgroups(t *testing.T) {
 	tt.SetLocale("zh-Hans")
 
 	// Searching masking/URL keywords surfaces privacy subgroup controls without mutating a.expanded.
-	a.settingsSearchOpen = true
-	a.settingsQuery = "掩码"
+	a.settingsSearch.open = true
+	a.settingsSearch.query = "掩码"
 	tt.Frame()
 	if !tt.HasText(msgs.SettingsMaskPrefix()) || !tt.HasText(msgs.SettingsPrivacyKinds()) {
 		t.Fatalf("expected privacy subgroups expanded in search mode, texts=%q", tt.Texts())
@@ -865,7 +865,7 @@ func TestSettingsSearchExpandsPrivacyAndCopyRuleSubgroups(t *testing.T) {
 	}
 
 	// Searching password manager surfaces copy rules subgroup controls without mutating a.expanded.
-	a.settingsQuery = "密码管理器"
+	a.settingsSearch.query = "密码管理器"
 	tt.Frame()
 	if !tt.HasText(msgs.SettingsCopyAppPresetPwdMgr()) {
 		t.Fatalf("expected copy rules subgroup expanded in search mode, texts=%q", tt.Texts())
@@ -875,7 +875,7 @@ func TestSettingsSearchExpandsPrivacyAndCopyRuleSubgroups(t *testing.T) {
 	}
 
 	// Searching terminal matches Shift+Insert paste method description.
-	a.settingsQuery = "终端"
+	a.settingsSearch.query = "终端"
 	tt.Frame()
 	if !tt.HasText(msgs.SettingsPasteMethod()) {
 		t.Fatalf("expected terminal keyword to match paste method, texts=%q", tt.Texts())

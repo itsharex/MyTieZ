@@ -73,12 +73,26 @@ func (a *clipApp) renderWindowActionButtons(c *ui.Context) {
 	})
 }
 
+type confirmDialogState struct {
+	clearUnpinned bool
+	clearAll      bool
+	resetSettings bool
+}
+
+func (s *confirmDialogState) anyOpen() bool {
+	return s.clearUnpinned || s.clearAll || s.resetSettings
+}
+
+func (s *confirmDialogState) closeAll() {
+	*s = confirmDialogState{}
+}
+
 func (a *clipApp) hasBlockingModal() bool {
-	return a.confirmClearOpen || a.confirmClearAllOpen || a.confirmResetOpen || a.backupDialogOpen || a.textEditorOpen
+	return a.confirm.anyOpen() || a.backup.open || a.textEditor.open
 }
 
 func (a *clipApp) view(c *ui.Context) {
-	defer func() { a.closeCardContextMenu = false }()
+	defer func() { a.cardMenu.closeContext = false }()
 	if a.snapNextFrame {
 		c.DisableAnimations()
 		a.snapNextFrame = false
@@ -89,13 +103,13 @@ func (a *clipApp) view(c *ui.Context) {
 
 	ui.Box(c.Key("app-pages")).Fill().Clip().Children(func() {
 		if a.showSettings {
-			if !a.recordingHotkey && !a.hasBlockingModal() {
+			if !a.hotkeyRec.recording && !a.hasBlockingModal() {
 				if c.Shortcut(ui.Ctrl, ui.KeyF) {
 					a.openSettingsSearch()
 				} else if c.Shortcut(0, ui.KeyEscape) {
-					if a.settingsQuery != "" {
+					if a.settingsSearch.query != "" {
 						a.clearSettingsSearch()
-					} else if a.settingsSearchOpen {
+					} else if a.settingsSearch.open {
 						a.closeSettingsSearch()
 					} else {
 						a.closeSettings()
@@ -111,21 +125,21 @@ func (a *clipApp) view(c *ui.Context) {
 	})
 
 	msgs := locales.In(c.Locale())
-	switch ui.AlertDialogWith(c, &a.confirmClearOpen, msgs.ConfirmClearUnpinnedTitle(), msgs.ConfirmClearUnpinnedMsg(),
+	switch ui.AlertDialogWith(c, &a.confirm.clearUnpinned, msgs.ConfirmClearUnpinnedTitle(), msgs.ConfirmClearUnpinnedMsg(),
 		ui.AlertButton{Label: msgs.DialogCancel()},
 		ui.AlertButton{Label: msgs.SettingsClearBtn(), Destructive: true},
 	) {
 	case 1:
 		a.clearUnpinned()
 	}
-	switch ui.AlertDialogWith(c, &a.confirmClearAllOpen, msgs.ConfirmClearAllTitle(), msgs.ConfirmClearAllMsg(),
+	switch ui.AlertDialogWith(c, &a.confirm.clearAll, msgs.ConfirmClearAllTitle(), msgs.ConfirmClearAllMsg(),
 		ui.AlertButton{Label: msgs.DialogCancel()},
 		ui.AlertButton{Label: msgs.SettingsClearAllConfirm(), Destructive: true},
 	) {
 	case 1:
 		a.clearAll()
 	}
-	switch ui.AlertDialogWith(c, &a.confirmResetOpen, msgs.ConfirmResetSettingsTitle(), msgs.ConfirmResetSettingsMsg(),
+	switch ui.AlertDialogWith(c, &a.confirm.resetSettings, msgs.ConfirmResetSettingsTitle(), msgs.ConfirmResetSettingsMsg(),
 		ui.AlertButton{Label: msgs.DialogCancel()},
 		ui.AlertButton{Label: msgs.SettingsResetAllConfirm(), Destructive: true},
 	) {
@@ -140,9 +154,8 @@ func (a *clipApp) mainView(c *ui.Context) {
 	t := c.Theme()
 	var enterPressed bool
 	if !a.hasBlockingModal() && !a.hasOpenFileMenu() {
-		if a.editingTagsID != 0 && c.Shortcut(0, ui.KeyEscape) {
-			a.editingTagsID = 0
-			a.tagInput = ""
+		if a.tags.editingID != 0 && c.Shortcut(0, ui.KeyEscape) {
+			a.tags.closeEditor()
 		} else if a.multiSelectMode && c.Shortcut(0, ui.KeyEscape) {
 			a.exitMultiSelect()
 		} else if a.query != "" && c.Shortcut(0, ui.KeyEscape) {
@@ -194,7 +207,7 @@ func (a *clipApp) mainView(c *ui.Context) {
 				})
 				a.renderHeaderIconBtn(c, iconTrash, msgs.HeaderClearUnpinned(), false, false, func() {
 					a.closeFileMenus()
-					a.confirmClearOpen = true
+					a.confirm.clearUnpinned = true
 					a.stopKeyRouting()
 				})
 				a.renderHeaderIconBtn(c, iconSettings, msgs.HeaderSettings(), false, false, func() {
@@ -560,7 +573,7 @@ func (a *clipApp) renderCard(row ui.ListRow, item store.ClipItem, items []store.
 								a.openItem(item)
 							})
 						}
-						a.renderCardActionBtn(c, iconTag, msgs.CardActionTag(), len(item.Tags) > 0 || a.editingTagsID == item.ID, func() {
+						a.renderCardActionBtn(c, iconTag, msgs.CardActionTag(), len(item.Tags) > 0 || a.tags.editingID == item.ID, func() {
 							a.toggleTagEditor(item.ID)
 						})
 					}

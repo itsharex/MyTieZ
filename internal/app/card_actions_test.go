@@ -144,20 +144,20 @@ func TestEditContentDialogAndTopToast(t *testing.T) {
 	}
 	clickCenter(tt, editInfo.Bounds)
 
-	if !a.textEditorOpen || a.textEditorItemID != item.ID || a.textEditorContent != longText {
-		t.Fatalf("expected hydrated full text in editor, open=%v id=%d len=%d", a.textEditorOpen, a.textEditorItemID, len(a.textEditorContent))
+	if !a.textEditor.open || a.textEditor.itemID != item.ID || a.textEditor.content != longText {
+		t.Fatalf("expected hydrated full text in editor, open=%v id=%d len=%d", a.textEditor.open, a.textEditor.itemID, len(a.textEditor.content))
 	}
 	if !a.hasBlockingModal() {
 		t.Fatalf("expected hasBlockingModal true while text editor is open")
 	}
 
 	// Empty content should stay open and show the toast above the open editor dialog.
-	a.textEditorContent = "   "
+	a.textEditor.content = "   "
 	tt.Frame()
 	if err := tt.Click(msgs.TextEditorSave()); err != nil {
 		t.Fatalf("click save empty: %v", err)
 	}
-	if !a.textEditorOpen {
+	if !a.textEditor.open {
 		t.Fatalf("expected editor to stay open on empty content")
 	}
 	if !tt.HasText(msgs.TextEditorEmptyErr()) {
@@ -168,12 +168,12 @@ func TestEditContentDialogAndTopToast(t *testing.T) {
 	}
 
 	// Modify text to a URL and save via Save button.
-	a.textEditorContent = "https://example.com/updated-snippet"
+	a.textEditor.content = "https://example.com/updated-snippet"
 	tt.Frame()
 	if err := tt.Click(msgs.TextEditorSave()); err != nil {
 		t.Fatalf("click save: %v", err)
 	}
-	if a.textEditorOpen {
+	if a.textEditor.open {
 		t.Fatalf("expected editor closed after save")
 	}
 	updated, err := st.GetByID(item.ID)
@@ -187,10 +187,10 @@ func TestEditContentDialogAndTopToast(t *testing.T) {
 	// Save edited text via Ctrl+Enter shortcut.
 	a.openEditTextEditor(updated)
 	tt.Frame()
-	a.textEditorContent = "Updated via shortcut"
+	a.textEditor.content = "Updated via shortcut"
 	tt.Frame()
 	tt.Key(ui.Ctrl, ui.KeyEnter)
-	if a.textEditorOpen {
+	if a.textEditor.open {
 		t.Fatalf("expected Ctrl+Enter to save and close text editor")
 	}
 	updated2, err := st.GetByID(item.ID)
@@ -205,16 +205,16 @@ func TestEditContentDialogAndTopToast(t *testing.T) {
 	a.openEditTextEditor(updated2)
 	tt.Frame()
 	tt.Key(0, ui.KeyEscape)
-	if a.textEditorOpen {
+	if a.textEditor.open {
 		t.Fatalf("expected Escape to close text editor")
 	}
 
-	// Closing via backdrop (DialogBase toggling textEditorOpen to false) must clear stale editor state.
+	// Closing via backdrop (DialogBase toggling textEditor.open to false) must clear stale editor state.
 	a.openEditTextEditor(updated2)
 	tt.Frame()
-	a.textEditorOpen = false
+	a.textEditor.open = false
 	tt.Frame()
-	if a.textEditorItemID != 0 || a.textEditorContent != "" {
-		t.Fatalf("expected backdrop close to clear editor state, got id=%d content=%q", a.textEditorItemID, a.textEditorContent)
+	if a.textEditor.itemID != 0 || a.textEditor.content != "" {
+		t.Fatalf("expected backdrop close to clear editor state, got id=%d content=%q", a.textEditor.itemID, a.textEditor.content)
 	}
 }

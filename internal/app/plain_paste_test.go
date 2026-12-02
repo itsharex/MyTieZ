@@ -100,8 +100,8 @@ func TestGlobalPlainPasteHotkeyAndLatestItem(t *testing.T) {
 	a.settings.SequentialPasteEnabled = false
 	a.startGlobalPlainHotkeyRecording()
 	a.handleHotkeyInput(ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyV, Mods: ui.Alt | ui.Shift})
-	if a.recordingHotkey || a.settings.GlobalPlainPasteHotkey != "Alt+Shift+V" {
-		t.Fatalf("expected Alt+Shift+V allowed when sequential mode is off, recording=%v got=%q", a.recordingHotkey, a.settings.GlobalPlainPasteHotkey)
+	if a.hotkeyRec.recording || a.settings.GlobalPlainPasteHotkey != "Alt+Shift+V" {
+		t.Fatalf("expected Alt+Shift+V allowed when sequential mode is off, recording=%v got=%q", a.hotkeyRec.recording, a.settings.GlobalPlainPasteHotkey)
 	}
 
 	// Once sequential paste mode is enabled, conflict with its active hotkey is rejected.
@@ -117,20 +117,20 @@ func TestGlobalPlainPasteHotkeyAndLatestItem(t *testing.T) {
 	// Valid combo Ctrl+Shift+V succeeds, then Backspace disables it.
 	a.startGlobalPlainHotkeyRecording()
 	a.handleHotkeyInput(ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyV, Mods: ui.Ctrl | ui.Shift})
-	if a.recordingHotkey || a.settings.GlobalPlainPasteHotkey != "Ctrl+Shift+V" {
-		t.Fatalf("expected Ctrl+Shift+V saved, recording=%v got=%q", a.recordingHotkey, a.settings.GlobalPlainPasteHotkey)
+	if a.hotkeyRec.recording || a.settings.GlobalPlainPasteHotkey != "Ctrl+Shift+V" {
+		t.Fatalf("expected Ctrl+Shift+V saved, recording=%v got=%q", a.hotkeyRec.recording, a.settings.GlobalPlainPasteHotkey)
 	}
 	a.startGlobalPlainHotkeyRecording()
 	a.handleHotkeyInput(ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyBackspace})
-	if a.recordingHotkey || a.settings.GlobalPlainPasteHotkey != "" {
+	if a.hotkeyRec.recording || a.settings.GlobalPlainPasteHotkey != "" {
 		t.Fatalf("expected Backspace to clear global plain paste hotkey, got %q", a.settings.GlobalPlainPasteHotkey)
 	}
 
 	// Recording any hotkey suppresses global plain paste trigger.
 	beforeWrites := len(*writes)
-	a.recordingHotkey = true
+	a.hotkeyRec.recording = true
 	a.pasteLatestPlainTextGlobal()
-	a.recordingHotkey = false
+	a.hotkeyRec.recording = false
 	if len(*writes) != beforeWrites {
 		t.Fatalf("expected global plain paste ignored while recording hotkey")
 	}

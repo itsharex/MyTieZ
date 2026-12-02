@@ -54,12 +54,7 @@ type clipApp struct {
 	listScroll        ui.ScrollState
 	settingsScroll    ui.ScrollState
 	searchHandle      ui.Handle
-	editingTagsID     int64
-	tagInput          string
-	tagInputHandle    ui.Handle
-	tagFocusPending   bool
-	allTags           []string
-	editingTagOrder   []string
+	tags              tagState
 	loadedRevision    uint64
 	loadedTagRevision uint64
 	loadedQuery       string
@@ -74,13 +69,7 @@ type clipApp struct {
 	tempFiles            map[string]struct{}
 	externalEditWatches  map[string]*externalEditWatch
 	externalEditDispatch func(func())
-	fileMenuOpen         map[int64]*bool
-	fileMenuStatID       int64
-	fileMenuStatAt       time.Time
-	fileMenuStatPaths    []string
-	fileMenuExists       map[string]bool
-	cardMenuRootHandle   ui.Handle
-	closeCardContextMenu bool
+	cardMenu             cardMenuState
 
 	ignoreHash         string
 	ignoreUntil        time.Time
@@ -104,70 +93,40 @@ type clipApp struct {
 	searchTimer        *time.Timer
 	persistTimer       *time.Timer
 	persistPending     bool
-	updateTimer        *time.Timer
 	heapReleaseTimer   *time.Timer
 	heapReleaseGen     uint64
 	idleUnloadTimer    *time.Timer
 	idleUnloadGen      uint64
-	updateChecking     bool
-	updateInstalling   bool
-	updateProgress     int
-	updateReady        bool
-	availableUpdate    *mygo.Update
+	updater            updaterState
 
-	showSettings        bool
-	confirmClearOpen    bool
-	confirmClearAllOpen bool
-	confirmResetOpen    bool
-	controlsCollapsed   bool
-	atTop               bool
-	topReachedAt        time.Time
-	upScrollAccum       float32
-	listResetPending    bool
-	snapNextFrame       bool
-	hasShownOnce        bool
-	expanded                   settingsGroupExpanded
-	settingsQuery              string
-	settingsSearchOpen         bool
-	settingsSearchFocusPending bool
-	settingsSearchWasFocused   bool
-	settingsSearchHandle       ui.Handle
-	settingsSearchBoxHandle    ui.Handle
-	settingsSearchBtnHandle    ui.Handle
-	accentPicker               *accentPickerState
-	fontQuery           string
-	systemFonts         []ui.FontFamily
-	systemFontsLoaded   bool
-	copyRuleAppInput    string
-	copyRuleAppHandle   ui.Handle
-	recordingHotkey     bool
-	recordingTarget     string // "" | "global" | "global_plain_paste" | "seq_paste"
-	hotkeyFocusPending  bool
-	hotkeyMods          ui.Modifiers
-	hotkeyHandle        ui.Handle
-	globalPlainHandle   ui.Handle
-	seqHotkeyHandle     ui.Handle
-	pasteQueue          []int64
-	queueLastWasPaste   bool
-	multiSelectMode     bool
-	multiSelected       []int64
-	pendingToast        string
-	memTrimming         atomic.Bool
-	saveMu              sync.Mutex
-	saveQueue           []func() (int64, error)
-	saveRunning         bool
-	backupDialogOpen    bool
-	backupDialogMode    string // "export" | "import"
-	backupPassword      string
-	backupImportPath    string
-	backupBusy          bool
-	backupPassHandle    ui.Handle
-	textEditorOpen      bool
-	textEditorItemID    int64 // item ID currently being edited
-	textEditorContent   string
-	textEditorHandle    ui.Handle
-	stickers            []*stickerWindow
-	nextStickerID       uint64
+	showSettings      bool
+	confirm           confirmDialogState
+	controlsCollapsed bool
+	atTop             bool
+	topReachedAt      time.Time
+	upScrollAccum     float32
+	listResetPending  bool
+	snapNextFrame     bool
+	hasShownOnce      bool
+	expanded          settingsGroupExpanded
+	settingsSearch    settingsSearchState
+	accentPicker      *accentPickerState
+	fontPicker        fontPickerState
+	copyRulesUI       copyRulesUIState
+	hotkeyRec         hotkeyRecorderState
+	pasteQueue        []int64
+	queueLastWasPaste bool
+	multiSelectMode   bool
+	multiSelected     []int64
+	pendingToast      string
+	memTrimming       atomic.Bool
+	saveMu            sync.Mutex
+	saveQueue         []func() (int64, error)
+	saveRunning       bool
+	backup            backupDialogState
+	textEditor        textEditorState
+	stickers          []*stickerWindow
+	nextStickerID     uint64
 }
 
 func newClipApp(st *store.Store, iconPNG []byte) *clipApp {
@@ -379,10 +338,8 @@ func (a *clipApp) unloadHiddenIdleState() {
 	a.items = nil
 	a.selected = -1
 	a.loadedRevision = 0
-	a.fileMenuStatID = 0
-	a.fileMenuStatPaths = nil
-	a.fileMenuExists = nil
-	a.fileMenuOpen = nil
+	a.cardMenu.clearStatCache()
+	a.cardMenu.fileOpen = nil
 
 	if a.memTrimming.CompareAndSwap(false, true) {
 		st := a.store
@@ -402,9 +359,7 @@ func (a *clipApp) unloadHiddenIdleState() {
 // trimming is deferred to releaseHiddenHeap() (5s) so transient spikes do not
 // immediately evict warm caches or thrash OS working set pages.
 func (a *clipApp) releaseHiddenMemory() {
-	a.fileMenuStatID = 0
-	a.fileMenuStatPaths = nil
-	a.fileMenuExists = nil
+	a.cardMenu.clearStatCache()
 	if strings.TrimSpace(a.query) == "" {
 		a.searchHits = nil
 	}
@@ -512,7 +467,7 @@ func (a *clipApp) ready() {
 	a.startForegroundTracker()
 	a.syncEdgeDocking()
 	a.reload()
-	a.updateTimer = time.AfterFunc(5*time.Second, func() {
+	a.updater.timer = time.AfterFunc(5*time.Second, func() {
 		if a.panel != nil {
 			a.panel.Update(func() { a.checkForUpdates(false) })
 		}

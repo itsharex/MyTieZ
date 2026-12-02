@@ -15,6 +15,15 @@ const (
 	autoUpdateInterval   = 24 * time.Hour
 )
 
+type updaterState struct {
+	timer      *time.Timer
+	checking   bool
+	installing bool
+	progress   int
+	ready      bool
+	available  *mygo.Update
+}
+
 func appVersion() string {
 	if mygo.App.IsReady() {
 		if v := mygo.App.Version(); v != "" {
@@ -25,7 +34,7 @@ func appVersion() string {
 }
 
 func (a *clipApp) checkForUpdates(manual bool) {
-	if a.updateChecking || a.updateInstalling {
+	if a.updater.checking || a.updater.installing {
 		return
 	}
 	if !manual && a.settings.LastUpdateCheck > 0 && time.Since(time.Unix(a.settings.LastUpdateCheck, 0)) < autoUpdateInterval {
@@ -37,7 +46,7 @@ func (a *clipApp) checkForUpdates(manual bool) {
 		}
 		return
 	}
-	a.updateChecking = true
+	a.updater.checking = true
 	panel := a.panel
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), updateCheckTimeout)
@@ -47,7 +56,7 @@ func (a *clipApp) checkForUpdates(manual bool) {
 			return
 		}
 		panel.Update(func() {
-			a.updateChecking = false
+			a.updater.checking = false
 			if err != nil {
 				if manual {
 					a.setStatus(locales.SettingsUpdateErr(err.Error()))
@@ -57,15 +66,15 @@ func (a *clipApp) checkForUpdates(manual bool) {
 			a.settings.LastUpdateCheck = time.Now().Unix()
 			a.persistSettings()
 			if up == nil {
-				a.availableUpdate = nil
-				a.updateReady = false
+				a.updater.available = nil
+				a.updater.ready = false
 				if manual {
 					a.setStatus(locales.SettingsUpToDate())
 				}
 				return
 			}
-			a.availableUpdate = up
-			a.updateReady = false
+			a.updater.available = up
+			a.updater.ready = false
 			if !manual {
 				a.setStatus(locales.SettingsUpdateAvailable(up.Version))
 			}
@@ -74,12 +83,12 @@ func (a *clipApp) checkForUpdates(manual bool) {
 }
 
 func (a *clipApp) installAvailableUpdate() {
-	if a.updateInstalling || a.availableUpdate == nil || !mygo.App.IsReady() {
+	if a.updater.installing || a.updater.available == nil || !mygo.App.IsReady() {
 		return
 	}
-	up := a.availableUpdate
-	a.updateInstalling = true
-	a.updateProgress = 0
+	up := a.updater.available
+	a.updater.installing = true
+	a.updater.progress = 0
 	panel := a.panel
 
 	go func() {
@@ -99,19 +108,19 @@ func (a *clipApp) installAvailableUpdate() {
 			}
 			lastPct = pct
 			panel.Update(func() {
-				a.updateProgress = pct
+				a.updater.progress = pct
 			})
 		})
 		if panel == nil {
 			return
 		}
 		panel.Update(func() {
-			a.updateInstalling = false
+			a.updater.installing = false
 			if err != nil {
 				a.setStatus(locales.SettingsUpdateErr(err.Error()))
 				return
 			}
-			a.updateReady = true
+			a.updater.ready = true
 		})
 	}()
 }

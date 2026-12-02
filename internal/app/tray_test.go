@@ -241,8 +241,8 @@ func TestSettingsFooterQuitButtonWhenTrayHidden(t *testing.T) {
 
 	// Shown and searchable when HideTrayIcon is enabled.
 	a.settings.HideTrayIcon = true
-	a.settingsSearchOpen = true
-	a.settingsQuery = "退出"
+	a.settingsSearch.open = true
+	a.settingsSearch.query = "退出"
 	tt.Frame()
 	if !tt.HasText(msgs.SettingsQuitApp()) {
 		t.Fatalf("expected quit button searchable when HideTrayIcon=true, texts=%q", tt.Texts())

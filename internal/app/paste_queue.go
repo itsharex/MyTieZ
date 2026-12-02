@@ -147,16 +147,14 @@ func (a *clipApp) toggleMultiSelectMode() {
 		return
 	}
 	a.closeFileMenus()
-	a.editingTagsID = 0
-	a.tagInput = ""
+	a.tags.closeEditor()
 	a.multiSelectMode = true
 	a.multiSelected = nil
 }
 
 func (a *clipApp) enterMultiSelectWith(id int64) {
 	a.closeFileMenus()
-	a.editingTagsID = 0
-	a.tagInput = ""
+	a.tags.closeEditor()
 	a.multiSelectMode = true
 	if id != 0 && !slices.Contains(a.multiSelected, id) {
 		a.multiSelected = append(a.multiSelected, id)

@@ -524,7 +524,7 @@ func (a *clipApp) buildDataSettingsGroup(c *ui.Context, msgs locales.Messages, d
 				render: func() {
 					a.renderSettingRow(c, msgs.SettingsClearAll(), "", func() {
 						a.renderSettingActionBtn(c, msgs.SettingsClearAllBtn(), "", func() {
-							a.confirmClearAllOpen = true
+							a.confirm.clearAll = true
 						})
 					})
 				},
@@ -904,7 +904,7 @@ func (a *clipApp) renderHotkeyRecorder(c *ui.Context) {
 	a.renderHotkeyRecorderRow(c, hotkeyRecorderSpec{
 		key:           "hotkey-recorder",
 		target:        recordTargetGlobal,
-		handle:        &a.hotkeyHandle,
+		handle:        &a.hotkeyRec.globalHandle,
 		title:         msgs.SettingsHotkey(),
 		desc:          msgs.SettingsHotkeyDesc(),
 		recordingDesc: msgs.SettingsHotkeyDescRecording(),
@@ -926,7 +926,7 @@ func (a *clipApp) renderGlobalPlainPasteHotkeyRecorder(c *ui.Context) {
 	a.renderHotkeyRecorderRow(c, hotkeyRecorderSpec{
 		key:           "global-plain-paste-recorder",
 		target:        recordTargetGlobalPlain,
-		handle:        &a.globalPlainHandle,
+		handle:        &a.hotkeyRec.globalPlainHandle,
 		title:         msgs.SettingsGlobalPlainPasteHotkey(),
 		desc:          msgs.SettingsGlobalPlainPasteDesc(),
 		recordingDesc: msgs.SettingsOptionalHotkeyDescRecording(),
@@ -948,7 +948,7 @@ func (a *clipApp) renderSeqPasteHotkeyRecorder(c *ui.Context) {
 	a.renderHotkeyRecorderRow(c, hotkeyRecorderSpec{
 		key:           "seq-paste-hotkey-recorder",
 		target:        recordTargetSeqPaste,
-		handle:        &a.seqHotkeyHandle,
+		handle:        &a.hotkeyRec.seqHandle,
 		title:         msgs.SettingsSeqPasteHotkey(),
 		desc:          msgs.SettingsSeqPasteHotkeyDesc(),
 		recordingDesc: msgs.SettingsOptionalHotkeyDescRecording(),

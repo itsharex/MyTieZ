@@ -14,18 +14,27 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+type backupDialogState struct {
+	open       bool
+	mode       string // "export" | "import"
+	password   string
+	importPath string
+	busy       bool
+	passHandle ui.Handle
+}
+
 func (a *clipApp) startExportBackup() {
-	if a.backupBusy || a.store == nil {
+	if a.backup.busy || a.store == nil {
 		return
 	}
-	a.backupDialogMode = "export"
-	a.backupPassword = ""
-	a.backupImportPath = ""
-	a.backupDialogOpen = true
+	a.backup.mode = "export"
+	a.backup.password = ""
+	a.backup.importPath = ""
+	a.backup.open = true
 }
 
 func (a *clipApp) startImportBackup() {
-	if a.backupBusy || a.store == nil || a.pickingApp {
+	if a.backup.busy || a.store == nil || a.pickingApp {
 		return
 	}
 	panel := a.panel
@@ -57,10 +66,10 @@ func (a *clipApp) startImportBackup() {
 				return
 			}
 			if manifest.Encrypted {
-				a.backupDialogMode = "import"
-				a.backupImportPath = zipPath
-				a.backupPassword = ""
-				a.backupDialogOpen = true
+				a.backup.mode = "import"
+				a.backup.importPath = zipPath
+				a.backup.password = ""
+				a.backup.open = true
 				return
 			}
 			a.runImportBackup(zipPath, "")
@@ -69,15 +78,15 @@ func (a *clipApp) startImportBackup() {
 }
 
 func (a *clipApp) confirmBackupDialog() {
-	if a.backupBusy {
+	if a.backup.busy {
 		return
 	}
-	pw := a.backupPassword
-	mode := a.backupDialogMode
-	importPath := a.backupImportPath
+	pw := a.backup.password
+	mode := a.backup.mode
+	importPath := a.backup.importPath
 	if mode == "export" {
-		a.backupDialogOpen = false
-		a.backupPassword = ""
+		a.backup.open = false
+		a.backup.password = ""
 		a.pickAndExportBackup(pw)
 		return
 	}
@@ -87,7 +96,7 @@ func (a *clipApp) confirmBackupDialog() {
 }
 
 func (a *clipApp) pickAndExportBackup(password string) {
-	if a.backupBusy || a.store == nil || a.pickingApp {
+	if a.backup.busy || a.store == nil || a.pickingApp {
 		return
 	}
 	panel := a.panel
@@ -120,12 +129,12 @@ func (a *clipApp) pickAndExportBackup(password string) {
 		}
 		panel.Update(func() {
 			a.pickingApp = false
-			a.backupBusy = true
+			a.backup.busy = true
 		})
 
 		res, exportErr := a.store.ExportBackupZip(dstPath, password)
 		panel.Update(func() {
-			a.backupBusy = false
+			a.backup.busy = false
 			if exportErr != nil {
 				a.setStatus(locales.SettingsExportErr(exportErr.Error()))
 				return
@@ -136,32 +145,32 @@ func (a *clipApp) pickAndExportBackup(password string) {
 }
 
 func (a *clipApp) runImportBackup(zipPath, password string) {
-	if a.backupBusy || a.store == nil {
+	if a.backup.busy || a.store == nil {
 		return
 	}
 	panel := a.panel
-	a.backupBusy = true
+	a.backup.busy = true
 	go func() {
 		res, err := a.store.ImportBackupZip(zipPath, password)
 		if panel == nil {
 			return
 		}
 		panel.Update(func() {
-			a.backupBusy = false
+			a.backup.busy = false
 			if err != nil {
 				if errors.Is(err, store.ErrBackupInvalidPassword) {
-					a.backupPassword = ""
+					a.backup.password = ""
 					a.setStatus(locales.SettingsBackupWrongPassword())
 					return
 				}
-				a.backupDialogOpen = false
-				a.backupPassword = ""
+				a.backup.open = false
+				a.backup.password = ""
 				a.setStatus(locales.SettingsImportErr(err.Error()))
 				return
 			}
-			a.backupDialogOpen = false
-			a.backupPassword = ""
-			a.backupImportPath = ""
+			a.backup.open = false
+			a.backup.password = ""
+			a.backup.importPath = ""
 			a.reload()
 			a.setStatus(locales.SettingsImportDone(strconv.Itoa(res.Imported), strconv.Itoa(res.Skipped)))
 		})
@@ -169,7 +178,7 @@ func (a *clipApp) runImportBackup(zipPath, password string) {
 }
 
 func (a *clipApp) renderBackupDialog(c *ui.Context) {
-	if !a.backupDialogOpen {
+	if !a.backup.open {
 		return
 	}
 	msgs := locales.In(c.Locale())
@@ -178,17 +187,17 @@ func (a *clipApp) renderBackupDialog(c *ui.Context) {
 	title := msgs.SettingsExportPasswordTitle()
 	desc := msgs.SettingsExportPasswordDesc()
 	confirmLabel := msgs.SettingsExportNext()
-	if a.backupDialogMode == "import" {
+	if a.backup.mode == "import" {
 		title = msgs.SettingsImportPasswordTitle()
 		desc = msgs.SettingsImportPasswordDesc()
 		confirmLabel = msgs.SettingsImportBtn()
 	}
 
-	ui.DialogBase(c, &a.backupDialogOpen, func(backdrop, panel ui.Element) {
+	ui.DialogBase(c, &a.backup.open, func(backdrop, panel ui.Element) {
 		backdrop.Background(ui.RGBA(0, 0, 0, 0.4))
 		if backdrop.OverlayShortcut(0, ui.KeyEscape) {
-			a.backupDialogOpen = false
-			a.backupPassword = ""
+			a.backup.open = false
+			a.backup.password = ""
 			return
 		}
 		room := max(float32(260), a.panelWidth()-48)
@@ -203,7 +212,7 @@ func (a *clipApp) renderBackupDialog(c *ui.Context) {
 				ui.Row(c).FillWidth().Height(36).Padding(0, 10).Radius(radiusGroup).
 					Background(t.Surface).Border(1, t.Border).AlignItems(ui.Center).
 					Children(func() {
-						inp := ui.TextInputBase(c, &a.backupPassword).Bind(&a.backupPassHandle).
+						inp := ui.TextInputBase(c, &a.backup.password).Bind(&a.backup.passHandle).
 							Grow(1).Password().
 							Placeholder(msgs.SettingsBackupPasswordPlaceholder()).
 							FontSize(13).TextColor(t.Text).
@@ -224,8 +233,8 @@ func (a *clipApp) renderBackupDialog(c *ui.Context) {
 					}
 					cancelBtn.Background(cBg).Border(1, t.Border.Alpha(0.7)).Transition(colorTransition).
 						OnClick(func() {
-							a.backupDialogOpen = false
-							a.backupPassword = ""
+							a.backup.open = false
+							a.backup.password = ""
 						}).
 						Children(func() {
 							ui.Text(c, msgs.DialogCancel()).FontSize(13).FontWeight(500).TextColor(t.Text)

@@ -182,7 +182,7 @@ func (a *clipApp) reload() {
 	a.loadedLimit = limit
 	if tagRev := a.store.TagRevision(); tagRev != a.loadedTagRevision {
 		if tags, err := a.store.ListAllTags(); err == nil {
-			a.allTags = tags
+			a.tags.all = tags
 			a.loadedTagRevision = tagRev
 		}
 	}
@@ -376,15 +376,15 @@ func (a *clipApp) plainPasteUsesSelection(panelVisible bool) bool {
 	if !panelVisible {
 		return false
 	}
-	if a.showSettings || a.editingTagsID != 0 || a.multiSelectMode ||
-		a.confirmClearOpen || a.confirmClearAllOpen || a.confirmResetOpen || a.backupDialogOpen || a.textEditorOpen {
+	if a.showSettings || a.tags.editingID != 0 || a.multiSelectMode ||
+		a.hasBlockingModal() {
 		return false
 	}
 	return a.selected >= 0 && a.selected < len(a.items)
 }
 
 func (a *clipApp) pasteLatestPlainTextGlobal() {
-	if a.recordingHotkey {
+	if a.hotkeyRec.recording {
 		return
 	}
 	panelVisible := a.panel != nil && a.panel.IsVisible()

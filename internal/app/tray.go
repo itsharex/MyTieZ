@@ -153,8 +153,8 @@ func (a *clipApp) setupAppLifecycle() {
 		a.stopHeapReleaseTimer()
 		a.stopIdleUnloadTimer()
 		a.flushPendingSettingsPersist()
-		if a.updateTimer != nil {
-			a.updateTimer.Stop()
+		if a.updater.timer != nil {
+			a.updater.timer.Stop()
 		}
 		a.saveWindowSize()
 		if a.stopWatch != nil {

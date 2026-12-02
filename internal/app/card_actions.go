@@ -141,38 +141,44 @@ func (a *clipApp) saveImageAs(item store.ClipItem) {
 	}()
 }
 
+type textEditorState struct {
+	open    bool
+	itemID  int64 // item ID currently being edited
+	content string
+	handle  ui.Handle
+}
+
 func (a *clipApp) openEditTextEditor(item store.ClipItem) {
 	if !isEditableTextKind(item.Kind) {
 		return
 	}
 	full := a.hydrateItem(item)
 	a.closeFileMenus()
-	a.editingTagsID = 0
-	a.tagInput = ""
-	a.textEditorItemID = full.ID
-	a.textEditorContent = full.Text
-	a.textEditorOpen = true
+	a.tags.closeEditor()
+	a.textEditor.itemID = full.ID
+	a.textEditor.content = full.Text
+	a.textEditor.open = true
 	a.stopKeyRouting()
 	a.activatePanelForInput()
 }
 
 func (a *clipApp) closeTextEditor() {
-	a.textEditorOpen = false
-	a.textEditorItemID = 0
-	a.textEditorContent = ""
+	a.textEditor.open = false
+	a.textEditor.itemID = 0
+	a.textEditor.content = ""
 }
 
 func (a *clipApp) saveTextEditor() {
-	if a.store == nil || a.textEditorItemID <= 0 {
+	if a.store == nil || a.textEditor.itemID <= 0 {
 		return
 	}
-	if strings.TrimSpace(a.textEditorContent) == "" {
+	if strings.TrimSpace(a.textEditor.content) == "" {
 		a.setStatus(locales.TextEditorEmptyErr())
 		return
 	}
 
-	id := a.textEditorItemID
-	if _, err := a.store.UpdateText(id, a.textEditorContent, a.updateTextOptions()); err != nil {
+	id := a.textEditor.itemID
+	if _, err := a.store.UpdateText(id, a.textEditor.content, a.updateTextOptions()); err != nil {
 		a.setStatus(locales.TextEditorSaveErr(err.Error()))
 		return
 	}
@@ -184,8 +190,8 @@ func (a *clipApp) saveTextEditor() {
 }
 
 func (a *clipApp) renderTextEditorDialog(c *ui.Context) {
-	if !a.textEditorOpen || a.textEditorItemID <= 0 {
-		if a.textEditorOpen || a.textEditorItemID != 0 || a.textEditorContent != "" {
+	if !a.textEditor.open || a.textEditor.itemID <= 0 {
+		if a.textEditor.open || a.textEditor.itemID != 0 || a.textEditor.content != "" {
 			a.closeTextEditor()
 		}
 		return
@@ -194,7 +200,7 @@ func (a *clipApp) renderTextEditorDialog(c *ui.Context) {
 	t := c.Theme()
 	title := msgs.TextEditorEditTitle()
 
-	ui.DialogBase(c, &a.textEditorOpen, func(backdrop, panel ui.Element) {
+	ui.DialogBase(c, &a.textEditor.open, func(backdrop, panel ui.Element) {
 		backdrop.Background(ui.Transparent)
 		if backdrop.OverlayShortcut(0, ui.KeyEscape) {
 			a.closeTextEditor()
@@ -213,8 +219,8 @@ func (a *clipApp) renderTextEditorDialog(c *ui.Context) {
 			Children(func() {
 				ui.Text(c, title).FontSize(13.5).FontWeight(600).TextColor(t.Text)
 
-				area := ui.TextArea(c.Key("text-editor-area"), &a.textEditorContent).
-					Bind(&a.textEditorHandle).
+				area := ui.TextArea(c.Key("text-editor-area"), &a.textEditor.content).
+					Bind(&a.textEditor.handle).
 					FillWidth().Height(160).Padding(9, 10).Radius(radiusGroup).
 					FontSize(13).LineHeight(1.45).
 					Background(t.Background).Border(1, t.Border).

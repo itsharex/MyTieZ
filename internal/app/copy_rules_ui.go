@@ -15,6 +15,11 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+type copyRulesUIState struct {
+	appInput  string
+	appHandle ui.Handle
+}
+
 var openAppRuleDialogFn = mygo.Dialog.Open
 
 func (a *clipApp) renderCopyRulesSettings(c *ui.Context, msgs locales.Messages, forceExpand bool) {
@@ -31,8 +36,8 @@ func (a *clipApp) renderCopyRulesSettings(c *ui.Context, msgs locales.Messages, 
 			ui.Column(c).FillWidth().Padding(2, 8, 8, 28).Gap(8).Children(func() {
 				// 手动输入进程名快速添加
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(6).Children(func() {
-					inp := ui.TextInput(c.Key("copy-rule-app-input"), &a.copyRuleAppInput).
-						Bind(&a.copyRuleAppHandle).
+					inp := ui.TextInput(c.Key("copy-rule-app-input"), &a.copyRulesUI.appInput).
+						Bind(&a.copyRulesUI.appHandle).
 						Grow(1).Height(pillHeight).Padding(0, 10).Radius(radiusControl).
 						FontSize(12.5).Background(t.Background).Border(1, t.Border).
 						Placeholder(msgs.SettingsCopyAppInputPlaceholder()).
@@ -43,7 +48,7 @@ func (a *clipApp) renderCopyRulesSettings(c *ui.Context, msgs locales.Messages, 
 							}
 						})
 					if inp.Submitted() {
-						a.addAppCopyRuleByName(a.copyRuleAppInput)
+						a.addAppCopyRuleByName(a.copyRulesUI.appInput)
 					}
 
 					addBtn := ui.ButtonBase(c.Key("copy-rule-add-btn")).Height(pillHeight).Padding(0, 10).
@@ -51,7 +56,7 @@ func (a *clipApp) renderCopyRulesSettings(c *ui.Context, msgs locales.Messages, 
 					addBtn.Background(surfaceBg(t, addBtn.Hovered())).Border(1, t.Border.Alpha(0.7)).
 						Transition(colorTransition).
 						OnClick(func() {
-							a.addAppCopyRuleByName(a.copyRuleAppInput)
+							a.addAppCopyRuleByName(a.copyRulesUI.appInput)
 						}).
 						Children(func() {
 							ui.Text(c, msgs.SettingsCopyAppAddBtn()).FontSize(12.5).FontWeight(500).TextColor(t.Text).SingleLine()
@@ -226,7 +231,7 @@ func (a *clipApp) addAppCopyRuleByName(raw string) {
 	if name == "" {
 		return
 	}
-	a.copyRuleAppInput = ""
+	a.copyRulesUI.appInput = ""
 	a.addAppCopyRule(name, "")
 }
 

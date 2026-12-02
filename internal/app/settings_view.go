@@ -46,6 +46,16 @@ type settingGroupDef struct {
 	entries  []settingEntry
 }
 
+type settingsSearchState struct {
+	query        string
+	open         bool
+	focusPending bool
+	wasFocused   bool
+	inputHandle  ui.Handle
+	boxHandle    ui.Handle
+	btnHandle    ui.Handle
+}
+
 var settingsFloatingSearchTransition = ui.ElementTransition{
 	Animation: &ui.Animation{
 		Duration: 180 * time.Millisecond,
@@ -56,47 +66,47 @@ var settingsFloatingSearchTransition = ui.ElementTransition{
 
 func (a *clipApp) openSettingsSearch() {
 	a.cancelHotkeyRecording()
-	a.settingsSearchOpen = true
-	a.settingsSearchFocusPending = true
-	a.settingsSearchWasFocused = false
+	a.settingsSearch.open = true
+	a.settingsSearch.focusPending = true
+	a.settingsSearch.wasFocused = false
 	a.activatePanelForInput()
 }
 
 func (a *clipApp) clearSettingsSearch() {
 	a.cancelHotkeyRecording()
-	a.settingsQuery = ""
+	a.settingsSearch.query = ""
 	a.settingsScroll = ui.ScrollState{}
-	a.settingsSearchFocusPending = true
-	a.settingsSearchWasFocused = false
+	a.settingsSearch.focusPending = true
+	a.settingsSearch.wasFocused = false
 	a.activatePanelForInput()
 }
 
 func (a *clipApp) closeSettingsSearch() {
 	a.cancelHotkeyRecording()
-	a.settingsSearchOpen = false
-	a.settingsSearchFocusPending = false
-	a.settingsSearchWasFocused = false
-	if a.settingsQuery != "" {
-		a.settingsQuery = ""
+	a.settingsSearch.open = false
+	a.settingsSearch.focusPending = false
+	a.settingsSearch.wasFocused = false
+	if a.settingsSearch.query != "" {
+		a.settingsSearch.query = ""
 		a.settingsScroll = ui.ScrollState{}
 	}
 }
 
 func (a *clipApp) activeHotkeyRecorderHandle() *ui.Handle {
-	switch a.recordingTarget {
+	switch a.hotkeyRec.target {
 	case recordTargetGlobal:
-		return &a.hotkeyHandle
+		return &a.hotkeyRec.globalHandle
 	case recordTargetGlobalPlain:
-		return &a.globalPlainHandle
+		return &a.hotkeyRec.globalPlainHandle
 	case recordTargetSeqPaste:
-		return &a.seqHotkeyHandle
+		return &a.hotkeyRec.seqHandle
 	default:
 		return nil
 	}
 }
 
 func (a *clipApp) syncHotkeyRecordingFocus(c *ui.Context) {
-	if !a.recordingHotkey || a.hotkeyFocusPending {
+	if !a.hotkeyRec.recording || a.hotkeyRec.focusPending {
 		return
 	}
 	if h := a.activeHotkeyRecorderHandle(); h == nil || !h.Focused(c) {
@@ -105,7 +115,7 @@ func (a *clipApp) syncHotkeyRecordingFocus(c *ui.Context) {
 }
 
 func (a *clipApp) cancelHotkeyRecordingIfUnmounted(c *ui.Context) {
-	if !a.recordingHotkey {
+	if !a.hotkeyRec.recording {
 		return
 	}
 	if h := a.activeHotkeyRecorderHandle(); h == nil || !c.Resolve(*h).Valid() {
@@ -114,7 +124,7 @@ func (a *clipApp) cancelHotkeyRecordingIfUnmounted(c *ui.Context) {
 }
 
 func (a *clipApp) toggleSettingsSearch() {
-	if a.settingsSearchOpen {
+	if a.settingsSearch.open {
 		a.closeSettingsSearch()
 		return
 	}
@@ -124,10 +134,10 @@ func (a *clipApp) toggleSettingsSearch() {
 func (a *clipApp) closeSettings() {
 	a.cancelHotkeyRecording()
 	a.showSettings = false
-	a.settingsSearchOpen = false
-	a.settingsSearchFocusPending = false
-	a.settingsSearchWasFocused = false
-	a.settingsQuery = ""
+	a.settingsSearch.open = false
+	a.settingsSearch.focusPending = false
+	a.settingsSearch.wasFocused = false
+	a.settingsSearch.query = ""
 	a.expanded.accentPicker = false
 	a.expanded.fontPicker = false
 	a.expanded.privacyKinds = false
@@ -135,11 +145,11 @@ func (a *clipApp) closeSettings() {
 	a.expanded.privacyMasking = false
 	a.expanded.copyRulesApps = false
 	a.expanded.copyRulesCleanup = false
-	a.copyRuleAppInput = ""
+	a.copyRulesUI.appInput = ""
 	a.settingsScroll = ui.ScrollState{}
-	a.fontQuery = ""
-	a.confirmClearAllOpen = false
-	a.confirmResetOpen = false
+	a.fontPicker.query = ""
+	a.confirm.clearAll = false
+	a.confirm.resetSettings = false
 }
 
 func settingsMatchQuery(query string, fields ...string) bool {
@@ -166,10 +176,10 @@ func (a *clipApp) settingsView(c *ui.Context) {
 	a.syncHotkeyRecordingFocus(c)
 
 	// 空搜索栏失焦（高亮边框消失）时在同一帧同步收起，且顶栏按钮同步取消高亮
-	if a.settingsSearchOpen && a.settingsSearchWasFocused && !a.settingsSearchFocusPending &&
-		strings.TrimSpace(a.settingsQuery) == "" &&
-		!a.settingsSearchBoxHandle.FocusWithin(c) &&
-		!a.settingsSearchBtnHandle.Focused(c) {
+	if a.settingsSearch.open && a.settingsSearch.wasFocused && !a.settingsSearch.focusPending &&
+		strings.TrimSpace(a.settingsSearch.query) == "" &&
+		!a.settingsSearch.boxHandle.FocusWithin(c) &&
+		!a.settingsSearch.btnHandle.Focused(c) {
 		a.closeSettingsSearch()
 	}
 
@@ -182,8 +192,8 @@ func (a *clipApp) settingsView(c *ui.Context) {
 				ui.Text(c, msgs.SettingsTitle()).FontSize(17).FontWeight(600).TextColor(t.Text)
 				ui.Box(c).Grow(1)
 				ui.Row(c).AlignItems(ui.Center).Gap(4).Children(func() {
-					a.renderHeaderIconBtn(c, iconSearch, msgs.SettingsSearchLabel(), a.settingsSearchOpen, false, a.toggleSettingsSearch).
-						Bind(&a.settingsSearchBtnHandle)
+					a.renderHeaderIconBtn(c, iconSearch, msgs.SettingsSearchLabel(), a.settingsSearch.open, false, a.toggleSettingsSearch).
+						Bind(&a.settingsSearch.btnHandle)
 					a.renderWindowActionButtons(c)
 				})
 			})
@@ -194,7 +204,7 @@ func (a *clipApp) settingsView(c *ui.Context) {
 		fade := seam.Animate("seam", b2f(scrolled), 140*time.Millisecond)
 		seam.Background(t.Border.Alpha(0.16 + 0.42*fade))
 
-		query := strings.TrimSpace(a.settingsQuery)
+		query := strings.TrimSpace(a.settingsSearch.query)
 		searching := query != ""
 		groups := a.buildSettingsGroups(c, msgs, searching)
 
@@ -216,7 +226,7 @@ func (a *clipApp) settingsView(c *ui.Context) {
 				})
 			}
 			topPad := float32(12)
-			if searching && a.settingsSearchOpen {
+			if searching && a.settingsSearch.open {
 				// 仅在展示搜索结果时为顶部悬浮栏预留空间；刚打开搜索栏时不挤压下方卡片
 				topPad = 12 + searchBoxHeight + 10
 			}
@@ -276,7 +286,7 @@ func (a *clipApp) settingsView(c *ui.Context) {
 				})
 			})
 
-			if a.settingsSearchOpen {
+			if a.settingsSearch.open {
 				a.renderSettingsFloatingSearch(c, msgs)
 			}
 		})
@@ -289,20 +299,20 @@ func (a *clipApp) settingsView(c *ui.Context) {
 
 func (a *clipApp) renderSettingsFloatingSearch(c *ui.Context, msgs locales.Messages) {
 	t := c.Theme()
-	if a.settingsSearchFocusPending {
-		a.settingsSearchFocusPending = false
-		a.settingsSearchHandle.Focus(c)
+	if a.settingsSearch.focusPending {
+		a.settingsSearch.focusPending = false
+		a.settingsSearch.inputHandle.Focus(c)
 	}
-	focused := a.settingsSearchHandle.Focused(c)
-	if focused || a.settingsSearchBoxHandle.FocusWithin(c) {
-		a.settingsSearchWasFocused = true
+	focused := a.settingsSearch.inputHandle.Focused(c)
+	if focused || a.settingsSearch.boxHandle.FocusWithin(c) {
+		a.settingsSearch.wasFocused = true
 	}
 	searchBorder := t.Border
 	if focused {
 		searchBorder = t.Accent
 	}
 	ui.Row(c.Key("settings-floating-search")).
-		Bind(&a.settingsSearchBoxHandle).
+		Bind(&a.settingsSearch.boxHandle).
 		Absolute().Top(12).Left(16).Right(16).ZIndex(25).
 		Height(searchBoxHeight).Padding(0, 12).Gap(8).
 		AlignItems(ui.Center).Radius(radiusControl).
@@ -316,15 +326,15 @@ func (a *clipApp) renderSettingsFloatingSearch(c *ui.Context, msgs locales.Messa
 		}).
 		Children(func() {
 			ui.Icon(c, iconSearch).FontSize(18).TextColor(t.TextMuted)
-			in := ui.TextInputBase(c.Key("settings-search-input"), &a.settingsQuery).
-				Bind(&a.settingsSearchHandle).
+			in := ui.TextInputBase(c.Key("settings-search-input"), &a.settingsSearch.query).
+				Bind(&a.settingsSearch.inputHandle).
 				Grow(1).FontSize(14).FontWeight(500).
 				Placeholder(msgs.SettingsSearchPlaceholder()).
 				Label(msgs.SettingsSearchLabel())
 			if in.Changed() {
 				a.settingsScroll = ui.ScrollState{}
 			}
-			if a.settingsQuery != "" {
+			if a.settingsSearch.query != "" {
 				clr := ui.ButtonBase(c.Key("settings-search-clear")).Size(24, 24).Center().
 					Radius(radiusMicro).Label(msgs.SettingsSearchClear())
 				if clr.Hovered() {
@@ -388,7 +398,7 @@ func (a *clipApp) renderSettingsFooter(c *ui.Context, msgs locales.Messages) {
 				resetBtn.AnimatePose(ui.Pose{}, ui.Snappy)
 			}
 			resetBtn.Background(resetBg).Border(1, resetBorder).Transition(colorTransition).
-				OnClick(func() { a.confirmResetOpen = true }).
+				OnClick(func() { a.confirm.resetSettings = true }).
 				Children(func() {
 					ui.Row(c).AlignItems(ui.Center).Gap(7).Children(func() {
 						ui.Icon(c, iconRotateCcw).FontSize(16).TextColor(resetText)
@@ -431,14 +441,14 @@ func (a *clipApp) renderUpdateControls(c *ui.Context, msgs locales.Messages) {
 	btnLabel := msgs.SettingsCheckUpdate()
 	accent := false
 	switch {
-	case a.updateReady:
+	case a.updater.ready:
 		btnLabel = msgs.SettingsRestartToUpdate()
 		accent = true
-	case a.updateInstalling:
-		btnLabel = msgs.SettingsDownloadingUpdate(strconv.Itoa(a.updateProgress))
-	case a.updateChecking:
+	case a.updater.installing:
+		btnLabel = msgs.SettingsDownloadingUpdate(strconv.Itoa(a.updater.progress))
+	case a.updater.checking:
 		btnLabel = msgs.SettingsCheckingUpdate()
-	case a.availableUpdate != nil:
+	case a.updater.available != nil:
 		btnLabel = msgs.SettingsInstallUpdate()
 		accent = true
 	}
@@ -456,13 +466,13 @@ func (a *clipApp) renderUpdateControls(c *ui.Context, msgs locales.Messages) {
 	btn.Background(bg).Border(1, border).Transition(colorTransition).
 		OnClick(func() {
 			switch {
-			case a.updateReady:
+			case a.updater.ready:
 				if mygo.App.IsReady() {
 					mygo.App.Relaunch()
 				}
-			case a.updateChecking || a.updateInstalling:
+			case a.updater.checking || a.updater.installing:
 				return
-			case a.availableUpdate != nil:
+			case a.updater.available != nil:
 				a.installAvailableUpdate()
 			default:
 				a.checkForUpdates(true)

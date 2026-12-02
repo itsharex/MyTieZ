@@ -373,10 +373,10 @@ func (a *clipApp) renderNumberStepperRow(c *ui.Context, label string, val *int, 
 func (a *clipApp) renderHotkeyRecorderRow(c *ui.Context, spec hotkeyRecorderSpec) {
 	t := c.Theme()
 	msgs := locales.In(c.Locale())
-	recording := a.recordingHotkey && a.recordingTarget == spec.target
+	recording := a.hotkeyRec.recording && a.hotkeyRec.target == spec.target
 
-	if recording && a.hotkeyFocusPending {
-		a.hotkeyFocusPending = false
+	if recording && a.hotkeyRec.focusPending {
+		a.hotkeyRec.focusPending = false
 		spec.handle.Focus(c)
 	} else if recording && !spec.handle.Focused(c) {
 		a.cancelHotkeyRecording()
@@ -403,7 +403,7 @@ func (a *clipApp) renderHotkeyRecorderRow(c *ui.Context, spec hotkeyRecorderSpec
 				labelText = spec.emptyLabel
 			}
 			if recording {
-				labelText = recordingHotkeyLabel(msgs, a.hotkeyMods)
+				labelText = recordingHotkeyLabel(msgs, a.hotkeyRec.mods)
 			}
 
 			recBtn := ui.ButtonBase(c.Key(spec.key)).Bind(spec.handle).

@@ -104,24 +104,37 @@ func tagChipAppliedStyle(tag string, dark, hovered bool) (bg, fg, border ui.Colo
 	return bg, ui.Hex("#0f172a"), border, 0.12, 10, 3
 }
 
+type tagState struct {
+	editingID    int64
+	input        string
+	inputHandle  ui.Handle
+	focusPending bool
+	all          []string
+	editingOrder []string
+}
+
+func (s *tagState) closeEditor() {
+	s.editingID = 0
+	s.input = ""
+	s.focusPending = false
+	s.editingOrder = nil
+}
+
 func (a *clipApp) toggleTagEditor(id int64) {
-	if a.editingTagsID == id {
-		a.editingTagsID = 0
-		a.tagInput = ""
-		a.tagFocusPending = false
-		a.editingTagOrder = nil
+	if a.tags.editingID == id {
+		a.tags.closeEditor()
 		return
 	}
 	a.openTagEditor(id)
 }
 
 func (a *clipApp) openTagEditor(id int64) {
-	if a.editingTagsID != id {
-		a.editingTagsID = id
-		a.tagInput = ""
-		a.editingTagOrder = append([]string(nil), a.allTags...)
+	if a.tags.editingID != id {
+		a.tags.editingID = id
+		a.tags.input = ""
+		a.tags.editingOrder = append([]string(nil), a.tags.all...)
 	}
-	a.tagFocusPending = true
+	a.tags.focusPending = true
 	a.activatePanelForInput()
 }
 
@@ -135,7 +148,7 @@ func (a *clipApp) addTagToItem(item store.ClipItem, raw string) {
 	}
 	for _, existing := range item.Tags {
 		if existing == tag {
-			a.tagInput = ""
+			a.tags.input = ""
 			return
 		}
 	}
@@ -144,17 +157,17 @@ func (a *clipApp) addTagToItem(item store.ClipItem, raw string) {
 		log.Printf("update tags: %v", err)
 		return
 	}
-	a.tagInput = ""
-	if a.editingTagsID != 0 {
+	a.tags.input = ""
+	if a.tags.editingID != 0 {
 		found := false
-		for _, t := range a.editingTagOrder {
+		for _, t := range a.tags.editingOrder {
 			if t == tag {
 				found = true
 				break
 			}
 		}
 		if !found {
-			a.editingTagOrder = append(a.editingTagOrder, tag)
+			a.tags.editingOrder = append(a.tags.editingOrder, tag)
 		}
 	}
 	a.reload()
@@ -192,9 +205,9 @@ func (a *clipApp) filterByTag(tag string) {
 }
 
 func (a *clipApp) pickableTagSuggestions(_ store.ClipItem) []string {
-	source := a.allTags
-	if len(a.editingTagOrder) > 0 {
-		source = a.editingTagOrder
+	source := a.tags.all
+	if len(a.tags.editingOrder) > 0 {
+		source = a.tags.editingOrder
 	}
 	if len(source) == 0 {
 		return nil
@@ -241,7 +254,7 @@ func (a *clipApp) fitOverlayTags(c *ui.Context, t *ui.Theme, tags []string) (vis
 }
 
 func (a *clipApp) renderCardTags(c *ui.Context, t *ui.Theme, item store.ClipItem) {
-	editing := a.editingTagsID == item.ID
+	editing := a.tags.editingID == item.ID
 	if len(item.Tags) == 0 && !editing {
 		return
 	}
@@ -336,16 +349,16 @@ func (a *clipApp) renderCardTags(c *ui.Context, t *ui.Theme, item store.ClipItem
 				}
 			}).
 			Children(func() {
-			inp := ui.TextInput(c, &a.tagInput).Bind(&a.tagInputHandle).
+			inp := ui.TextInput(c, &a.tags.input).Bind(&a.tags.inputHandle).
 				Placeholder(msgs.TagsInputPlaceholder()).
 				Grow(1).Height(26).Padding(0, 8).Radius(radiusMicro).
 				FontSize(12).Background(t.Background).Border(1, t.Border).Label(msgs.TagsInputLabel())
-			if a.tagFocusPending {
-				a.tagFocusPending = false
-				a.tagInputHandle.Focus(c)
+			if a.tags.focusPending {
+				a.tags.focusPending = false
+				a.tags.inputHandle.Focus(c)
 			}
 			if inp.Submitted() {
-				a.addTagToItem(item, a.tagInput)
+				a.addTagToItem(item, a.tags.input)
 			}
 
 			addBtn := ui.ButtonBase(c).Height(26).Padding(0, 9).Radius(radiusMicro).Label(msgs.TagsAddA11y())
@@ -355,7 +368,7 @@ func (a *clipApp) renderCardTags(c *ui.Context, t *ui.Theme, item store.ClipItem
 			}
 			addBtn.Background(addBg).
 				OnClick(func() {
-					a.addTagToItem(item, a.tagInput)
+					a.addTagToItem(item, a.tags.input)
 				}).
 				Children(func() {
 					ui.Text(c, msgs.TagsAddBtn()).FontSize(11.5).FontWeight(600).TextColor(t.AccentText)
@@ -368,9 +381,7 @@ func (a *clipApp) renderCardTags(c *ui.Context, t *ui.Theme, item store.ClipItem
 			}
 			doneBtn.Background(doneBg).Border(1, t.Border).
 				OnClick(func() {
-					a.editingTagsID = 0
-					a.tagInput = ""
-					a.editingTagOrder = nil
+					a.tags.closeEditor()
 				}).
 				Children(func() {
 					ui.Text(c, msgs.TagsDoneBtn()).FontSize(11.5).FontWeight(600).TextColor(t.TextMuted)
@@ -427,10 +438,10 @@ func (a *clipApp) renderCardTags(c *ui.Context, t *ui.Theme, item store.ClipItem
 }
 
 func (a *clipApp) renderSearchTagPopover(c *ui.Context, t *ui.Theme) {
-	if !a.searchHandle.Focused(c) || a.controlsCollapsed || strings.TrimSpace(a.query) != "" || len(a.allTags) == 0 {
+	if !a.searchHandle.Focused(c) || a.controlsCollapsed || strings.TrimSpace(a.query) != "" || len(a.tags.all) == 0 {
 		return
 	}
-	tags := a.allTags
+	tags := a.tags.all
 	if len(tags) > 18 {
 		tags = tags[:18]
 	}

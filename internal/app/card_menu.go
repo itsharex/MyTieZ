@@ -28,6 +28,23 @@ const (
 	fileMenuPanelRadius    float32 = 10
 )
 
+type cardMenuState struct {
+	fileOpen     map[int64]*bool
+	statID       int64
+	statAt       time.Time
+	statPaths    []string
+	exists       map[string]bool
+	rootHandle   ui.Handle
+	closeContext bool
+}
+
+func (s *cardMenuState) clearStatCache() {
+	s.statID = 0
+	s.statAt = time.Time{}
+	s.statPaths = nil
+	s.exists = nil
+}
+
 type cardMenuAction struct {
 	id              string
 	separatorBefore bool
@@ -142,7 +159,7 @@ var cardContextMenuActions = []cardMenuAction{
 	{
 		id: "quick_tag",
 		visible: func(a *clipApp, _ store.ClipItem) bool {
-			return len(a.allTags) > 0
+			return len(a.tags.all) > 0
 		},
 		build: func(a *clipApp, _ *ui.Context, msgs locales.Messages, item store.ClipItem, m *ui.Menu) {
 			subTitle := msgs.CardMenuQuickTag()
@@ -152,7 +169,7 @@ var cardContextMenuActions = []cardMenuAction{
 				for _, tg := range item.Tags {
 					existing[tg] = struct{}{}
 				}
-				for i, tag := range a.allTags {
+				for i, tag := range a.tags.all {
 					tagName := tag
 					_, applied := existing[tagName]
 					it := sub.Item(tagName).
@@ -213,30 +230,30 @@ var cardContextMenuActions = []cardMenuAction{
 }
 
 func (a *clipApp) fileMenuOpenPtr(id int64) *bool {
-	if a.fileMenuOpen == nil {
-		a.fileMenuOpen = make(map[int64]*bool)
+	if a.cardMenu.fileOpen == nil {
+		a.cardMenu.fileOpen = make(map[int64]*bool)
 	}
-	if ptr, ok := a.fileMenuOpen[id]; ok {
+	if ptr, ok := a.cardMenu.fileOpen[id]; ok {
 		return ptr
 	}
-	if len(a.fileMenuOpen) > 64 && !a.hasOpenFileMenu() {
-		a.fileMenuOpen = make(map[int64]*bool)
+	if len(a.cardMenu.fileOpen) > 64 && !a.hasOpenFileMenu() {
+		a.cardMenu.fileOpen = make(map[int64]*bool)
 	}
 	open := false
-	a.fileMenuOpen[id] = &open
+	a.cardMenu.fileOpen[id] = &open
 	return &open
 }
 
 func (a *clipApp) isFileMenuOpen(id int64) bool {
-	if a.fileMenuOpen == nil {
+	if a.cardMenu.fileOpen == nil {
 		return false
 	}
-	ptr, ok := a.fileMenuOpen[id]
+	ptr, ok := a.cardMenu.fileOpen[id]
 	return ok && ptr != nil && *ptr
 }
 
 func (a *clipApp) hasOpenFileMenu() bool {
-	for _, ptr := range a.fileMenuOpen {
+	for _, ptr := range a.cardMenu.fileOpen {
 		if ptr != nil && *ptr {
 			return true
 		}
@@ -245,24 +262,21 @@ func (a *clipApp) hasOpenFileMenu() bool {
 }
 
 func (a *clipApp) closeFileMenus() {
-	a.closeCardContextMenu = true
-	for _, ptr := range a.fileMenuOpen {
+	a.cardMenu.closeContext = true
+	for _, ptr := range a.cardMenu.fileOpen {
 		if ptr != nil {
 			*ptr = false
 		}
 	}
-	a.fileMenuOpen = nil
-	a.fileMenuStatID = 0
-	a.fileMenuStatAt = time.Time{}
-	a.fileMenuStatPaths = nil
-	a.fileMenuExists = nil
+	a.cardMenu.fileOpen = nil
+	a.cardMenu.clearStatCache()
 }
 
 func (a *clipApp) fileMenuExistMap(item store.ClipItem, files []string) map[string]bool {
-	if a.fileMenuStatID == item.ID && a.fileMenuExists != nil &&
-		time.Since(a.fileMenuStatAt) < fileMenuStatTTL &&
-		slices.Equal(a.fileMenuStatPaths, files) {
-		return a.fileMenuExists
+	if a.cardMenu.statID == item.ID && a.cardMenu.exists != nil &&
+		time.Since(a.cardMenu.statAt) < fileMenuStatTTL &&
+		slices.Equal(a.cardMenu.statPaths, files) {
+		return a.cardMenu.exists
 	}
 
 	exists := make(map[string]bool, min(len(files), maxFileMenuEntries)+1)
@@ -287,10 +301,10 @@ func (a *clipApp) fileMenuExistMap(item store.ClipItem, files []string) map[stri
 		}
 	}
 
-	a.fileMenuStatID = item.ID
-	a.fileMenuStatAt = time.Now()
-	a.fileMenuStatPaths = slices.Clone(files)
-	a.fileMenuExists = exists
+	a.cardMenu.statID = item.ID
+	a.cardMenu.statAt = time.Now()
+	a.cardMenu.statPaths = slices.Clone(files)
+	a.cardMenu.exists = exists
 	return exists
 }
 
@@ -360,8 +374,8 @@ func (a *clipApp) cardPopoverPanelStyle(c *ui.Context, t *ui.Theme, maxW float32
 	return func(panel ui.Element) {
 		minW, curMaxW := cardMenuMinWidth, maxW
 		if panelIdx == 0 {
-			panel.Bind(&a.cardMenuRootHandle)
-		} else if rb := a.cardMenuRootHandle.Bounds(c); rb.W > 0 {
+			panel.Bind(&a.cardMenu.rootHandle)
+		} else if rb := a.cardMenu.rootHandle.Bounds(c); rb.W > 0 {
 			const edgeMargin float32 = 4
 			leftRoom := rb.X - edgeMargin
 			rightRoom := a.panelWidth() - edgeMargin - (rb.X + rb.W)
@@ -551,7 +565,7 @@ func (a *clipApp) renderFileOpenMenuBtn(c *ui.Context, item store.ClipItem, acti
 }
 
 func (a *clipApp) buildCardContextMenu(c *ui.Context, item store.ClipItem, m *ui.Menu) {
-	if a.closeCardContextMenu {
+	if a.cardMenu.closeContext {
 		return
 	}
 	msgs := locales.In(c.Locale())

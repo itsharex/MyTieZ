@@ -9,6 +9,12 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+type fontPickerState struct {
+	query  string
+	fonts  []ui.FontFamily
+	loaded bool
+}
+
 const defaultUIFont = "Microsoft YaHei UI"
 
 var preferredFontOrder = []string{
@@ -30,10 +36,10 @@ var preferredFontOrder = []string{
 
 // ensureSystemFonts 仅在字体选择器首次展开时按需枚举并缓存系统字体，避免启动耗时。
 func (a *clipApp) ensureSystemFonts() {
-	if a.systemFontsLoaded {
+	if a.fontPicker.loaded {
 		return
 	}
-	a.systemFontsLoaded = true
+	a.fontPicker.loaded = true
 	raw := ui.FontFamilies()
 	if len(raw) == 0 {
 		return
@@ -68,7 +74,7 @@ func (a *clipApp) ensureSystemFonts() {
 		}
 		return strings.Compare(strings.ToLower(x.Name), strings.ToLower(y.Name))
 	})
-	a.systemFonts = filtered
+	a.fontPicker.fonts = filtered
 }
 
 func (a *clipApp) setFontFamily(family string) {
@@ -138,19 +144,19 @@ func (a *clipApp) renderFontPickerSection(c *ui.Context, msgs locales.Messages) 
 						})
 					searchWrap.Children(func() {
 						ui.Icon(c, iconSearch).FontSize(13).TextColor(t.TextMuted).Shrink(0)
-						inp := ui.TextInputBase(c.Key("font-search"), &a.fontQuery).
+						inp := ui.TextInputBase(c.Key("font-search"), &a.fontPicker.query).
 							Grow(1).FontSize(12.5).TextColor(t.Text).
 							Placeholder(msgs.SettingsFontSearch()).Label(msgs.SettingsFontSearch())
 						if inp.Focused() {
 							searchWrap.Border(1.5, t.Accent)
 						}
-						if a.fontQuery != "" {
+						if a.fontPicker.query != "" {
 							clr := ui.ButtonBase(c).Size(20, 20).Radius(10).Center().Label(msgs.SearchClear())
 							if clr.Hovered() {
 								clr.Background(t.SurfacePressed)
 							}
 							clr.OnClick(func() {
-								a.fontQuery = ""
+								a.fontPicker.query = ""
 							}).Children(func() {
 								ui.Icon(c, iconClear).FontSize(11).TextColor(t.TextMuted)
 							})
@@ -174,13 +180,13 @@ func (a *clipApp) renderFontPickerSection(c *ui.Context, msgs locales.Messages) 
 					}
 				})
 
-				q := strings.ToLower(strings.TrimSpace(a.fontQuery))
+				q := strings.ToLower(strings.TrimSpace(a.fontPicker.query))
 				showDefault := q == "" ||
 					strings.Contains(strings.ToLower(msgs.SettingsFontDefault()), q) ||
 					strings.Contains(strings.ToLower(defaultUIFont), q)
 
-				matches := make([]ui.FontFamily, 0, len(a.systemFonts))
-				for _, f := range a.systemFonts {
+				matches := make([]ui.FontFamily, 0, len(a.fontPicker.fonts))
+				for _, f := range a.fontPicker.fonts {
 					if q == "" || strings.Contains(strings.ToLower(f.Name), q) {
 						matches = append(matches, f)
 					}

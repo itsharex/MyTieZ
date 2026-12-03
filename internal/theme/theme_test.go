@@ -209,6 +209,20 @@ func TestResolveThemeSurfaceBorderTextOverrides(t *testing.T) {
 		t.Fatalf("expected translucent Surface/Hover/Pressed with SurfaceOpacity=0.60, got alphas=%d,%d,%d",
 			bgOpacity.Surface.A, bgOpacity.SurfaceHover.A, bgOpacity.SurfacePressed.A)
 	}
+
+	// Ground-effect presets apply subtle default SurfaceOpacity while crisp presets remain opaque.
+	for _, id := range []string{"sakura", "walnut", "cyberpunk", "gold", "mochi"} {
+		resolved := Resolve(ResolveOptions{ThemeID: id, ColorMode: "dark"})
+		if resolved.Surface.A >= 255 {
+			t.Fatalf("expected ground-effect preset %q to resolve with translucent Surface, got alpha=%d", id, resolved.Surface.A)
+		}
+	}
+	for _, id := range []string{"default", "mono", "terminal"} {
+		resolved := Resolve(ResolveOptions{ThemeID: id, ColorMode: "dark"})
+		if resolved.Surface.A != 255 {
+			t.Fatalf("expected solid preset %q to remain opaque, got alpha=%d", id, resolved.Surface.A)
+		}
+	}
 }
 
 func TestEffectsPaintGroundAndOverlayRenderCleanly(t *testing.T) {

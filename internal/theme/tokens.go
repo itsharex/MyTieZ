@@ -243,16 +243,17 @@ type BackdropPreset struct {
 
 // Preset defines a complete theme bundle including light/dark palettes, metrics, motion, backdrop, and effects.
 type Preset struct {
-	ID       string
-	Light    *ui.Theme
-	Dark     *ui.Theme
-	Metrics  Metrics
-	Motion   Motion
-	Backdrop *BackdropPreset
-	Effects  Effects
-	Font     string
-	Name     func(locales.Messages) string
-	Keywords string
+	ID             string
+	Light          *ui.Theme
+	Dark           *ui.Theme
+	Metrics        Metrics
+	Motion         Motion
+	Backdrop       *BackdropPreset
+	Effects        Effects
+	SurfaceOpacity float32
+	Font           string
+	Name           func(locales.Messages) string
+	Keywords       string
 }
 
 // ThemeFor returns the light or dark *ui.Theme for this preset.

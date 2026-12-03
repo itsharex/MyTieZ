@@ -109,17 +109,24 @@ func buildThemeFromPalette(dark bool, p palette, m Metrics, font string) *ui.The
 	return t
 }
 
-func makePreset(id string, lightPal, darkPal palette, m Metrics, mo Motion, fx Effects, font string, name func(locales.Messages) string, keywords string) Preset {
+func makePreset(id string, lightPal, darkPal palette, m Metrics, mo Motion, fx Effects, surfaceOpacity float32, font string, name func(locales.Messages) string, keywords string) Preset {
+	light := buildThemeFromPalette(false, lightPal, m, font)
+	dark := buildThemeFromPalette(true, darkPal, m, font)
+	if surfaceOpacity > 0 {
+		ApplySurfaceOpacity(light, surfaceOpacity)
+		ApplySurfaceOpacity(dark, surfaceOpacity)
+	}
 	return Preset{
-		ID:       id,
-		Light:    buildThemeFromPalette(false, lightPal, m, font),
-		Dark:     buildThemeFromPalette(true, darkPal, m, font),
-		Metrics:  m,
-		Motion:   mo,
-		Effects:  fx,
-		Font:     font,
-		Name:     name,
-		Keywords: keywords,
+		ID:             id,
+		Light:          light,
+		Dark:           dark,
+		Metrics:        m,
+		Motion:         mo,
+		Effects:        fx,
+		SurfaceOpacity: surfaceOpacity,
+		Font:           font,
+		Name:           name,
+		Keywords:       keywords,
 	}
 }
 
@@ -259,7 +266,7 @@ var All = []Preset{
 		"sakura",
 		palette{
 			bg: "#fff5f7", surface: "#ffffff", surfaceHover: "#fff0f4", surfacePressed: "#ffe4ec",
-			border: "#f3d5df", text: "#3a2430", textMuted: "#735564", accent: "#c92a63", danger: "#c42840",
+			border: "#f4d8e2", text: "#3a2430", textMuted: "#735564", accent: "#c92a63", danger: "#c42840",
 		},
 		palette{
 			bg: "#1c1218", surface: "#271a22", surfaceHover: "#32222c", surfacePressed: "#3d2a36",
@@ -268,6 +275,7 @@ var All = []Preset{
 		sakuraMetrics,
 		bouncyMotion,
 		Effects{Ground: GroundSakura},
+		0.94,
 		"",
 		func(m locales.Messages) string { return m.ThemeSakura() },
 		"sakura pink cherry blossom 樱花 櫻花 粉",
@@ -276,7 +284,7 @@ var All = []Preset{
 		"walnut",
 		palette{
 			bg: "#f9f2e9", surface: "#fffaf4", surfaceHover: "#f5ece1", surfacePressed: "#ebdfd0",
-			border: "#e4d5c3", text: "#26170b", textMuted: "#65503f", accent: "#b84d06", danger: "#b42d1c",
+			border: "#e6d7c6", text: "#26170b", textMuted: "#65503f", accent: "#b84d06", danger: "#b42d1c",
 		},
 		palette{
 			bg: "#20140b", surface: "#2b1c11", surfaceHover: "#362417", surfacePressed: "#422d1e",
@@ -285,6 +293,7 @@ var All = []Preset{
 		walnutMetrics,
 		withHoverLift(smoothMotion, -1.5),
 		Effects{Ground: GroundWarmVignette},
+		0.95,
 		"",
 		func(m locales.Messages) string { return m.ThemeWalnut() },
 		"walnut warm amber brown wood 胡桃 暖棕",
@@ -297,11 +306,12 @@ var All = []Preset{
 		},
 		palette{
 			bg: "#0a0718", surface: "#140e29", surfaceHover: "#1e163d", surfacePressed: "#291e52",
-			border: "#434585", text: "#eef8ff", textMuted: "#8be0f0", accent: "#ff4da6", danger: "#ff5c7c",
+			border: "#4b4d96", text: "#eef8ff", textMuted: "#8be0f0", accent: "#ff4da6", danger: "#ff5c7c",
 		},
 		cyberpunkMetrics,
 		withHoverLift(snappyMotion, -2),
 		Effects{Ground: GroundCyberpunk},
+		0.90,
 		"",
 		func(m locales.Messages) string { return m.ThemeCyberpunk() },
 		"cyberpunk neon synthwave magenta cyan 赛博朋克 賽博龐克 霓虹",
@@ -314,11 +324,12 @@ var All = []Preset{
 		},
 		palette{
 			bg: "#0e0d0b", surface: "#171510", surfaceHover: "#221e16", surfacePressed: "#2e281d",
-			border: "#54462a", text: "#f7f1e3", textMuted: "#c7b68e", accent: "#e5c158", danger: "#f87171",
+			border: "#5e4e30", text: "#f7f1e3", textMuted: "#c7b68e", accent: "#e5c158", danger: "#f87171",
 		},
 		goldMetrics,
 		withHoverLift(smoothMotion, -2),
 		Effects{Ground: GroundGold},
+		0.94,
 		"",
 		func(m locales.Messages) string { return m.ThemeGold() },
 		"gold obsidian luxury champagne amber 曜金 黑金 鎏金 金色",
@@ -336,6 +347,7 @@ var All = []Preset{
 		monoMetrics,
 		withHoverLift(snappyMotion, -1),
 		Effects{},
+		0,
 		"",
 		func(m locales.Messages) string { return m.ThemeMono() },
 		"mono monochrome minimal ink black white 极简黑白 極簡黑白 黑白 极简",
@@ -344,7 +356,7 @@ var All = []Preset{
 		"mochi",
 		palette{
 			bg: "#f7f3ff", surface: "#ffffff", surfaceHover: "#f9f5ff", surfacePressed: "#eee6ff",
-			border: "#e4d9f7", text: "#34264a", textMuted: "#675780", accent: "#7c3aed", danger: "#c81e1e",
+			border: "#e6dcf8", text: "#34264a", textMuted: "#675780", accent: "#7c3aed", danger: "#c81e1e",
 		},
 		palette{
 			bg: "#181424", surface: "#231d33", surfaceHover: "#2d2642", surfacePressed: "#372f50",
@@ -353,6 +365,7 @@ var All = []Preset{
 		mochiMetrics,
 		withHoverLift(bouncyMotion, -3.5),
 		Effects{Ground: GroundMochiSparkles},
+		0.93,
 		"",
 		func(m locales.Messages) string { return m.ThemeMochi() },
 		"mochi lavender purple violet 麻薯 麻糬 紫",
@@ -364,12 +377,13 @@ var All = []Preset{
 			border: "#cad9ca", text: "#0d220d", textMuted: "#446144", accent: "#15803d", danger: "#c81e1e",
 		},
 		palette{
-			bg: "#070c07", surface: "#0e170e", surfaceHover: "#152315", surfacePressed: "#1c2f1c",
-			border: "#2c522c", text: "#c8fac4", textMuted: "#82c97e", accent: "#34d369", danger: "#ff6b63",
+			bg: "#070c07", surface: "#0d160d", surfaceHover: "#152315", surfacePressed: "#1c2f1c",
+			border: "#2f5a2f", text: "#c8fac4", textMuted: "#82c97e", accent: "#34d369", danger: "#ff6b63",
 		},
 		terminalMetrics,
 		withHoverLift(snappyMotion, 0),
 		Effects{Scanlines: true},
+		0,
 		"Consolas",
 		func(m locales.Messages) string { return m.ThemeTerminal() },
 		"terminal phosphor matrix green 终端 終端 极客",

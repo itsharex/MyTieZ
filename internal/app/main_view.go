@@ -346,37 +346,62 @@ func (a *clipApp) mainView(c *ui.Context) {
 			return it.Preview
 		}
 
-		ui.Column(c).Grow(1).HandleInput(a.handleListWheel).Children(func() {
-			firstVisible, lastVisible := len(items), -1
-			list := ui.List(c, &a.list, len(items)).Bind(&a.listHandle).TrackScroll(&a.listScroll).
-				Grow(1).Padding(10, 16, 12, 16).Gap(4).
-				Rows(func(row ui.ListRow) {
-					if row.Index < firstVisible {
-						firstVisible = row.Index
-					}
-					if row.Index > lastVisible {
-						lastVisible = row.Index
-					}
-					a.renderCard(row, items[row.Index], items, pinnedCount)
-				}).
-				Children(func() {
-					if len(items) == 0 {
-						ui.Column(c).Fill().Center().Padding(32).Gap(6).Children(func() {
-							ui.Text(c, msgs.EmptyTitle()).FontSize(15).TextColor(t.TextMuted)
-							ui.Text(c, msgs.EmptySubtitle()).FontSize(13).TextColor(t.TextMuted)
-						})
-					}
-				})
-			a.syncThumbWindow(items, firstVisible, lastVisible)
+		wideMode := a.isWideLayout(c)
+		winW := a.windowContentWidth(c)
+		listPaneW := a.effectiveListPaneWidth(c, wideMode)
 
-			if (enterPressed || list.Submitted()) && !a.multiSelectMode {
-				a.pasteSelected()
-			}
-			a.renderFloatingQueueOrMultiBar(c, t)
-			a.renderScrollTopButton(c, t)
-		})
+		if wideMode {
+			a.widePreview.ensureListWidth()
+			previewPaneW := max(widePreviewMinWidth, winW-listPaneW)
+			ui.Split(c.Key("wide-split"), &a.widePreview.listWidth,
+				func() {
+					a.renderHistoryListPane(c, t, msgs, items, pinnedCount, enterPressed, true, listPaneW)
+				},
+				func() {
+					a.renderWidePreviewPane(c, items, previewPaneW)
+				},
+			).SplitLimits(ui.SplitLimits{
+				FirstMin:  wideListMinWidth,
+				FirstMax:  wideListMaxWidth,
+				SecondMin: widePreviewMinWidth,
+			}).SplitReset(wideListDefaultWidth).Grow(1)
+		} else {
+			a.renderHistoryListPane(c, t, msgs, items, pinnedCount, enterPressed, false, listPaneW)
+		}
 
 		a.renderSearchTagPopover(c, t)
+	})
+}
+
+func (a *clipApp) renderHistoryListPane(c *ui.Context, t *ui.Theme, msgs locales.Messages, items []store.ClipItem, pinnedCount int, enterPressed, wideMode bool, paneWidth float32) {
+	ui.Column(c).Grow(1).Fill().HandleInput(a.handleListWheel).Children(func() {
+		firstVisible, lastVisible := len(items), -1
+		list := ui.List(c, &a.list, len(items)).Bind(&a.listHandle).TrackScroll(&a.listScroll).
+			Grow(1).Padding(10, 16, 12, 16).Gap(4).
+			Rows(func(row ui.ListRow) {
+				if row.Index < firstVisible {
+					firstVisible = row.Index
+				}
+				if row.Index > lastVisible {
+					lastVisible = row.Index
+				}
+				a.renderCard(row, items[row.Index], items, pinnedCount, wideMode, paneWidth)
+			}).
+			Children(func() {
+				if len(items) == 0 {
+					ui.Column(c).Fill().Center().Padding(32).Gap(6).Children(func() {
+						ui.Text(c, msgs.EmptyTitle()).FontSize(15).TextColor(t.TextMuted)
+						ui.Text(c, msgs.EmptySubtitle()).FontSize(13).TextColor(t.TextMuted)
+					})
+				}
+			})
+		a.syncThumbWindow(items, firstVisible, lastVisible)
+
+		if (enterPressed || list.Submitted()) && !a.multiSelectMode {
+			a.pasteSelected()
+		}
+		a.renderFloatingQueueOrMultiBar(c, t)
+		a.renderScrollTopButton(c, t)
 	})
 }
 
@@ -448,7 +473,7 @@ type pinnedCardDrag struct {
 	index int
 }
 
-func (a *clipApp) renderCard(row ui.ListRow, item store.ClipItem, items []store.ClipItem, pinnedCount int) {
+func (a *clipApp) renderCard(row ui.ListRow, item store.ClipItem, items []store.ClipItem, pinnedCount int, wideMode bool, paneWidth float32) {
 	c := row.Context
 	t := c.Theme()
 	msgs := locales.In(c.Locale())
@@ -457,9 +482,13 @@ func (a *clipApp) renderCard(row ui.ListRow, item store.ClipItem, items []store.
 	mo := a.themeMotion()
 	hovered := row.Hovered()
 	pressed := row.Pressed()
+	if wideMode && hovered {
+		a.widePreview.setActiveID(item.ID)
+	}
 	multiPos := a.multiSelectPositionOf(item.ID)
 	queuePos := a.queuePositionOf(item.ID)
-	selected := (a.selected >= 0 && a.selected == row.Index) || (a.multiSelectMode && multiPos > 0) || (!a.multiSelectMode && queuePos == 1)
+	previewActive := wideMode && a.widePreview.activeID == item.ID
+	selected := (a.selected >= 0 && a.selected == row.Index) || previewActive || (a.multiSelectMode && multiPos > 0) || (!a.multiSelectMode && queuePos == 1)
 	bg := t.Surface
 	borderColor := t.Border
 	var translateY float32
@@ -557,7 +586,7 @@ func (a *clipApp) renderCard(row ui.ListRow, item store.ClipItem, items []store.
 				showAllActions := a.settings.ShowAllCardActions
 				isMultiFile := showAllActions && item.Kind == store.KindFile && len(nonEmptyPaths(item.Files)) > 1
 				fileMenuOpen := isMultiFile && a.isFileMenuOpen(item.ID)
-				if isSensitive && (!a.settings.HideCardActions || hovered || isRevealed) {
+				if !wideMode && isSensitive && (!a.settings.HideCardActions || hovered || isRevealed) {
 					eyeIcon := iconEye
 					eyeLabel := msgs.CardSensitiveShow()
 					if isRevealed {
@@ -569,7 +598,7 @@ func (a *clipApp) renderCard(row ui.ListRow, item store.ClipItem, items []store.
 					})
 				}
 
-				if !a.settings.HideCardActions || hovered || fileMenuOpen {
+				if !wideMode && (!a.settings.HideCardActions || hovered || fileMenuOpen) {
 					if item.Kind == store.KindRichText {
 						plainLabel := msgs.RichMenuPastePlain()
 						if a.settings.ClickCopyOnly {
@@ -634,7 +663,7 @@ func (a *clipApp) renderCard(row ui.ListRow, item store.ClipItem, items []store.
 						a.renderCardTextPreview(c, t, item.Preview, nil, bodySize, maxLines, false)
 					}
 				case store.KindImage:
-					a.renderImagePreview(c, item)
+					a.renderImagePreview(c, item, paneWidth)
 				case store.KindFile:
 					a.renderFilesPreview(c, item)
 				}
@@ -941,14 +970,21 @@ func (a *clipApp) renderSensitiveImageMask(c *ui.Context, t *ui.Theme, msgs loca
 }
 
 func (a *clipApp) cardContentWidth() float32 {
-	// 扣除列表左右 padding(32) + 卡片左右 padding + 卡片与图片边框(4)
-	return max(120, a.panelWidth()-36-2*a.themeMetrics().CardPadX)
+	return a.cardContentWidthFor(a.panelWidth())
 }
 
-func (a *clipApp) renderImagePreview(c *ui.Context, item store.ClipItem) {
+func (a *clipApp) cardContentWidthFor(paneWidth float32) float32 {
+	if paneWidth <= 0 {
+		paneWidth = a.panelWidth()
+	}
+	// 扣除列表左右 padding(32) + 卡片左右 padding + 卡片与图片边框(4)
+	return max(120, paneWidth-36-2*a.themeMetrics().CardPadX)
+}
+
+func (a *clipApp) renderImagePreview(c *ui.Context, item store.ClipItem, paneWidth float32) {
 	t := c.Theme()
 	m := a.themeMetrics()
-	maxW, maxH := a.cardContentWidth(), float32(100)
+	maxW, maxH := a.cardContentWidthFor(paneWidth), float32(100)
 	if a.settings.CompactMode {
 		maxW, maxH = min(120, maxW), 38
 	}

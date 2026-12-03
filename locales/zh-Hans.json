@@ -477,5 +477,8 @@
     "placeholders": {
       "err": { "type": "String" }
     }
-  }
+  },
+  "previewActionPaste": "粘贴",
+  "previewActionCopy": "复制",
+  "previewEmptyHint": "悬停左侧记录查看预览"
 }

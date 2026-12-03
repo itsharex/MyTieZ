@@ -125,6 +125,7 @@ type clipApp struct {
 	saveRunning       bool
 	backup            backupDialogState
 	textEditor        textEditorState
+	widePreview       widePreviewState
 	stickers          []*stickerWindow
 	nextStickerID     uint64
 }

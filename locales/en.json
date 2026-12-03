@@ -353,5 +353,8 @@
   "stickerCloseAll": "Close All Stickers",
   "stickerOpacityHUD": "Opacity {pct}%",
   "stickerZoomHUD": "Zoom {pct}%",
-  "statusStickerOpenErr": "Failed to open desktop sticker: {err}"
+  "statusStickerOpenErr": "Failed to open desktop sticker: {err}",
+  "previewActionPaste": "Paste",
+  "previewActionCopy": "Copy",
+  "previewEmptyHint": "Hover an item on the left to preview"
 }

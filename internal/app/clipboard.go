@@ -195,6 +195,7 @@ func (a *clipApp) moveSelection(delta int) {
 	}
 	if a.selected < 0 {
 		a.selected = 0
+		a.widePreview.setActiveID(a.items[0].ID)
 		a.list.ScrollIntoView(0)
 		return
 	}
@@ -206,6 +207,7 @@ func (a *clipApp) moveSelection(delta int) {
 		next = len(a.items) - 1
 	}
 	a.selected = next
+	a.widePreview.setActiveID(a.items[next].ID)
 	a.list.ScrollIntoView(next)
 }
 

@@ -3531,3 +3531,33 @@ func StatusStickerOpenErr(err string) string { return In(i18n.Locale()).StatusSt
 func (msgs Messages) StatusStickerOpenErr(err string) string {
 	return Catalog.Format(msgs.locale, "statusStickerOpenErr", map[string]any{"err": err})
 }
+
+// PreviewActionPaste says "粘贴"
+// in the language the app shows.
+func PreviewActionPaste() string { return In(i18n.Locale()).PreviewActionPaste() }
+
+// PreviewActionPaste says "粘贴"
+// in the language of msgs.
+func (msgs Messages) PreviewActionPaste() string {
+	return Catalog.Format(msgs.locale, "previewActionPaste", nil)
+}
+
+// PreviewActionCopy says "复制"
+// in the language the app shows.
+func PreviewActionCopy() string { return In(i18n.Locale()).PreviewActionCopy() }
+
+// PreviewActionCopy says "复制"
+// in the language of msgs.
+func (msgs Messages) PreviewActionCopy() string {
+	return Catalog.Format(msgs.locale, "previewActionCopy", nil)
+}
+
+// PreviewEmptyHint says "悬停左侧记录查看预览"
+// in the language the app shows.
+func PreviewEmptyHint() string { return In(i18n.Locale()).PreviewEmptyHint() }
+
+// PreviewEmptyHint says "悬停左侧记录查看预览"
+// in the language of msgs.
+func (msgs Messages) PreviewEmptyHint() string {
+	return Catalog.Format(msgs.locale, "previewEmptyHint", nil)
+}

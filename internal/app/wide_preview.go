@@ -1,0 +1,417 @@
+package app
+
+import (
+	"fmt"
+	"image"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"mytiez/internal/store"
+	"mytiez/locales"
+
+	"github.com/egoist/mygo/ui"
+)
+
+const (
+	widePreviewThreshold float32 = 550
+	wideListDefaultWidth float32 = 300
+	wideListMinWidth     float32 = 240
+	wideListMaxWidth     float32 = 480
+	widePreviewMinWidth  float32 = 280
+)
+
+type widePreviewState struct {
+	listWidth       float32
+	activeID        int64
+	scroll          ui.ScrollState
+	hydratedID      int64
+	hydratedUpdated time.Time
+	hydratedItem    store.ClipItem
+	imgDimPath      string
+	imgDimW         int
+	imgDimH         int
+}
+
+func (s *widePreviewState) ensureListWidth() {
+	if s.listWidth <= 0 {
+		s.listWidth = wideListDefaultWidth
+	}
+}
+
+func (s *widePreviewState) setActiveID(id int64) {
+	if id == s.activeID {
+		return
+	}
+	s.activeID = id
+	s.scroll = ui.ScrollState{}
+}
+
+func (a *clipApp) windowContentWidth(c *ui.Context) float32 {
+	if c != nil {
+		if w, _ := c.Size(); w > 0 {
+			return w
+		}
+	}
+	return a.panelWidth()
+}
+
+func (a *clipApp) isWideLayout(c *ui.Context) bool {
+	return a.windowContentWidth(c) >= widePreviewThreshold
+}
+
+func (a *clipApp) effectiveListPaneWidth(c *ui.Context, wideMode bool) float32 {
+	winW := a.windowContentWidth(c)
+	if !wideMode {
+		return winW
+	}
+	a.widePreview.ensureListWidth()
+	maxLeft := min(wideListMaxWidth, max(wideListMinWidth, winW-widePreviewMinWidth))
+	return min(maxLeft, max(wideListMinWidth, a.widePreview.listWidth))
+}
+
+func (a *clipApp) resolveWidePreviewItem(items []store.ClipItem) (store.ClipItem, bool) {
+	if len(items) == 0 {
+		a.widePreview.activeID = 0
+		return store.ClipItem{}, false
+	}
+	if a.widePreview.activeID != 0 {
+		for _, it := range items {
+			if it.ID == a.widePreview.activeID {
+				return it, true
+			}
+		}
+	}
+	if a.selected >= 0 && a.selected < len(items) {
+		it := items[a.selected]
+		a.widePreview.setActiveID(it.ID)
+		return it, true
+	}
+	it := items[0]
+	a.widePreview.setActiveID(it.ID)
+	return it, true
+}
+
+func (a *clipApp) hydratedPreviewItem(item store.ClipItem) store.ClipItem {
+	if item.ID == 0 {
+		return item
+	}
+	if a.widePreview.hydratedID == item.ID && a.widePreview.hydratedUpdated.Equal(item.UpdatedAt) {
+		return a.widePreview.hydratedItem
+	}
+	full := a.hydrateItem(item)
+	a.widePreview.hydratedID = item.ID
+	a.widePreview.hydratedUpdated = item.UpdatedAt
+	a.widePreview.hydratedItem = full
+	return full
+}
+
+func (a *clipApp) previewImageDimensions(path string, bmp *ui.Bitmap) (int, int) {
+	if path != "" {
+		if a.widePreview.imgDimPath == path {
+			if a.widePreview.imgDimW > 0 && a.widePreview.imgDimH > 0 {
+				return a.widePreview.imgDimW, a.widePreview.imgDimH
+			}
+		} else {
+			a.widePreview.imgDimPath = path
+			a.widePreview.imgDimW = 0
+			a.widePreview.imgDimH = 0
+			if f, err := os.Open(path); err == nil {
+				if cfg, _, err := image.DecodeConfig(f); err == nil && cfg.Width > 0 && cfg.Height > 0 {
+					a.widePreview.imgDimW = cfg.Width
+					a.widePreview.imgDimH = cfg.Height
+				}
+				_ = f.Close()
+			}
+			if a.widePreview.imgDimW > 0 && a.widePreview.imgDimH > 0 {
+				return a.widePreview.imgDimW, a.widePreview.imgDimH
+			}
+		}
+	}
+	if bmp != nil {
+		return bmp.Size()
+	}
+	return 0, 0
+}
+
+func formatPreviewTimestamp(locale string, t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	local := t.Local()
+	if strings.HasPrefix(strings.ToLower(locale), "zh") {
+		return fmt.Sprintf("%d月%d日 %02d:%02d", int(local.Month()), local.Day(), local.Hour(), local.Minute())
+	}
+	return local.Format("Jan 2, 15:04")
+}
+
+func (a *clipApp) renderWidePreviewPane(c *ui.Context, items []store.ClipItem, previewPaneWidth float32) {
+	t := c.Theme()
+	msgs := locales.In(c.Locale())
+	_, winH := c.Size()
+	if winH <= 0 {
+		winH = panelHeight
+	}
+
+	pane := ui.Column(c.Key("wide-preview-pane")).Fill().Padding(14, 18, 14, 18).Gap(12)
+	item, ok := a.resolveWidePreviewItem(items)
+	if !ok {
+		pane.Center().Children(func() {
+			ui.Column(c).Center().Gap(6).Children(func() {
+				ui.Text(c, msgs.EmptyTitle()).FontSize(15).TextColor(t.TextMuted)
+				ui.Text(c, msgs.PreviewEmptyHint()).FontSize(13).TextColor(t.TextMuted)
+			})
+		})
+		return
+	}
+
+	fullItem := a.hydratedPreviewItem(item)
+	var previewBmp *ui.Bitmap
+	if fullItem.Kind == store.KindImage && fullItem.ImagePath != "" {
+		previewBmp = a.getOrLoadThumb(fullItem.ImagePath)
+	}
+	imgW, imgH := 0, 0
+	if fullItem.Kind == store.KindImage {
+		imgW, imgH = a.previewImageDimensions(fullItem.ImagePath, previewBmp)
+	}
+
+	pane.Children(func() {
+		// 顶部元数据栏：来源图标 + 应用名 · 类型（含图片尺寸） + 右侧时间
+		ui.Row(c.Key("wide-preview-meta")).FillWidth().MinHeight(24).AlignItems(ui.Center).Gap(6).Children(func() {
+			kindIcon, kindLabel := kindMeta(msgs, fullItem.Kind)
+			if a.settings.ShowSourceIcon {
+				if appBmp := a.getOrLoadAppIcon(fullItem.SourcePath); appBmp != nil {
+					ui.Image(c, appBmp).Size(16, 16).Fit(ui.Contain).Radius(3)
+				} else {
+					ui.Icon(c, kindIcon).FontSize(15).TextColor(t.TextMuted)
+				}
+			} else {
+				ui.Icon(c, kindIcon).FontSize(15).TextColor(t.TextMuted)
+			}
+
+			sourceName := fullItem.SourceApp
+			if sourceName == "" {
+				sourceName = "Unknown"
+			}
+			metaText := sourceName + " · " + kindLabel
+			if fullItem.Kind == store.KindImage && imgW > 0 && imgH > 0 {
+				metaText = fmt.Sprintf("%s  %d × %d", metaText, imgW, imgH)
+			}
+			metaEl := ui.Text(c, metaText).FontSize(12.5).FontWeight(500).TextColor(t.TextMuted).SingleLine().Grow(1)
+			a.attachTruncatedTooltip(c, metaEl, metaText)
+
+			if ts := formatPreviewTimestamp(c.Locale(), fullItem.UpdatedAt); ts != "" {
+				ui.Text(c, ts).FontSize(12).TextColor(t.TextMuted).SingleLine()
+			}
+		})
+
+		// 中间可滚动预览区
+		ui.Scroll(c.Key("wide-preview-scroll")).TrackScroll(&a.widePreview.scroll).Grow(1).FillWidth().Children(func() {
+			ui.Column(c).FillWidth().Padding(4, 2, 8, 2).Gap(10).Children(func() {
+				isHiddenSensitive := store.HasSensitiveTag(fullItem.Tags) && !a.revealedSensitive[fullItem.ID]
+				if isHiddenSensitive {
+					if fullItem.Kind == store.KindImage {
+						a.renderSensitiveImageMask(c, t, msgs)
+					} else {
+						masked := store.MaskSensitiveText(fullItem.Preview, a.settings.SensitiveMaskPrefix, a.settings.SensitiveMaskSuffix, a.settings.SensitiveMaskEmailDomain)
+						ui.Text(c, masked).FontSize(14).LineHeight(1.6).TextColor(t.TextMuted)
+					}
+				} else {
+					a.renderWidePreviewContent(c, fullItem, previewBmp, previewPaneWidth, winH)
+				}
+
+				if len(fullItem.Tags) > 0 {
+					a.renderCardTags(c, t, fullItem)
+				}
+			})
+		})
+
+		// 底部悬浮卡片式操作栏
+		a.renderWidePreviewToolbar(c, fullItem)
+	})
+}
+
+func (a *clipApp) renderWidePreviewContent(c *ui.Context, item store.ClipItem, bmp *ui.Bitmap, previewPaneWidth, winH float32) {
+	t := c.Theme()
+	m := a.themeMetrics()
+
+	switch item.Kind {
+	case store.KindImage:
+		maxW := max(180, previewPaneWidth-44)
+		maxH := max(220, winH-230)
+		ui.Column(c).FillWidth().Padding(10).Radius(m.RadiusCard).Background(t.Surface).Border(1, t.Border).Center().Children(func() {
+			if bmp != nil {
+				w, h := fitImageSize(bmp, maxW-20, maxH)
+				ui.Image(c, bmp).Size(w, h).Fit(ui.Contain).Radius(imagePreviewRadius(m, min(w, h)))
+			} else {
+				ui.Box(c).Size(min(220, maxW-20), min(180, maxH)).Radius(m.RadiusControl).Background(t.SurfaceHover)
+			}
+		})
+
+	case store.KindFile:
+		ui.Column(c).FillWidth().Gap(6).Children(func() {
+			for _, p := range item.Files {
+				if p == "" {
+					continue
+				}
+				base := filepath.Base(p)
+				dir := filepath.Dir(p)
+				ui.Row(c).FillWidth().Padding(8, 10).Gap(8).AlignItems(ui.Center).
+					Radius(m.RadiusControl).Background(t.Surface).Border(1, t.Border).Children(func() {
+					ui.Icon(c, iconFile).FontSize(16).TextColor(t.TextMuted)
+					ui.Column(c).Grow(1).Gap(2).Children(func() {
+						nameEl := ui.Text(c, base).FontSize(13.5).FontWeight(500).TextColor(t.Text).SingleLine()
+						a.attachTruncatedTooltip(c, nameEl, base)
+						dirEl := ui.Text(c, dir).FontSize(12).TextColor(t.TextMuted).SingleLine()
+						a.attachTruncatedTooltip(c, dirEl, dir)
+					})
+				})
+			}
+		})
+
+	case store.KindURL:
+		fullText := item.Text
+		if fullText == "" {
+			fullText = item.Preview
+		}
+		ui.Text(c, fullText).FontSize(14).LineHeight(1.6).TextColor(t.Accent)
+
+	case store.KindRichText:
+		if spans := a.getRichPreviewSpans(item, t); len(spans) > 0 {
+			ui.RichText(c, spans...).FontSize(14).LineHeight(1.6)
+		} else {
+			fullText := item.Text
+			if fullText == "" {
+				fullText = item.Preview
+			}
+			ui.Text(c, fullText).FontSize(14).LineHeight(1.6).TextColor(t.Text)
+		}
+
+	default:
+		fullText := item.Text
+		if fullText == "" {
+			fullText = item.Preview
+		}
+		txt := ui.Text(c, fullText).FontSize(14).LineHeight(1.6).TextColor(t.Text)
+		if item.Kind == store.KindCode {
+			txt.FontSize(13).LineHeight(1.55)
+		}
+	}
+}
+
+func (a *clipApp) renderWidePreviewToolbar(c *ui.Context, item store.ClipItem) {
+	t := c.Theme()
+	m := a.themeMetrics()
+	mo := a.themeMotion()
+	msgs := locales.In(c.Locale())
+	sa := shadowAlpha(t, 0.08, 0.28)
+
+	ui.Row(c.Key("wide-preview-toolbar")).FillWidth().Padding(8, 12).Gap(4).AlignItems(ui.Center).
+		Radius(m.RadiusCard).Background(t.Surface).Border(1, t.Border).
+		Shadow(0, 4, 12, 0, ui.RGBA(0, 0, 0, sa)).
+		Children(func() {
+			pinLabel := msgs.CardActionPin()
+			if item.Pinned {
+				pinLabel = msgs.CardMenuUnpin()
+			}
+			a.renderWidePreviewIconBtn(c, iconPin, pinLabel, item.Pinned, false, func() {
+				a.togglePin(item.ID)
+			})
+			a.renderWidePreviewIconBtn(c, iconTag, msgs.CardActionTag(), len(item.Tags) > 0 || a.tags.editingID == item.ID, false, func() {
+				a.toggleTagEditor(item.ID)
+			})
+
+			if isEditableTextKind(item.Kind) {
+				a.renderWidePreviewIconBtn(c, iconEdit, msgs.CardMenuEditContent(), false, false, func() {
+					a.openEditTextEditor(item)
+				})
+			} else if item.Kind == store.KindRichText {
+				plainLabel := msgs.RichMenuPastePlain()
+				if a.settings.ClickCopyOnly {
+					plainLabel = msgs.RichMenuCopyPlain()
+				}
+				a.renderWidePreviewIconBtn(c, iconPlainPaste, plainLabel, false, false, func() {
+					a.pasteItem(item, true)
+				})
+			}
+
+			a.renderWidePreviewIconBtn(c, iconOpen, msgs.CardActionOpen(), false, false, func() {
+				a.openItem(item)
+			})
+
+			if item.Kind == store.KindImage && item.ImagePath != "" {
+				a.renderWidePreviewIconBtn(c, iconSticker, msgs.CardActionPinSticker(), false, false, func() {
+					a.openImageSticker(item)
+				})
+			}
+
+			if store.HasSensitiveTag(item.Tags) {
+				isRevealed := a.revealedSensitive[item.ID]
+				eyeIcon := iconEye
+				eyeLabel := msgs.CardSensitiveShow()
+				if isRevealed {
+					eyeIcon = iconEyeOff
+					eyeLabel = msgs.CardSensitiveHide()
+				}
+				a.renderWidePreviewIconBtn(c, eyeIcon, eyeLabel, isRevealed, false, func() {
+					a.toggleSensitiveReveal(item.ID)
+				})
+			}
+
+			a.renderWidePreviewIconBtn(c, iconTrash, msgs.CardActionDelete(), false, true, func() {
+				a.deleteItem(item.ID)
+			})
+
+			ui.Box(c).Grow(1)
+
+			actionLabel := msgs.PreviewActionPaste()
+			if a.settings.ClickCopyOnly {
+				actionLabel = msgs.PreviewActionCopy()
+			}
+			primaryBtn := ui.ButtonBase(c.Key("wide-preview-paste-btn")).
+				Height(34).Padding(0, 14).Radius(m.RadiusControl).Label(actionLabel)
+			btnBg := t.Accent
+			if primaryBtn.Pressed() {
+				btnBg = t.Accent.Mix(ui.RGB(0, 0, 0), 0.14)
+			} else if primaryBtn.Hovered() {
+				btnBg = t.Accent.Mix(ui.RGB(255, 255, 255), 0.08)
+			}
+			primaryBtn.Background(btnBg).Transition(mo.Color).
+				OnClick(func() {
+					a.pasteItem(item, false)
+				}).
+				Children(func() {
+					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+						ui.Icon(c, iconClipboard).FontSize(14).TextColor(t.AccentText)
+						ui.Text(c, actionLabel).FontSize(13).FontWeight(600).TextColor(t.AccentText).SingleLine()
+					})
+				})
+		})
+}
+
+func (a *clipApp) renderWidePreviewIconBtn(c *ui.Context, icon *ui.SVG, label string, active, danger bool, onClick func()) {
+	t := c.Theme()
+	m := a.themeMetrics()
+	mo := a.themeMotion()
+	btn := ui.ButtonBase(c).Size(32, 32).Center().Radius(m.RadiusControl).Label(label)
+	a.attachTooltip(c, btn, label)
+	bg := ui.Transparent
+	fg := t.TextMuted
+	if active {
+		bg = t.Accent.Alpha(0.12)
+		fg = t.Accent
+	} else if btn.Pressed() {
+		bg = t.SurfacePressed
+		fg = t.Text
+	} else if btn.Hovered() {
+		bg = t.SurfaceHover
+		fg = t.Text
+		if danger {
+			fg = t.Danger
+		}
+	}
+	btn.Background(bg).Transition(mo.Color).OnClick(onClick).Children(func() {
+		ui.Icon(c, icon).FontSize(16).TextColor(fg)
+	})
+}

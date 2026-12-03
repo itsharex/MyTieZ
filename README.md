@@ -6,8 +6,8 @@
 
 ## 下载安装
 
-- **Windows 安装包（amd64，v0.1.8）**：[mytiez-setup-0.1.8-amd64.exe](https://github.com/llxo/MyTieZ/releases/download/v0.1.8/mytiez-setup-0.1.8-amd64.exe)
-- **Windows 便携版（amd64，v0.1.8）**：[mytiez-portable-0.1.8-amd64.zip](https://github.com/llxo/MyTieZ/releases/download/v0.1.8/mytiez-portable-0.1.8-amd64.zip)
+- **Windows 安装包（amd64，v0.1.9）**：[mytiez-setup-0.1.9-amd64.exe](https://github.com/llxo/MyTieZ/releases/download/v0.1.9/mytiez-setup-0.1.9-amd64.exe)
+- **Windows 便携版（amd64，v0.1.9）**：[mytiez-portable-0.1.9-amd64.zip](https://github.com/llxo/MyTieZ/releases/download/v0.1.9/mytiez-portable-0.1.9-amd64.zip)
 - **全部版本**：[GitHub Releases](https://github.com/llxo/MyTieZ/releases/latest)
 
 ## 界面预览

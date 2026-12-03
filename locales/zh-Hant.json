@@ -356,6 +356,8 @@
   "statusStickerOpenErr": "開啟桌面貼圖失敗: {err}",
   "previewActionPaste": "貼上",
   "previewActionCopy": "複製",
+  "previewActionPasteSelection": "貼上選取",
+  "previewActionCopySelection": "複製選取",
   "previewEmptyHint": "懸停左側記錄檢視預覽",
   "settingsGroupAbout": "重設與關於"
 }

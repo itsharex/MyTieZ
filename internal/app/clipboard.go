@@ -439,7 +439,7 @@ func (a *clipApp) pasteItemWithOptions(raw store.ClipItem, opts pasteOptions) {
 		}
 	}
 	copyOnly := a.settings.ClickCopyOnly && !opts.forcePaste
-	if !copyOnly && a.settings.DeleteAfterPaste && a.store != nil {
+	if !copyOnly && a.settings.DeleteAfterPaste && a.store != nil && item.ID > 0 {
 		if err := a.store.Delete(item.ID); err != nil {
 			log.Printf("delete after paste: %v", err)
 		} else {
@@ -447,7 +447,7 @@ func (a *clipApp) pasteItemWithOptions(raw store.ClipItem, opts pasteOptions) {
 			a.removeIDFromQueueAndSelection(item.ID)
 			a.reload()
 		}
-	} else if a.settings.MoveToTopOnPaste && a.store != nil {
+	} else if a.settings.MoveToTopOnPaste && a.store != nil && item.ID > 0 {
 		if err := a.store.TouchItem(item.ID); err != nil {
 			log.Printf("touch item: %v", err)
 		} else {

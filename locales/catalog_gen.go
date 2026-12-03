@@ -3552,6 +3552,26 @@ func (msgs Messages) PreviewActionCopy() string {
 	return Catalog.Format(msgs.locale, "previewActionCopy", nil)
 }
 
+// PreviewActionPasteSelection says "粘贴选中"
+// in the language the app shows.
+func PreviewActionPasteSelection() string { return In(i18n.Locale()).PreviewActionPasteSelection() }
+
+// PreviewActionPasteSelection says "粘贴选中"
+// in the language of msgs.
+func (msgs Messages) PreviewActionPasteSelection() string {
+	return Catalog.Format(msgs.locale, "previewActionPasteSelection", nil)
+}
+
+// PreviewActionCopySelection says "复制选中"
+// in the language the app shows.
+func PreviewActionCopySelection() string { return In(i18n.Locale()).PreviewActionCopySelection() }
+
+// PreviewActionCopySelection says "复制选中"
+// in the language of msgs.
+func (msgs Messages) PreviewActionCopySelection() string {
+	return Catalog.Format(msgs.locale, "previewActionCopySelection", nil)
+}
+
 // PreviewEmptyHint says "悬停左侧记录查看预览"
 // in the language the app shows.
 func PreviewEmptyHint() string { return In(i18n.Locale()).PreviewEmptyHint() }

@@ -210,3 +210,105 @@ func TestSettingsWideSplitLayout(t *testing.T) {
 		t.Fatalf("clearing search should restore wide sidebar layout")
 	}
 }
+
+func TestWidePreviewTextSelectableAndEditBoundary(t *testing.T) {
+	st, err := store.OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	// 1. 构造一条超过摘要截断长度的文本，使左侧摘要与右侧完整正文唯一区分
+	longBody := "preview-head-line "
+	for i := 0; i < 30; i++ {
+		longBody += "selectable-token "
+	}
+	longBody += "hello-selectable-tail"
+	first, err := st.SaveText(longBody, store.SaveOptions{SourceApp: "Code.exe"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := st.SaveText("second card entry", store.SaveOptions{SourceApp: "Code.exe"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	a := newClipApp(st, nil)
+	a.reload()
+
+	tt := ui.NewTester(a.view, 860, panelHeight)
+	// 默认预览最新一条（second），悬停第一条切换到 first
+	rectFirst, ok := tt.Find(first.Preview)
+	if !ok {
+		t.Fatalf("expected first card preview in list, got texts: %q", tt.Texts())
+	}
+	tt.Move(rectFirst.X+rectFirst.W/2, rectFirst.Y+rectFirst.H/2)
+	if a.widePreview.activeID != first.ID {
+		t.Fatalf("expected activeID=%d, got %d", first.ID, a.widePreview.activeID)
+	}
+
+	// 在右侧预览文本上精确拖选并 Ctrl+C，验证可自由选中复制
+	previewRect, ok := tt.Find(longBody)
+	if !ok {
+		t.Fatalf("expected full preview text in right pane, got texts: %q", tt.Texts())
+	}
+	cy := previewRect.Y + 12
+	tt.Press(previewRect.X+4, cy)
+	tt.Move(previewRect.X+previewRect.W-4, cy)
+	tt.Release(previewRect.X+previewRect.W-4, cy)
+	tt.Key(ui.Ctrl, ui.KeyC)
+	selectedSnippet := tt.Clipboard()
+	if selectedSnippet == "" {
+		t.Fatalf("expected selectable preview text to copy via Ctrl+C, clipboard is empty (rect=%+v)", previewRect)
+	}
+	if selectedSnippet == longBody {
+		t.Fatalf("expected partial line selection rather than full body")
+	}
+
+	// 1b. 选中状态时主按钮切为「粘贴选中」，点击后仅粘贴选中片段且不误删原记录
+	var pasted store.ClipItem
+	origWrite := writeClipItemFn
+	writeClipItemFn = func(item store.ClipItem, plainText bool) error {
+		pasted = item
+		return nil
+	}
+	defer func() { writeClipItemFn = origWrite }()
+
+	a.settings.DeleteAfterPaste = true
+	tt.Frame()
+	if !tt.HasText("粘贴选中") {
+		t.Fatalf("expected primary button label to switch to '粘贴选中' when text selected, got texts: %q", tt.Texts())
+	}
+	if err := tt.Click("粘贴选中"); err != nil {
+		t.Fatalf("click paste selection button: %v", err)
+	}
+	if pasted.Text != selectedSnippet {
+		t.Fatalf("expected pasted text to match selected snippet %q, got %q", selectedSnippet, pasted.Text)
+	}
+	if _, err := st.GetByID(first.ID); err != nil {
+		t.Fatalf("pasting a selected snippet must not delete the original item: %v", err)
+	}
+	a.settings.DeleteAfterPaste = false
+
+	// 2. 点击底部「编辑内容」打开编辑弹窗，期间悬停左侧另一张卡片不应切走 activeID
+	if err := tt.Click("编辑内容"); err != nil {
+		t.Fatalf("click edit button in wide preview toolbar: %v", err)
+	}
+	if !a.textEditor.open || a.textEditor.itemID != first.ID {
+		t.Fatalf("expected text editor open for item %d, got open=%v id=%d", first.ID, a.textEditor.open, a.textEditor.itemID)
+	}
+	if rectSecond, ok := tt.Find("second card entry"); ok {
+		tt.Move(rectSecond.X+rectSecond.W/2, rectSecond.Y+rectSecond.H/2)
+	}
+	if a.widePreview.activeID != first.ID {
+		t.Fatalf("expected activeID to stay locked on %d while editing, got %d (second=%d)", first.ID, a.widePreview.activeID, second.ID)
+	}
+
+	// 3. 保存修改后，右侧预览缓存应立即失效并展示新文本
+	a.textEditor.content = "updated preview content after edit"
+	a.saveTextEditor()
+	tt.Frame()
+	if !tt.HasText("updated preview content after edit") {
+		t.Fatalf("expected wide preview pane to immediately reflect saved edit, got texts: %q", tt.Texts())
+	}
+}

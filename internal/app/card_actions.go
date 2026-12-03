@@ -185,6 +185,7 @@ func (a *clipApp) saveTextEditor() {
 	if a.richSpans != nil {
 		delete(a.richSpans, id)
 	}
+	a.widePreview.invalidateHydrated(id)
 	a.closeTextEditor()
 	a.reload()
 }
@@ -212,9 +213,16 @@ func (a *clipApp) renderTextEditorDialog(c *ui.Context) {
 		}
 		m := a.themeMetrics()
 		mo := a.themeMotion()
-		room := max(float32(280), a.panelWidth()-32)
+		winW := a.windowContentWidth(c)
+		room := max(float32(280), winW-32)
+		dialogMaxW := float32(368)
+		editorH := float32(160)
+		if a.isWideLayout(c) {
+			dialogMaxW = 520
+			editorH = 240
+		}
 		panelBorder := t.Border.Mix(t.TextMuted, 0.22)
-		panel.Width(min(float32(368), room)).
+		panel.Width(min(dialogMaxW, room)).
 			Padding(12, 14, 12, 14).Gap(8).Radius(m.RadiusCard).
 			Background(a.floatingSurface(c, t)).Border(1, panelBorder).
 			Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, shadowAlpha(t, 0.14, 0.38))).
@@ -223,7 +231,7 @@ func (a *clipApp) renderTextEditorDialog(c *ui.Context) {
 
 				area := ui.TextArea(c.Key("text-editor-area"), &a.textEditor.content).
 					Bind(&a.textEditor.handle).
-					FillWidth().Height(160).Padding(9, 10).Radius(m.RadiusGroup).
+					FillWidth().Height(editorH).Padding(9, 10).Radius(m.RadiusGroup).
 					FontSize(13).LineHeight(1.45).
 					Background(t.Background).Border(1, t.Border).
 					Placeholder(msgs.TextEditorPlaceholder()).

@@ -38,11 +38,26 @@ type widePreviewState struct {
 	imgDimW         int
 	imgDimH         int
 	images          *bitmapCache
+	selectedItemID  int64
+	selectedText    string
 }
 
 func (s *widePreviewState) clearImageCache() {
 	if s.images != nil {
 		s.images.clear()
+	}
+}
+
+func (s *widePreviewState) clearSelection() {
+	s.selectedItemID = 0
+	s.selectedText = ""
+}
+
+func (s *widePreviewState) invalidateHydrated(id int64) {
+	if id == 0 || s.hydratedID == id {
+		s.hydratedID = 0
+		s.hydratedUpdated = time.Time{}
+		s.hydratedItem = store.ClipItem{}
 	}
 }
 
@@ -75,6 +90,38 @@ func (s *widePreviewState) setActiveID(id int64) {
 	}
 	s.activeID = id
 	s.scroll = ui.ScrollState{}
+	s.clearSelection()
+}
+
+func extractSelectedText(parts []ui.SelectedText) string {
+	if len(parts) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	for _, p := range parts {
+		runes := []rune(p.Text)
+		start := max(0, min(p.Start, len(runes)))
+		end := max(start, min(p.End, len(runes)))
+		if start >= end {
+			continue
+		}
+		if b.Len() > 0 {
+			b.WriteByte('\n')
+		}
+		b.WriteString(string(runes[start:end]))
+	}
+	return b.String()
+}
+
+func (a *clipApp) pasteSelectedSnippet(snippet string) {
+	if snippet == "" {
+		return
+	}
+	a.pasteItemWithOptions(store.ClipItem{
+		Kind: store.KindText,
+		Text: snippet,
+		Hash: store.TextContentHash(snippet, ""),
+	}, pasteOptions{plainText: true})
 }
 
 func (a *clipApp) windowContentWidth(c *ui.Context) float32 {
@@ -232,10 +279,12 @@ func (a *clipApp) renderWidePreviewPane(c *ui.Context, items []store.ClipItem, p
 		})
 
 		// 中间可滚动预览区
+		var currentSelectedText string
 		ui.Scroll(c.Key("wide-preview-scroll")).TrackScroll(&a.widePreview.scroll).Grow(1).FillWidth().Children(func() {
 			ui.Column(c).FillWidth().Padding(4, 2, 8, 2).Gap(10).Children(func() {
 				isHiddenSensitive := store.HasSensitiveTag(fullItem.Tags) && !a.revealedSensitive[fullItem.ID]
 				if isHiddenSensitive {
+					a.widePreview.clearSelection()
 					if fullItem.Kind == store.KindImage {
 						a.renderSensitiveImageMask(c, t, msgs)
 					} else {
@@ -243,7 +292,7 @@ func (a *clipApp) renderWidePreviewPane(c *ui.Context, items []store.ClipItem, p
 						ui.Text(c, masked).FontSize(14).LineHeight(1.6).TextColor(t.TextMuted)
 					}
 				} else {
-					a.renderWidePreviewContent(c, fullItem, previewBmp, imgW, imgH, previewPaneWidth)
+					currentSelectedText = a.renderWidePreviewContent(c, fullItem, previewBmp, imgW, imgH, previewPaneWidth)
 				}
 
 				if len(fullItem.Tags) > 0 {
@@ -253,7 +302,7 @@ func (a *clipApp) renderWidePreviewPane(c *ui.Context, items []store.ClipItem, p
 		})
 
 		// 底部悬浮卡片式操作栏
-		a.renderWidePreviewToolbar(c, fullItem)
+		a.renderWidePreviewToolbar(c, fullItem, currentSelectedText)
 	})
 }
 
@@ -273,7 +322,7 @@ func fitImageWidth(imgW, imgH int, bmp *ui.Bitmap, maxW float32) (float32, float
 	return max(24, w), max(24, h)
 }
 
-func (a *clipApp) renderWidePreviewContent(c *ui.Context, item store.ClipItem, bmp *ui.Bitmap, imgW, imgH int, previewPaneWidth float32) {
+func (a *clipApp) renderWidePreviewContent(c *ui.Context, item store.ClipItem, bmp *ui.Bitmap, imgW, imgH int, previewPaneWidth float32) string {
 	t := c.Theme()
 	m := a.themeMetrics()
 
@@ -290,59 +339,80 @@ func (a *clipApp) renderWidePreviewContent(c *ui.Context, item store.ClipItem, b
 				ui.Box(c).Size(w, h).Radius(m.RadiusCard).Background(t.SurfaceHover)
 			}
 		})
+		return ""
 
 	case store.KindFile:
-		ui.Column(c).FillWidth().Gap(6).Children(func() {
-			for _, p := range item.Files {
-				if p == "" {
-					continue
+		selBox := ui.Column(c.Key(fmt.Sprintf("wide-preview-files-%d", item.ID))).FillWidth().Gap(6).
+			Selectable().
+			ObserveInput(func(ev ui.InputEvent) {
+				if ev.Kind == ui.InputPointerDown {
+					a.activatePanelForInput()
 				}
-				base := filepath.Base(p)
-				dir := filepath.Dir(p)
-				ui.Row(c).FillWidth().Padding(8, 10).Gap(8).AlignItems(ui.Center).
-					Radius(m.RadiusControl).Background(t.Surface).Border(1, t.Border).Children(func() {
-					ui.Icon(c, iconFile).FontSize(16).TextColor(t.TextMuted)
-					ui.Column(c).Grow(1).Gap(2).Children(func() {
-						nameEl := ui.Text(c, base).FontSize(13.5).FontWeight(500).TextColor(t.Text).SingleLine()
-						a.attachTruncatedTooltip(c, nameEl, base)
-						dirEl := ui.Text(c, dir).FontSize(12).TextColor(t.TextMuted).SingleLine()
-						a.attachTruncatedTooltip(c, dirEl, dir)
+			}).
+			Children(func() {
+				for _, p := range item.Files {
+					if p == "" {
+						continue
+					}
+					base := filepath.Base(p)
+					dir := filepath.Dir(p)
+					ui.Row(c).FillWidth().Padding(8, 10).Gap(8).AlignItems(ui.Center).
+						Radius(m.RadiusControl).Background(t.Surface).Border(1, t.Border).Children(func() {
+						ui.Icon(c, iconFile).FontSize(16).TextColor(t.TextMuted)
+						ui.Column(c).Grow(1).Gap(2).Children(func() {
+							nameEl := ui.Text(c, base).FontSize(13.5).FontWeight(500).TextColor(t.Text).SingleLine()
+							a.attachTruncatedTooltip(c, nameEl, base)
+							dirEl := ui.Text(c, dir).FontSize(12).TextColor(t.TextMuted).SingleLine()
+							a.attachTruncatedTooltip(c, dirEl, dir)
+						})
 					})
-				})
-			}
-		})
+				}
+			})
+		return extractSelectedText(selBox.SelectedTexts())
 
-	case store.KindURL:
-		fullText := item.Text
-		if fullText == "" {
-			fullText = item.Preview
-		}
-		ui.Text(c, fullText).FontSize(14).LineHeight(1.6).TextColor(t.Accent)
-
-	case store.KindRichText:
-		if spans := a.getRichPreviewSpans(item, t); len(spans) > 0 {
-			ui.RichText(c, spans...).FontSize(14).LineHeight(1.6)
-		} else {
-			fullText := item.Text
-			if fullText == "" {
-				fullText = item.Preview
-			}
-			ui.Text(c, fullText).FontSize(14).LineHeight(1.6).TextColor(t.Text)
-		}
-
-	default:
-		fullText := item.Text
-		if fullText == "" {
-			fullText = item.Preview
-		}
-		txt := ui.Text(c, fullText).FontSize(14).LineHeight(1.6).TextColor(t.Text)
-		if item.Kind == store.KindCode {
-			txt.FontSize(13).LineHeight(1.55)
-		}
+	case store.KindURL, store.KindRichText, store.KindText, store.KindCode:
+		selBox := ui.Column(c.Key(fmt.Sprintf("wide-preview-text-%d", item.ID))).FillWidth().
+			Selectable().
+			ObserveInput(func(ev ui.InputEvent) {
+				if ev.Kind == ui.InputPointerDown {
+					a.activatePanelForInput()
+				}
+			}).
+			Children(func() {
+				switch item.Kind {
+				case store.KindURL:
+					fullText := item.Text
+					if fullText == "" {
+						fullText = item.Preview
+					}
+					ui.Text(c, fullText).FontSize(14).LineHeight(1.6).TextColor(t.Accent)
+				case store.KindRichText:
+					if spans := a.getRichPreviewSpans(item, t); len(spans) > 0 {
+						ui.RichText(c, spans...).FontSize(14).LineHeight(1.6)
+					} else {
+						fullText := item.Text
+						if fullText == "" {
+							fullText = item.Preview
+						}
+						ui.Text(c, fullText).FontSize(14).LineHeight(1.6).TextColor(t.Text)
+					}
+				default:
+					fullText := item.Text
+					if fullText == "" {
+						fullText = item.Preview
+					}
+					txt := ui.Text(c, fullText).FontSize(14).LineHeight(1.6).TextColor(t.Text)
+					if item.Kind == store.KindCode {
+						txt.FontSize(13).LineHeight(1.55)
+					}
+				}
+			})
+		return extractSelectedText(selBox.SelectedTexts())
 	}
+	return ""
 }
 
-func (a *clipApp) renderWidePreviewToolbar(c *ui.Context, item store.ClipItem) {
+func (a *clipApp) renderWidePreviewToolbar(c *ui.Context, item store.ClipItem, currentSelectedText string) {
 	t := c.Theme()
 	m := a.themeMetrics()
 	mo := a.themeMotion()
@@ -407,12 +477,29 @@ func (a *clipApp) renderWidePreviewToolbar(c *ui.Context, item store.ClipItem) {
 
 			ui.Box(c).Grow(1)
 
+			primaryBtn := ui.ButtonBase(c.Key("wide-preview-paste-btn")).
+				Height(34).Padding(0, 14).Radius(m.RadiusControl)
+			if currentSelectedText != "" {
+				a.widePreview.selectedItemID = item.ID
+				a.widePreview.selectedText = currentSelectedText
+			} else if !primaryBtn.Hovered() && !primaryBtn.Pressed() {
+				a.widePreview.clearSelection()
+			}
+			activeSelection := ""
+			if a.widePreview.selectedItemID == item.ID {
+				activeSelection = a.widePreview.selectedText
+			}
+
 			actionLabel := msgs.PreviewActionPaste()
-			if a.settings.ClickCopyOnly {
+			if activeSelection != "" {
+				actionLabel = msgs.PreviewActionPasteSelection()
+				if a.settings.ClickCopyOnly {
+					actionLabel = msgs.PreviewActionCopySelection()
+				}
+			} else if a.settings.ClickCopyOnly {
 				actionLabel = msgs.PreviewActionCopy()
 			}
-			primaryBtn := ui.ButtonBase(c.Key("wide-preview-paste-btn")).
-				Height(34).Padding(0, 14).Radius(m.RadiusControl).Label(actionLabel)
+			primaryBtn.Label(actionLabel)
 			btnBg := t.Accent
 			if primaryBtn.Pressed() {
 				btnBg = t.Accent.Mix(ui.RGB(0, 0, 0), 0.14)
@@ -421,6 +508,12 @@ func (a *clipApp) renderWidePreviewToolbar(c *ui.Context, item store.ClipItem) {
 			}
 			primaryBtn.Background(btnBg).Transition(mo.Color).
 				OnClick(func() {
+					if activeSelection != "" {
+						snippet := activeSelection
+						a.widePreview.clearSelection()
+						a.pasteSelectedSnippet(snippet)
+						return
+					}
 					a.pasteItem(item, false)
 				}).
 				Children(func() {

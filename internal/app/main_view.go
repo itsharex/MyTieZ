@@ -482,7 +482,7 @@ func (a *clipApp) renderCard(row ui.ListRow, item store.ClipItem, items []store.
 	mo := a.themeMotion()
 	hovered := row.Hovered()
 	pressed := row.Pressed()
-	if wideMode && hovered {
+	if wideMode && hovered && !a.hasBlockingModal() && a.tags.editingID == 0 {
 		a.widePreview.setActiveID(item.ID)
 	}
 	multiPos := a.multiSelectPositionOf(item.ID)

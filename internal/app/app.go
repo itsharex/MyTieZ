@@ -62,6 +62,8 @@ type clipApp struct {
 	loadedQuery       string
 	loadedKind        store.ClipKind
 	loadedLimit       int
+	loadedSortMode    store.SortMode
+	sortMenu          sortMenuState
 
 	thumbs               *bitmapCache
 	appIcons             *bitmapCache

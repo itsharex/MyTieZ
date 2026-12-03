@@ -140,10 +140,12 @@ func (a *clipApp) reloadIfStale() {
 	rev := a.store.Revision()
 	kind := a.currentKind()
 	limit := a.historyLimit()
+	sortMode := store.NormalizeSortMode(string(a.settings.SortMode))
 	if rev == a.loadedRevision &&
 		a.loadedQuery == a.query &&
 		a.loadedKind == kind &&
 		a.loadedLimit == limit &&
+		a.loadedSortMode == sortMode &&
 		a.store.TagRevision() == a.loadedTagRevision {
 		return
 	}
@@ -156,10 +158,11 @@ func (a *clipApp) reload() {
 	}
 	limit := a.historyLimit()
 	kind := a.currentKind()
+	sortMode := store.NormalizeSortMode(string(a.settings.SortMode))
 	rev := a.store.Revision()
 	if strings.TrimSpace(a.query) != "" {
 		// 搜索时拉取全类别匹配结果，便于在不同 Tab 间即时切换查看
-		hits, err := a.store.ListSummaries(a.query, "", limit)
+		hits, err := a.store.ListSummariesSorted(a.query, "", limit, sortMode)
 		if err != nil {
 			log.Printf("list clipboard items: %v", err)
 			return
@@ -168,7 +171,7 @@ func (a *clipApp) reload() {
 		a.applyActiveTabFilter()
 	} else {
 		a.searchHits = nil
-		items, err := a.store.ListSummaries("", kind, limit)
+		items, err := a.store.ListSummariesSorted("", kind, limit, sortMode)
 		if err != nil {
 			log.Printf("list clipboard items: %v", err)
 			return
@@ -180,6 +183,7 @@ func (a *clipApp) reload() {
 	a.loadedQuery = a.query
 	a.loadedKind = kind
 	a.loadedLimit = limit
+	a.loadedSortMode = sortMode
 	if tagRev := a.store.TagRevision(); tagRev != a.loadedTagRevision {
 		if tags, err := a.store.ListAllTags(); err == nil {
 			a.tags.all = tags
@@ -340,6 +344,9 @@ func (a *clipApp) resetSettings() {
 	a.syncGlobalPlainPasteHotkey()
 	a.clearPasteQueue()
 	a.exitMultiSelect()
+	if a.loadedSortMode != a.settings.SortMode {
+		a.reload()
+	}
 }
 
 func (a *clipApp) hydrateItem(item store.ClipItem) store.ClipItem {
@@ -447,9 +454,9 @@ func (a *clipApp) pasteItemWithOptions(raw store.ClipItem, opts pasteOptions) {
 			a.removeIDFromQueueAndSelection(item.ID)
 			a.reload()
 		}
-	} else if a.settings.MoveToTopOnPaste && a.store != nil && item.ID > 0 {
-		if err := a.store.TouchItem(item.ID); err != nil {
-			log.Printf("touch item: %v", err)
+	} else if a.store != nil && item.ID > 0 {
+		if err := a.store.RecordUse(item.ID, a.settings.MoveToTopOnPaste); err != nil {
+			log.Printf("record item use: %v", err)
 		} else {
 			a.reload()
 		}

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -24,6 +25,29 @@ const (
 	KindFile     ClipKind = "file"
 )
 
+type SortMode string
+
+const (
+	SortActivity SortMode = "activity"
+	SortCreated  SortMode = "created"
+	SortLastUsed SortMode = "last_used"
+	SortUsage    SortMode = "usage"
+)
+
+// NormalizeSortMode maps persisted or empty sort settings to a valid SortMode.
+func NormalizeSortMode(raw string) SortMode {
+	switch SortMode(strings.TrimSpace(raw)) {
+	case SortCreated:
+		return SortCreated
+	case SortLastUsed:
+		return SortLastUsed
+	case SortUsage:
+		return SortUsage
+	default:
+		return SortActivity
+	}
+}
+
 type ClipItem struct {
 	ID         int64
 	Kind       ClipKind
@@ -38,8 +62,10 @@ type ClipItem struct {
 	ByteSize   int64
 	Pinned     bool
 	Tags       []string
+	UseCount   int
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
+	LastUsedAt time.Time
 }
 
 type SaveOptions struct {
@@ -199,16 +225,11 @@ CREATE TABLE IF NOT EXISTS clip_items (
 	pinned INTEGER NOT NULL DEFAULT 0,
 	pin_order INTEGER NOT NULL DEFAULT 0,
 	tags_json TEXT NOT NULL DEFAULT '[]',
+	use_count INTEGER NOT NULL DEFAULT 0,
 	created_at INTEGER NOT NULL,
-	updated_at INTEGER NOT NULL
+	updated_at INTEGER NOT NULL,
+	last_used_at INTEGER NOT NULL DEFAULT 0
 );
-CREATE INDEX IF NOT EXISTS idx_clip_items_order ON clip_items(pinned DESC, pin_order ASC, updated_at DESC);
-CREATE INDEX IF NOT EXISTS idx_clip_items_order_id ON clip_items(pinned DESC, pin_order ASC, updated_at DESC, id DESC);
-CREATE INDEX IF NOT EXISTS idx_clip_items_kind_order ON clip_items(kind, pinned DESC, pin_order ASC, updated_at DESC, id DESC);
-CREATE INDEX IF NOT EXISTS idx_clip_items_unpinned_recent ON clip_items(updated_at DESC, id DESC) WHERE pinned = 0;
-CREATE INDEX IF NOT EXISTS idx_clip_items_kind_hash ON clip_items(kind, content_hash);
-CREATE INDEX IF NOT EXISTS idx_clip_items_image_path ON clip_items(image_path) WHERE image_path != '';
-CREATE INDEX IF NOT EXISTS idx_clip_items_tags ON clip_items(tags_json) WHERE tags_json != '[]' AND tags_json != '';
 CREATE TABLE IF NOT EXISTS app_settings (
 	key TEXT PRIMARY KEY,
 	value TEXT NOT NULL
@@ -220,7 +241,26 @@ CREATE TABLE IF NOT EXISTS app_settings (
 	if err := ensureColumn(db, "clip_items", "tags_json", "TEXT NOT NULL DEFAULT '[]'"); err != nil {
 		return err
 	}
-	return ensureColumn(db, "clip_items", "pin_order", "INTEGER NOT NULL DEFAULT 0")
+	if err := ensureColumn(db, "clip_items", "pin_order", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+		return err
+	}
+	if err := ensureColumn(db, "clip_items", "use_count", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+		return err
+	}
+	if err := ensureColumn(db, "clip_items", "last_used_at", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+		return err
+	}
+	const indexes = `
+CREATE INDEX IF NOT EXISTS idx_clip_items_order ON clip_items(pinned DESC, pin_order ASC, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_clip_items_order_id ON clip_items(pinned DESC, pin_order ASC, updated_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS idx_clip_items_kind_order ON clip_items(kind, pinned DESC, pin_order ASC, updated_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS idx_clip_items_unpinned_recent ON clip_items(updated_at DESC, id DESC) WHERE pinned = 0;
+CREATE INDEX IF NOT EXISTS idx_clip_items_kind_hash ON clip_items(kind, content_hash);
+CREATE INDEX IF NOT EXISTS idx_clip_items_image_path ON clip_items(image_path) WHERE image_path != '';
+CREATE INDEX IF NOT EXISTS idx_clip_items_tags ON clip_items(tags_json) WHERE tags_json != '[]' AND tags_json != '';
+`
+	_, err := db.Exec(indexes)
+	return err
 }
 
 func ensureColumn(db *sql.DB, table, col, def string) error {
@@ -280,7 +320,7 @@ func scanRawItem(r rowScanner) (ClipItem, error) {
 	var it ClipItem
 	var kindStr, filesJSON, tagsJSON string
 	var pinnedInt int
-	var createdMs, updatedMs int64
+	var createdMs, updatedMs, lastUsedMs int64
 	if err := r.Scan(
 		&it.ID,
 		&kindStr,
@@ -297,6 +337,8 @@ func scanRawItem(r rowScanner) (ClipItem, error) {
 		&tagsJSON,
 		&createdMs,
 		&updatedMs,
+		&it.UseCount,
+		&lastUsedMs,
 	); err != nil {
 		return ClipItem{}, err
 	}
@@ -304,6 +346,9 @@ func scanRawItem(r rowScanner) (ClipItem, error) {
 	it.Pinned = pinnedInt != 0
 	it.CreatedAt = time.UnixMilli(createdMs)
 	it.UpdatedAt = time.UnixMilli(updatedMs)
+	if lastUsedMs > 0 {
+		it.LastUsedAt = time.UnixMilli(lastUsedMs)
+	}
 	if filesJSON != "" && filesJSON != "[]" {
 		_ = json.Unmarshal([]byte(filesJSON), &it.Files)
 	}

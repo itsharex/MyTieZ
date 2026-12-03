@@ -16,6 +16,17 @@
   "searchPlaceholder": "Search clipboard...",
   "searchLabel": "Search Clipboard",
   "searchClear": "Clear Search",
+  "sortMenuTitle": "Clipboard sorting",
+  "sortButtonLabel": "Clipboard sorting: {mode}",
+  "@sortButtonLabel": {
+    "placeholders": {
+      "mode": { "type": "String" }
+    }
+  },
+  "sortModeActivity": "Recent activity",
+  "sortModeCreated": "Date created",
+  "sortModeLastUsed": "Last used",
+  "sortModeUsage": "Most used",
   "tabText": "Text",
   "tabRichText": "Rich Text",
   "tabURL": "URL",

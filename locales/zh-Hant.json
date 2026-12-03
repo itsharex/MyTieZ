@@ -16,6 +16,17 @@
   "searchPlaceholder": "搜尋剪貼簿…",
   "searchLabel": "搜尋剪貼簿",
   "searchClear": "清除搜尋",
+  "sortMenuTitle": "紀錄排序",
+  "sortButtonLabel": "紀錄排序: {mode}",
+  "@sortButtonLabel": {
+    "placeholders": {
+      "mode": { "type": "String" }
+    }
+  },
+  "sortModeActivity": "最近活動",
+  "sortModeCreated": "首次複製",
+  "sortModeLastUsed": "最近使用",
+  "sortModeUsage": "使用次數",
   "tabText": "文字",
   "tabRichText": "富文字",
   "tabURL": "連結",

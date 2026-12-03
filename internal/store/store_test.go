@@ -1135,3 +1135,171 @@ func TestThemeSettingNormalizationAndPersistence(t *testing.T) {
 		t.Fatalf("expected unknown stored theme normalized to %q, got %q", "default", loadedUnknown.Theme)
 	}
 }
+
+func TestMultiDimensionalSortAndUsageTracking(t *testing.T) {
+	st, err := OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	// Seed 4 items with distinct created_at, updated_at, last_used_at, and use_count.
+	// Pinned item should always stay first regardless of sort mode.
+	pinnedItem, err := st.UpsertText("pinned-item")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.TogglePin(pinnedItem.ID); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(5 * time.Millisecond)
+
+	firstCreated, err := st.UpsertText("first-created")
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(5 * time.Millisecond)
+
+	secondCreated, err := st.UpsertText("second-created")
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(5 * time.Millisecond)
+
+	thirdCreated, err := st.UpsertText("third-created")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Re-copying firstCreated via deduplication bumps updated_at and increments use_count once.
+	time.Sleep(5 * time.Millisecond)
+	dupFirst, err := st.UpsertText("first-created")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dupFirst.ID != firstCreated.ID || dupFirst.UseCount != 1 {
+		t.Fatalf("expected deduplicated item UseCount=1, got %+v", dupFirst)
+	}
+
+	// RecordUse on secondCreated twice (without moving to top) and once on thirdCreated (moving to top).
+	if err := st.RecordUse(secondCreated.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(5 * time.Millisecond)
+	if err := st.RecordUse(secondCreated.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(5 * time.Millisecond)
+	if err := st.RecordUse(thirdCreated.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	// Now:
+	// - updated_at (activity): thirdCreated > firstCreated > secondCreated
+	// - created_at (created):  thirdCreated > secondCreated > firstCreated
+	// - last_used_at:          thirdCreated > secondCreated > firstCreated(0)
+	// - use_count:             secondCreated(2) > thirdCreated(1) == firstCreated(1), tie broken by updated_at: thirdCreated > firstCreated
+	// Let's also record one more use on firstCreated without moving to top, then secondCreated last so each dimension differs!
+	time.Sleep(5 * time.Millisecond)
+	if err := st.RecordUse(secondCreated.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	// Now:
+	// - activity (updated_at):   pinned, thirdCreated, firstCreated, secondCreated
+	// - created (created_at):    pinned, thirdCreated, secondCreated, firstCreated
+	// - last_used (last_used_at): pinned, secondCreated, thirdCreated, firstCreated(0)
+	// - usage (use_count):       pinned, secondCreated(3), thirdCreated(1, newer updated_at), firstCreated(1, older updated_at)
+
+	textsFor := func(mode SortMode) []string {
+		items, err := st.ListSummariesSorted("", "", 20, mode)
+		if err != nil {
+			t.Fatalf("ListSummariesSorted(%s): %v", mode, err)
+		}
+		out := make([]string, len(items))
+		for i, it := range items {
+			out[i] = it.Text
+		}
+		return out
+	}
+
+	wantActivity := []string{"pinned-item", "third-created", "first-created", "second-created"}
+	if got := textsFor(SortActivity); !slices.Equal(got, wantActivity) {
+		t.Fatalf("SortActivity = %v, want %v", got, wantActivity)
+	}
+	wantCreated := []string{"pinned-item", "third-created", "second-created", "first-created"}
+	if got := textsFor(SortCreated); !slices.Equal(got, wantCreated) {
+		t.Fatalf("SortCreated = %v, want %v", got, wantCreated)
+	}
+	wantLastUsed := []string{"pinned-item", "second-created", "third-created", "first-created"}
+	if got := textsFor(SortLastUsed); !slices.Equal(got, wantLastUsed) {
+		t.Fatalf("SortLastUsed = %v, want %v", got, wantLastUsed)
+	}
+	wantUsage := []string{"pinned-item", "second-created", "third-created", "first-created"}
+	if got := textsFor(SortUsage); !slices.Equal(got, wantUsage) {
+		t.Fatalf("SortUsage = %v, want %v", got, wantUsage)
+	}
+
+	// Verify Settings persistence and normalization for SortMode.
+	cfg := DefaultSettings()
+	cfg.SortMode = SortUsage
+	if err := st.SaveSettings(cfg); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := st.LoadSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.SortMode != SortUsage {
+		t.Fatalf("expected persisted SortMode=%q, got %q", SortUsage, loaded.SortMode)
+	}
+	if got := NormalizeSortMode("unknown"); got != SortActivity {
+		t.Fatalf("NormalizeSortMode(unknown) = %q, want %q", got, SortActivity)
+	}
+}
+
+func TestOpenStoreAddsSortColumnsToLegacyDB(t *testing.T) {
+	dir := t.TempDir()
+	dbPath := filepath.Join(dir, "mytiez.db")
+	db, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.Exec(`
+CREATE TABLE clip_items (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	kind TEXT NOT NULL,
+	content_hash TEXT NOT NULL,
+	text_content TEXT NOT NULL DEFAULT '',
+	html_content TEXT NOT NULL DEFAULT '',
+	image_path TEXT NOT NULL DEFAULT '',
+	files_json TEXT NOT NULL DEFAULT '[]',
+	preview TEXT NOT NULL DEFAULT '',
+	source_app TEXT NOT NULL DEFAULT '',
+	source_path TEXT NOT NULL DEFAULT '',
+	byte_size INTEGER NOT NULL DEFAULT 0,
+	pinned INTEGER NOT NULL DEFAULT 0,
+	tags_json TEXT NOT NULL DEFAULT '[]',
+	created_at INTEGER NOT NULL,
+	updated_at INTEGER NOT NULL
+);
+INSERT INTO clip_items (kind, content_hash, text_content, preview, created_at, updated_at)
+VALUES ('text', 'h1', 'legacy item', 'legacy item', 1000, 2000);
+`)
+	_ = db.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	st, err := OpenStore(dir)
+	if err != nil {
+		t.Fatalf("OpenStore on legacy DB failed: %v", err)
+	}
+	defer st.Close()
+
+	items, err := st.ListSorted("", "", 10, SortUsage)
+	if err != nil {
+		t.Fatalf("ListSorted on migrated DB failed: %v", err)
+	}
+	if len(items) != 1 || items[0].Text != "legacy item" || items[0].UseCount != 0 || !items[0].LastUsedAt.IsZero() {
+		t.Fatalf("unexpected legacy item after column upgrade: %+v", items)
+	}
+}

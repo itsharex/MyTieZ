@@ -173,7 +173,7 @@ func (a *clipApp) mainView(c *ui.Context) {
 	m := a.themeMetrics()
 	mo := a.themeMotion()
 	var enterPressed bool
-	if !a.hasBlockingModal() && !a.hasOpenFileMenu() {
+	if !a.hasBlockingModal() && !a.hasOpenFileMenu() && !a.sortMenu.open {
 		if a.tags.editingID != 0 && c.Shortcut(0, ui.KeyEscape) {
 			a.tags.closeEditor()
 		} else if a.multiSelectMode && c.Shortcut(0, ui.KeyEscape) {
@@ -255,26 +255,29 @@ func (a *clipApp) mainView(c *ui.Context) {
 				if (!a.panelNoActivate && a.searchHandle.Focused(c)) || (a.panelNoActivate && a.routedSearchActive) {
 					searchBorder = t.Accent
 				}
-				ui.Row(c).Height(m.SearchBoxHeight).Padding(0, 12).Gap(8).AlignItems(ui.Center).Radius(m.SearchRadius()).
+				ui.Row(c).Height(m.SearchBoxHeight).Padding(0, 9, 0, 12).Gap(6).AlignItems(ui.Center).Radius(m.SearchRadius()).
 					Background(t.Surface).Border(1, searchBorder).Transition(mo.Color).
-					ObserveInput(func(ev ui.InputEvent) {
-						if ev.Kind == ui.InputPointerDown {
-							a.onSearchBoxPointerDown()
-						}
-					}).
 					Children(func() {
-						ui.Icon(c, iconSearch).FontSize(18).TextColor(t.TextMuted)
-						searchIn := ui.TextInputBase(c, &a.query).Bind(&a.searchHandle).
-							Grow(1).FontSize(14).FontWeight(500).
-							Placeholder(msgs.SearchPlaceholder()).Label(msgs.SearchLabel())
-						if a.routedCaretPending {
-							a.routedCaretPending = false
-							n := utf8.RuneCountInString(a.query)
-							searchIn.SetTextSelection(n, n)
-						}
-						if searchIn.Changed() && !searchIn.Composing() {
-							a.scheduleSearchReload()
-						}
+						ui.Row(c).Grow(1).AlignItems(ui.Center).Gap(8).
+							ObserveInput(func(ev ui.InputEvent) {
+								if ev.Kind == ui.InputPointerDown {
+									a.onSearchBoxPointerDown()
+								}
+							}).
+							Children(func() {
+								ui.Icon(c, iconSearch).FontSize(18).TextColor(t.TextMuted)
+								searchIn := ui.TextInputBase(c, &a.query).Bind(&a.searchHandle).
+									Grow(1).FontSize(14).FontWeight(500).
+									Placeholder(msgs.SearchPlaceholder()).Label(msgs.SearchLabel())
+								if a.routedCaretPending {
+									a.routedCaretPending = false
+									n := utf8.RuneCountInString(a.query)
+									searchIn.SetTextSelection(n, n)
+								}
+								if searchIn.Changed() && !searchIn.Composing() {
+									a.scheduleSearchReload()
+								}
+							})
 						if a.query != "" {
 							ui.ButtonBase(c).Size(24, 24).Center().Radius(m.RadiusMicro).Label(msgs.SearchClear()).OnClick(func() {
 								a.clearSearch(c)
@@ -282,6 +285,7 @@ func (a *clipApp) mainView(c *ui.Context) {
 								ui.Icon(c, iconClear).FontSize(16).TextColor(t.TextMuted)
 							})
 						}
+						a.renderSearchSortButton(c, t, msgs)
 					})
 
 				ui.ScrollHorizontal(c).FillWidth().Scrollbars(false).Children(func() {
@@ -871,6 +875,7 @@ func (a *clipApp) updateControlsCollapse(c *ui.Context) {
 	a.atTop = nowAtTop
 	if offset > hideScrollOffset {
 		a.controlsCollapsed = true
+		a.closeSortMenu()
 		a.upScrollAccum = 0
 	}
 }
@@ -892,6 +897,7 @@ func (a *clipApp) handleListWheel(ev ui.InputEvent) bool {
 	if scrollingDown && !a.controlsCollapsed {
 		if !atTop || a.listScroll.MaxY > 0 {
 			a.controlsCollapsed = true
+			a.closeSortMenu()
 			a.upScrollAccum = 0
 			if atTop {
 				return true

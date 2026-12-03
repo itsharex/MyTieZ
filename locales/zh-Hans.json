@@ -16,6 +16,17 @@
   "searchPlaceholder": "搜索剪贴板…",
   "searchLabel": "搜索剪贴板",
   "searchClear": "清除搜索",
+  "sortMenuTitle": "记录排序",
+  "sortButtonLabel": "记录排序: {mode}",
+  "@sortButtonLabel": {
+    "placeholders": {
+      "mode": { "type": "String" }
+    }
+  },
+  "sortModeActivity": "最近活动",
+  "sortModeCreated": "首次复制",
+  "sortModeLastUsed": "最近使用",
+  "sortModeUsage": "使用次数",
   "tabText": "文本",
   "tabRichText": "富文本",
   "tabURL": "链接",

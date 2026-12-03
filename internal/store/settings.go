@@ -54,6 +54,7 @@ type Settings struct {
 	DisableEffects           bool     `json:"disable_effects"`  // disable preset canvas ground/overlay effects
 	FontFamily               string   `json:"font_family"`      // "" (default Microsoft YaHei UI) or font family name
 	CompactMode              bool     `json:"compact_mode"`
+	SortMode                 SortMode `json:"sort_mode"` // "activity" | "created" | "last_used" | "usage"
 	ShowAllCardActions       bool     `json:"show_all_card_actions"`
 	HideCardActions          bool     `json:"hide_card_actions"`
 	ShowSourceIcon           bool     `json:"show_source_icon"`
@@ -93,6 +94,7 @@ func DefaultSettings() Settings {
 		ColorMode:           "system",
 		Theme:               "default",
 		CompactMode:         false,
+		SortMode:            SortActivity,
 		ShowAllCardActions:  true,
 		HideCardActions:     false,
 		ShowSourceIcon:      true,
@@ -170,6 +172,7 @@ func (s *Store) LoadSettings() (Settings, error) {
 		cfg.CardRadius = 0
 	}
 	cfg.FontFamily = strings.TrimSpace(cfg.FontFamily)
+	cfg.SortMode = NormalizeSortMode(string(cfg.SortMode))
 	switch cfg.PasteMethod {
 	case "auto", "shift_insert", "ctrl_v", "game_mode":
 	default:

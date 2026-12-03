@@ -176,6 +176,66 @@ func (msgs Messages) SearchClear() string {
 	return Catalog.Format(msgs.locale, "searchClear", nil)
 }
 
+// SortMenuTitle says "记录排序"
+// in the language the app shows.
+func SortMenuTitle() string { return In(i18n.Locale()).SortMenuTitle() }
+
+// SortMenuTitle says "记录排序"
+// in the language of msgs.
+func (msgs Messages) SortMenuTitle() string {
+	return Catalog.Format(msgs.locale, "sortMenuTitle", nil)
+}
+
+// SortButtonLabel says "记录排序: {mode}"
+// in the language the app shows.
+func SortButtonLabel(mode string) string { return In(i18n.Locale()).SortButtonLabel(mode) }
+
+// SortButtonLabel says "记录排序: {mode}"
+// in the language of msgs.
+func (msgs Messages) SortButtonLabel(mode string) string {
+	return Catalog.Format(msgs.locale, "sortButtonLabel", map[string]any{"mode": mode})
+}
+
+// SortModeActivity says "最近活动"
+// in the language the app shows.
+func SortModeActivity() string { return In(i18n.Locale()).SortModeActivity() }
+
+// SortModeActivity says "最近活动"
+// in the language of msgs.
+func (msgs Messages) SortModeActivity() string {
+	return Catalog.Format(msgs.locale, "sortModeActivity", nil)
+}
+
+// SortModeCreated says "首次复制"
+// in the language the app shows.
+func SortModeCreated() string { return In(i18n.Locale()).SortModeCreated() }
+
+// SortModeCreated says "首次复制"
+// in the language of msgs.
+func (msgs Messages) SortModeCreated() string {
+	return Catalog.Format(msgs.locale, "sortModeCreated", nil)
+}
+
+// SortModeLastUsed says "最近使用"
+// in the language the app shows.
+func SortModeLastUsed() string { return In(i18n.Locale()).SortModeLastUsed() }
+
+// SortModeLastUsed says "最近使用"
+// in the language of msgs.
+func (msgs Messages) SortModeLastUsed() string {
+	return Catalog.Format(msgs.locale, "sortModeLastUsed", nil)
+}
+
+// SortModeUsage says "使用次数"
+// in the language the app shows.
+func SortModeUsage() string { return In(i18n.Locale()).SortModeUsage() }
+
+// SortModeUsage says "使用次数"
+// in the language of msgs.
+func (msgs Messages) SortModeUsage() string {
+	return Catalog.Format(msgs.locale, "sortModeUsage", nil)
+}
+
 // TabText says "文本"
 // in the language the app shows.
 func TabText() string { return In(i18n.Locale()).TabText() }

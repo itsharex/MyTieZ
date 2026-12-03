@@ -141,12 +141,12 @@ func (s *Store) save(item ClipItem, opts SaveOptions) (ClipItem, error) {
 
 	var targetID int64
 	if opts.Deduplicate {
-		var existingID, existingCreatedMs int64
-		var existingPinned int
+		var existingID, existingCreatedMs, existingLastUsedMs int64
+		var existingPinned, existingUseCount int
 		var existingApp, existingPath, existingTagsJSON string
 		err := tx.QueryRow(`
-SELECT id, source_app, source_path, tags_json, created_at, pinned FROM clip_items WHERE kind = ? AND content_hash = ? ORDER BY updated_at DESC, id DESC LIMIT 1
-`, string(item.Kind), item.Hash).Scan(&existingID, &existingApp, &existingPath, &existingTagsJSON, &existingCreatedMs, &existingPinned)
+SELECT id, source_app, source_path, tags_json, created_at, pinned, use_count, last_used_at FROM clip_items WHERE kind = ? AND content_hash = ? ORDER BY updated_at DESC, id DESC LIMIT 1
+`, string(item.Kind), item.Hash).Scan(&existingID, &existingApp, &existingPath, &existingTagsJSON, &existingCreatedMs, &existingPinned, &existingUseCount, &existingLastUsedMs)
 		if err == nil {
 			keepApp, keepPath := sourceApp, sourcePath
 			if keepPath == "" && existingPath != "" {
@@ -169,7 +169,7 @@ SELECT id, source_app, source_path, tags_json, created_at, pinned FROM clip_item
 			}
 			if _, err := tx.Exec(`
 UPDATE clip_items
-SET text_content = ?, html_content = ?, image_path = ?, files_json = ?, preview = ?, source_app = ?, source_path = ?, byte_size = ?, tags_json = ?, updated_at = ?
+SET text_content = ?, html_content = ?, image_path = ?, files_json = ?, preview = ?, source_app = ?, source_path = ?, byte_size = ?, tags_json = ?, updated_at = ?, use_count = use_count + 1
 WHERE id = ?
 `, storeText, storeHTML, item.ImagePath, filesJSON, storePreview, keepApp, keepPath, item.ByteSize, mergedTagsJSON, now, existingID); err != nil {
 				return ClipItem{}, err
@@ -179,7 +179,11 @@ WHERE id = ?
 			saved.SourceApp = keepApp
 			saved.SourcePath = keepPath
 			saved.Pinned = existingPinned != 0
+			saved.UseCount = existingUseCount + 1
 			saved.CreatedAt = time.UnixMilli(existingCreatedMs)
+			if existingLastUsedMs > 0 {
+				saved.LastUsedAt = time.UnixMilli(existingLastUsedMs)
+			}
 			if len(mergedTags) > 0 {
 				saved.Tags = mergedTags
 			}
@@ -239,7 +243,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
 // GetByID returns the full clipboard item for id, including complete text and HTML.
 func (s *Store) GetByID(id int64) (ClipItem, error) {
 	row := s.db.QueryRow(`
-SELECT id, kind, content_hash, text_content, html_content, image_path, files_json, preview, source_app, source_path, byte_size, pinned, tags_json, created_at, updated_at
+SELECT id, kind, content_hash, text_content, html_content, image_path, files_json, preview, source_app, source_path, byte_size, pinned, tags_json, created_at, updated_at, use_count, last_used_at
 FROM clip_items WHERE id = ?
 `, id)
 	return scanItem(row)
@@ -248,7 +252,7 @@ FROM clip_items WHERE id = ?
 // LatestItem returns the most recently updated clipboard item regardless of pin state.
 func (s *Store) LatestItem() (ClipItem, error) {
 	row := s.db.QueryRow(`
-SELECT id, kind, content_hash, text_content, html_content, image_path, files_json, preview, source_app, source_path, byte_size, pinned, tags_json, created_at, updated_at
+SELECT id, kind, content_hash, text_content, html_content, image_path, files_json, preview, source_app, source_path, byte_size, pinned, tags_json, created_at, updated_at, use_count, last_used_at
 FROM clip_items
 ORDER BY updated_at DESC, id DESC
 LIMIT 1
@@ -257,16 +261,39 @@ LIMIT 1
 }
 
 func (s *Store) List(query string, kind ClipKind, limit int) ([]ClipItem, error) {
-	return s.listItems(query, kind, limit, false)
+	return s.listItems(query, kind, limit, false, SortActivity)
+}
+
+// ListSorted returns matching full items ordered by sortMode.
+func (s *Store) ListSorted(query string, kind ClipKind, limit int, sortMode SortMode) ([]ClipItem, error) {
+	return s.listItems(query, kind, limit, false, sortMode)
 }
 
 // ListSummaries returns matching items for UI list display without loading
 // large text/HTML payloads into memory.
 func (s *Store) ListSummaries(query string, kind ClipKind, limit int) ([]ClipItem, error) {
-	return s.listItems(query, kind, limit, true)
+	return s.listItems(query, kind, limit, true, SortActivity)
 }
 
-func (s *Store) listItems(query string, kind ClipKind, limit int, summary bool) ([]ClipItem, error) {
+// ListSummariesSorted returns matching item summaries ordered by sortMode.
+func (s *Store) ListSummariesSorted(query string, kind ClipKind, limit int, sortMode SortMode) ([]ClipItem, error) {
+	return s.listItems(query, kind, limit, true, sortMode)
+}
+
+func orderByClause(sortMode SortMode) string {
+	switch NormalizeSortMode(string(sortMode)) {
+	case SortCreated:
+		return "ORDER BY pinned DESC, CASE WHEN pinned = 1 THEN pin_order ELSE 0 END ASC, CASE WHEN pinned = 0 THEN (CASE WHEN created_at > 0 THEN created_at ELSE updated_at END) ELSE 0 END DESC, updated_at DESC, id DESC"
+	case SortLastUsed:
+		return "ORDER BY pinned DESC, CASE WHEN pinned = 1 THEN pin_order ELSE 0 END ASC, CASE WHEN pinned = 0 THEN last_used_at ELSE 0 END DESC, updated_at DESC, id DESC"
+	case SortUsage:
+		return "ORDER BY pinned DESC, CASE WHEN pinned = 1 THEN pin_order ELSE 0 END ASC, CASE WHEN pinned = 0 THEN use_count ELSE 0 END DESC, updated_at DESC, id DESC"
+	default:
+		return "ORDER BY pinned DESC, pin_order ASC, updated_at DESC, id DESC"
+	}
+}
+
+func (s *Store) listItems(query string, kind ClipKind, limit int, summary bool, sortMode SortMode) ([]ClipItem, error) {
 	if limit <= 0 {
 		limit = 200
 	}
@@ -300,21 +327,21 @@ func (s *Store) listItems(query string, kind ClipKind, limit int, summary bool) 
 		args = append(args, limit)
 	}
 
-	cols := "id, kind, content_hash, text_content, html_content, image_path, files_json, preview, source_app, source_path, byte_size, pinned, tags_json, created_at, updated_at"
+	cols := "id, kind, content_hash, text_content, html_content, image_path, files_json, preview, source_app, source_path, byte_size, pinned, tags_json, created_at, updated_at, use_count, last_used_at"
 	if summary {
 		textCol := "CASE WHEN text_content LIKE 'dpapi:%' OR length(text_content) <= 1024 THEN text_content ELSE '' END"
 		if pinyinSearch || kw != "" {
 			// 关键词/拼音搜索时加密字段需完整取出以便解密后匹配，未加密字段限制在 8192 字符以内
 			textCol = "CASE WHEN text_content LIKE 'dpapi:%' THEN text_content ELSE substr(text_content, 1, 8192) END"
 		}
-		cols = "id, kind, content_hash, " + textCol + ", CASE WHEN kind = 'rich_text' THEN (CASE WHEN html_content LIKE 'dpapi:%' THEN html_content ELSE substr(html_content, 1, 8192) END) ELSE '' END, image_path, files_json, preview, source_app, source_path, byte_size, pinned, tags_json, created_at, updated_at"
+		cols = "id, kind, content_hash, " + textCol + ", CASE WHEN kind = 'rich_text' THEN (CASE WHEN html_content LIKE 'dpapi:%' THEN html_content ELSE substr(html_content, 1, 8192) END) ELSE '' END, image_path, files_json, preview, source_app, source_path, byte_size, pinned, tags_json, created_at, updated_at, use_count, last_used_at"
 	}
 
 	rows, err := s.db.Query(`
 SELECT `+cols+`
 FROM clip_items
 `+where+`
-ORDER BY pinned DESC, pin_order ASC, updated_at DESC, id DESC`+limitClause, args...)
+`+orderByClause(sortMode)+limitClause, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -389,6 +416,31 @@ func (s *Store) TouchItem(id int64) error {
 	return nil
 }
 
+// RecordUse increments use_count and sets last_used_at, optionally updating
+// updated_at when MoveToTopOnPaste is enabled.
+func (s *Store) RecordUse(id int64, touchUpdatedAt bool) error {
+	now := time.Now().UnixMilli()
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	var err error
+	if touchUpdatedAt {
+		_, err = s.db.Exec(
+			`UPDATE clip_items SET use_count = use_count + 1, last_used_at = ?, updated_at = ? WHERE id = ?`,
+			now, now, id,
+		)
+	} else {
+		_, err = s.db.Exec(
+			`UPDATE clip_items SET use_count = use_count + 1, last_used_at = ? WHERE id = ?`,
+			now, id,
+		)
+	}
+	if err != nil {
+		return err
+	}
+	s.bumpRevision(false)
+	return nil
+}
+
 // UpdateText updates the text content of an existing plain-text, URL, or code item,
 // recomputing its kind, content_hash, preview, byte_size, and sensitive encryption state.
 func (s *Store) UpdateText(id int64, newText string, opts UpdateTextOptions) (ClipItem, error) {
@@ -409,12 +461,12 @@ func (s *Store) UpdateText(id int64, newText string, opts UpdateTextOptions) (Cl
 	defer func() { _ = tx.Rollback() }()
 
 	var curKindStr, tagsJSON, sourceApp, sourcePath string
-	var pinnedInt int
-	var createdMs, updatedMs int64
+	var pinnedInt, useCount int
+	var createdMs, updatedMs, lastUsedMs int64
 	if err := tx.QueryRow(`
-SELECT kind, tags_json, source_app, source_path, pinned, created_at, updated_at
+SELECT kind, tags_json, source_app, source_path, pinned, created_at, updated_at, use_count, last_used_at
 FROM clip_items WHERE id = ?
-`, id).Scan(&curKindStr, &tagsJSON, &sourceApp, &sourcePath, &pinnedInt, &createdMs, &updatedMs); err != nil {
+`, id).Scan(&curKindStr, &tagsJSON, &sourceApp, &sourcePath, &pinnedInt, &createdMs, &updatedMs, &useCount, &lastUsedMs); err != nil {
 		return ClipItem{}, err
 	}
 
@@ -479,6 +531,10 @@ WHERE id = ?
 	}
 	s.bumpRevision(tagsChanged)
 
+	var lastUsedAt time.Time
+	if lastUsedMs > 0 {
+		lastUsedAt = time.UnixMilli(lastUsedMs)
+	}
 	return ClipItem{
 		ID:         id,
 		Kind:       newKind,
@@ -490,8 +546,10 @@ WHERE id = ?
 		ByteSize:   newByteSize,
 		Pinned:     pinnedInt != 0,
 		Tags:       nextTags,
+		UseCount:   useCount,
 		CreatedAt:  time.UnixMilli(createdMs),
 		UpdatedAt:  time.UnixMilli(updatedMs),
+		LastUsedAt: lastUsedAt,
 	}, nil
 }
 

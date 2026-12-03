@@ -487,7 +487,7 @@ func (a *clipApp) renderTagEditorInline(c *ui.Context, t *ui.Theme, item store.C
 }
 
 func (a *clipApp) renderSearchTagPopover(c *ui.Context, t *ui.Theme) {
-	if !a.searchHandle.Focused(c) || a.controlsCollapsed || strings.TrimSpace(a.query) != "" || len(a.tags.all) == 0 {
+	if !a.searchHandle.Focused(c) || a.controlsCollapsed || a.sortMenu.open || strings.TrimSpace(a.query) != "" || len(a.tags.all) == 0 {
 		return
 	}
 	tags := a.tags.all

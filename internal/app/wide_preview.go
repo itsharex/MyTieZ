@@ -180,6 +180,8 @@ func (a *clipApp) hydratedPreviewItem(item store.ClipItem) store.ClipItem {
 	if a.widePreview.hydratedID == item.ID && a.widePreview.hydratedUpdated.Equal(item.UpdatedAt) {
 		a.widePreview.hydratedItem.Pinned = item.Pinned
 		a.widePreview.hydratedItem.Tags = item.Tags
+		a.widePreview.hydratedItem.UseCount = item.UseCount
+		a.widePreview.hydratedItem.LastUsedAt = item.LastUsedAt
 		if item.Preview != "" {
 			a.widePreview.hydratedItem.Preview = item.Preview
 		}

@@ -39,15 +39,11 @@ func buildDefaultTheme(dark bool) *ui.Theme {
 		t.Surface = ui.Hex("#242424")
 		t.SurfaceHover = ui.Hex("#2e2e2e")
 		t.SurfacePressed = ui.Hex("#383838")
-		t.Border = ui.Hex("#363636")
-		t.Text = ui.Hex("#e8e8e8")
-		t.TextMuted = ui.Hex("#9e9e9e")
-		t.Accent = ui.Hex("#3b82f6")
-		t.AccentHover = ui.Hex("#60a5fa")
-		t.AccentPressed = ui.Hex("#2563eb")
-		t.AccentText = ui.Hex("#ffffff")
-		t.InactiveAccent = t.Accent
-		t.Danger = ui.Hex("#ef4444")
+		t.Border = ui.Hex("#444444")
+		t.Text = ui.Hex("#eeeeee")
+		t.TextMuted = ui.Hex("#adadad")
+		ApplyAccent(t, ui.Hex("#10b981"), true)
+		t.Danger = ui.Hex("#f87171")
 		t.Radius = DefaultMetrics.RadiusControl
 		t.Spacing = 4.8
 		t.FontSize = 13.5
@@ -61,12 +57,8 @@ func buildDefaultTheme(dark bool) *ui.Theme {
 	t.SurfacePressed = ui.Hex("#eef2f6")
 	t.Border = ui.Hex("#e4e7ec")
 	t.Text = ui.Hex("#182235")
-	t.TextMuted = ui.Hex("#646d7d")
-	t.Accent = ui.Hex("#2f6fed")
-	t.AccentHover = ui.Hex("#245dce")
-	t.AccentPressed = ui.Hex("#1d4ed8")
-	t.AccentText = ui.Hex("#ffffff")
-	t.InactiveAccent = t.Accent
+	t.TextMuted = ui.Hex("#5d6676")
+	ApplyAccent(t, ui.Hex("#10b981"), false)
 	t.Danger = ui.Hex("#c42b1c")
 	t.Radius = DefaultMetrics.RadiusControl
 	t.Spacing = 4.8
@@ -137,13 +129,13 @@ var (
 		IsMica:            true,
 		RootOverlayDark:   0,
 		RootOverlayLight:  0,
-		SurfaceDark:       0.055,
+		SurfaceDark:       0.06,
 		SurfaceLight:      0.70,
-		SurfaceHoverDark:  0.085,
+		SurfaceHoverDark:  0.095,
 		SurfaceHoverLight: 0.86,
-		SurfacePressDark:  0.115,
+		SurfacePressDark:  0.13,
 		SurfacePressLight: 0.94,
-		BorderDark:        0.08,
+		BorderDark:        0.11,
 		BorderLight:       0.06,
 	}
 	acrylicBackdrop = BackdropPreset{
@@ -151,13 +143,13 @@ var (
 		IsMica:            false,
 		RootOverlayDark:   0.36,
 		RootOverlayLight:  0.58,
-		SurfaceDark:       0.08,
+		SurfaceDark:       0.085,
 		SurfaceLight:      0.78,
-		SurfaceHoverDark:  0.12,
+		SurfaceHoverDark:  0.125,
 		SurfaceHoverLight: 0.90,
-		SurfacePressDark:  0.16,
+		SurfacePressDark:  0.165,
 		SurfacePressLight: 0.95,
-		BorderDark:        0.09,
+		BorderDark:        0.12,
 		BorderLight:       0.06,
 	}
 
@@ -235,7 +227,7 @@ var All = []Preset{
 		Metrics:  DefaultMetrics,
 		Motion:   defaultMotion,
 		Name:     func(m locales.Messages) string { return m.ThemeDefault() },
-		Keywords: "default classic blue solid 默认 预设 纯色",
+		Keywords: "default classic green solid 默认 预设 纯色",
 	},
 	{
 		ID:       "mica",
@@ -251,11 +243,11 @@ var All = []Preset{
 		ID: "acrylic",
 		Light: buildThemeFromPalette(false, palette{
 			bg: "#eef2f7", surface: "#ffffff", surfaceHover: "#f4f7fb", surfacePressed: "#e6ecf5",
-			border: "#dce4ef", text: "#182235", textMuted: "#5e6a7d", accent: "#2f6fed", danger: "#c42b1c",
+			border: "#dce4ef", text: "#182235", textMuted: "#586477", accent: "#10b981", danger: "#c42b1c",
 		}, acrylicMetrics, ""),
 		Dark: buildThemeFromPalette(true, palette{
 			bg: "#141720", surface: "#202430", surfaceHover: "#2a3040", surfacePressed: "#343b4f",
-			border: "#32394a", text: "#e8edf7", textMuted: "#98a3b8", accent: "#3b82f6", danger: "#ef4444",
+			border: "#3e475c", text: "#eef2fb", textMuted: "#a6b2c7", accent: "#10b981", danger: "#f87171",
 		}, acrylicMetrics, ""),
 		Metrics:  acrylicMetrics,
 		Motion:   smoothMotion,
@@ -267,11 +259,11 @@ var All = []Preset{
 		"sakura",
 		palette{
 			bg: "#fff5f7", surface: "#ffffff", surfaceHover: "#fff0f4", surfacePressed: "#ffe4ec",
-			border: "#f3d5df", text: "#3a2430", textMuted: "#866574", accent: "#e0457b", danger: "#d1344b",
+			border: "#f3d5df", text: "#3a2430", textMuted: "#735564", accent: "#c92a63", danger: "#c42840",
 		},
 		palette{
 			bg: "#1c1218", surface: "#271a22", surfaceHover: "#32222c", surfacePressed: "#3d2a36",
-			border: "#422e3a", text: "#f8eaf0", textMuted: "#b99aa9", accent: "#f472a6", danger: "#fb7185",
+			border: "#543b4a", text: "#faf0f4", textMuted: "#cfb2c1", accent: "#f472a6", danger: "#fb7185",
 		},
 		sakuraMetrics,
 		bouncyMotion,
@@ -284,11 +276,11 @@ var All = []Preset{
 		"walnut",
 		palette{
 			bg: "#f9f2e9", surface: "#fffaf4", surfaceHover: "#f5ece1", surfacePressed: "#ebdfd0",
-			border: "#e4d5c3", text: "#26170b", textMuted: "#6b5544", accent: "#c2540a", danger: "#b42d1c",
+			border: "#e4d5c3", text: "#26170b", textMuted: "#65503f", accent: "#b84d06", danger: "#b42d1c",
 		},
 		palette{
 			bg: "#20140b", surface: "#2b1c11", surfaceHover: "#362417", surfacePressed: "#422d1e",
-			border: "#473121", text: "#f8f3eb", textMuted: "#c0aa93", accent: "#fa8927", danger: "#ff6e5f",
+			border: "#573d2a", text: "#f8f3eb", textMuted: "#ccb7a1", accent: "#fa8927", danger: "#ff6e5f",
 		},
 		walnutMetrics,
 		withHoverLift(smoothMotion, -1.5),
@@ -301,11 +293,11 @@ var All = []Preset{
 		"cyberpunk",
 		palette{
 			bg: "#f3f0ff", surface: "#ffffff", surfaceHover: "#f6f2ff", surfacePressed: "#ebe3ff",
-			border: "#c4b5fd", text: "#1a1033", textMuted: "#0e7490", accent: "#e11d74", danger: "#e11d48",
+			border: "#c4b5fd", text: "#1a1033", textMuted: "#0c6982", accent: "#d1186a", danger: "#d41942",
 		},
 		palette{
 			bg: "#0a0718", surface: "#140e29", surfaceHover: "#1e163d", surfacePressed: "#291e52",
-			border: "#363870", text: "#eef8ff", textMuted: "#7ed4e6", accent: "#ff2e97", danger: "#ff3864",
+			border: "#434585", text: "#eef8ff", textMuted: "#8be0f0", accent: "#ff4da6", danger: "#ff5c7c",
 		},
 		cyberpunkMetrics,
 		withHoverLift(snappyMotion, -2),
@@ -318,11 +310,11 @@ var All = []Preset{
 		"gold",
 		palette{
 			bg: "#f8f4eb", surface: "#fffdf8", surfaceHover: "#f5efe0", surfacePressed: "#ebe2cc",
-			border: "#dfd1b0", text: "#221c10", textMuted: "#756547", accent: "#b5861e", danger: "#c53030",
+			border: "#dfd1b0", text: "#221c10", textMuted: "#66573b", accent: "#8f670e", danger: "#c53030",
 		},
 		palette{
 			bg: "#0e0d0b", surface: "#171510", surfaceHover: "#221e16", surfacePressed: "#2e281d",
-			border: "#473b22", text: "#f7f1e3", textMuted: "#b8a67e", accent: "#e5c158", danger: "#f87171",
+			border: "#54462a", text: "#f7f1e3", textMuted: "#c7b68e", accent: "#e5c158", danger: "#f87171",
 		},
 		goldMetrics,
 		withHoverLift(smoothMotion, -2),
@@ -335,11 +327,11 @@ var All = []Preset{
 		"mono",
 		palette{
 			bg: "#ffffff", surface: "#ffffff", surfaceHover: "#f5f5f5", surfacePressed: "#e5e5e5",
-			border: "#262626", text: "#0a0a0a", textMuted: "#525252", accent: "#111111", danger: "#dc2626",
+			border: "#262626", text: "#0a0a0a", textMuted: "#525252", accent: "#111111", danger: "#c81e1e",
 		},
 		palette{
 			bg: "#090909", surface: "#121212", surfaceHover: "#1c1c1c", surfacePressed: "#272727",
-			border: "#404040", text: "#fafafa", textMuted: "#a3a3a3", accent: "#f5f5f5", danger: "#ef4444",
+			border: "#484848", text: "#fafafa", textMuted: "#ababab", accent: "#f5f5f5", danger: "#f87171",
 		},
 		monoMetrics,
 		withHoverLift(snappyMotion, -1),
@@ -352,11 +344,11 @@ var All = []Preset{
 		"mochi",
 		palette{
 			bg: "#f7f3ff", surface: "#ffffff", surfaceHover: "#f9f5ff", surfacePressed: "#eee6ff",
-			border: "#e4d9f7", text: "#34264a", textMuted: "#786891", accent: "#8b5cf6", danger: "#dc2626",
+			border: "#e4d9f7", text: "#34264a", textMuted: "#675780", accent: "#7c3aed", danger: "#c81e1e",
 		},
 		palette{
 			bg: "#181424", surface: "#231d33", surfaceHover: "#2d2642", surfacePressed: "#372f50",
-			border: "#3c3357", text: "#f1ecff", textMuted: "#a99cc4", accent: "#a78bfa", danger: "#fb7185",
+			border: "#4c416e", text: "#f3efff", textMuted: "#bfb3d9", accent: "#a78bfa", danger: "#fb7185",
 		},
 		mochiMetrics,
 		withHoverLift(bouncyMotion, -3.5),
@@ -369,11 +361,11 @@ var All = []Preset{
 		"terminal",
 		palette{
 			bg: "#f2f5f2", surface: "#fbfdfb", surfaceHover: "#edf3ed", surfacePressed: "#e0ebe0",
-			border: "#cad9ca", text: "#0d220d", textMuted: "#486648", accent: "#15803d", danger: "#dc2626",
+			border: "#cad9ca", text: "#0d220d", textMuted: "#446144", accent: "#15803d", danger: "#c81e1e",
 		},
 		palette{
 			bg: "#070c07", surface: "#0e170e", surfaceHover: "#152315", surfacePressed: "#1c2f1c",
-			border: "#223b22", text: "#c2f7be", textMuted: "#69a665", accent: "#22c55e", danger: "#ff5f56",
+			border: "#2c522c", text: "#c8fac4", textMuted: "#82c97e", accent: "#34d369", danger: "#ff6b63",
 		},
 		terminalMetrics,
 		withHoverLift(snappyMotion, 0),
@@ -424,6 +416,9 @@ func ThemeSourceFor(mode string) mygo.ThemeSource {
 }
 
 // ApplyAccent updates accent and derived hover/pressed/text colors on t.
+// The accent color itself is preserved as-is, and AccentText switches to dark
+// ink only on genuinely bright accents so brand accents like #10b981 keep crisp
+// white inverted text.
 func ApplyAccent(t *ui.Theme, accent ui.Color, dark bool) {
 	solid := ui.RGB(accent.R, accent.G, accent.B)
 	t.Accent = solid
@@ -435,12 +430,11 @@ func ApplyAccent(t *ui.Theme, accent ui.Color, dark bool) {
 		t.AccentHover = solid.Mix(ui.RGB(0, 0, 0), 0.14)
 		t.AccentPressed = solid.Mix(ui.RGB(0, 0, 0), 0.26)
 	}
-	// 根据感知亮度自动切换白字/深色字，确保高亮度强调色下的可读性。
 	luma := 0.299*float32(solid.R)/255 + 0.587*float32(solid.G)/255 + 0.114*float32(solid.B)/255
 	if luma > 0.64 {
-		t.AccentText = ui.Hex("#182235")
+		t.AccentText = colorInkDark
 	} else {
-		t.AccentText = ui.Hex("#ffffff")
+		t.AccentText = colorWhite
 	}
 }
 
@@ -477,9 +471,6 @@ func Resolve(opts ResolveOptions) *ui.Theme {
 	if fontFamily != "" {
 		cloned.Font = fontFamily
 	}
-	if accentHex != "" {
-		ApplyAccent(&cloned, ui.Hex(accentHex), useDark)
-	}
 	if scale > 0 && scale != 1 {
 		cloned.FontSize *= scale
 		cloned.Spacing *= scale
@@ -494,9 +485,9 @@ func Resolve(opts ResolveOptions) *ui.Theme {
 			cloned.Border = glass.Alpha(p.BorderDark)
 			cloned.Text = ui.RGB(245, 246, 248)
 			if p.IsMica {
-				cloned.TextMuted = glass.Alpha(0.68)
+				cloned.TextMuted = glass.Alpha(0.74)
 			} else {
-				cloned.TextMuted = glass.Alpha(0.76)
+				cloned.TextMuted = glass.Alpha(0.78)
 			}
 		} else {
 			cloned.Surface = cloned.Surface.Alpha(p.SurfaceLight)
@@ -504,11 +495,14 @@ func Resolve(opts ResolveOptions) *ui.Theme {
 			cloned.SurfacePressed = cloned.SurfacePressed.Alpha(p.SurfacePressLight)
 			cloned.Border = ui.RGBA(0, 0, 0, p.BorderLight)
 			if p.IsMica {
-				cloned.TextMuted = cloned.Text.Alpha(0.68)
+				cloned.TextMuted = cloned.Text.Alpha(0.70)
 			} else {
-				cloned.TextMuted = cloned.Text.Alpha(0.72)
+				cloned.TextMuted = cloned.Text.Alpha(0.74)
 			}
 		}
+	}
+	if accentHex != "" {
+		ApplyAccent(&cloned, ui.Hex(accentHex), useDark)
 	}
 	return &cloned
 }

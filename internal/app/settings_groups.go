@@ -845,7 +845,7 @@ func (a *clipApp) renderAccentColorSection(c *ui.Context, msgs locales.Messages)
 		{hex: "#ec4899", color: ui.Hex("#ec4899"), a11y: msgs.SettingsAccentSwatchA11y("#ec4899")},
 		{hex: "#ef4444", color: ui.Hex("#ef4444"), a11y: msgs.SettingsAccentSwatchA11y("#ef4444")},
 		{hex: "#f59e0b", color: ui.Hex("#f59e0b"), a11y: msgs.SettingsAccentSwatchA11y("#f59e0b")},
-		{hex: "#10b981", color: ui.Hex("#10b981"), a11y: msgs.SettingsAccentSwatchA11y("#10b981")},
+		{hex: "#3b82f6", color: ui.Hex("#3b82f6"), a11y: msgs.SettingsAccentSwatchA11y("#3b82f6")},
 	}
 
 	curHex := store.NormalizeHexColor(a.settings.AccentColor)

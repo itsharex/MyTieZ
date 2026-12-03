@@ -477,8 +477,8 @@ func TestAccentColorSettings(t *testing.T) {
 
 	light := *myTiezLightTheme
 	applyAccentColor(&light, ui.Hex("#fde047"), false)
-	if light.AccentText != ui.Hex("#182235") {
-		t.Fatalf("expected dark AccentText on bright yellow, got %+v", light.AccentText)
+	if light.Accent != ui.Hex("#fde047") || light.AccentText != ui.Hex("#182235") {
+		t.Fatalf("expected bright yellow accent preserved with dark AccentText, got accent=%+v text=%+v", light.Accent, light.AccentText)
 	}
 
 	st, err := store.OpenStore(t.TempDir())

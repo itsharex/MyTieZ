@@ -134,6 +134,7 @@ func (a *clipApp) openTagEditor(id int64) {
 		a.tags.input = ""
 		a.tags.editingOrder = append([]string(nil), a.tags.all...)
 	}
+	a.widePreview.setActiveID(id)
 	a.tags.focusPending = true
 	a.activatePanelForInput()
 }
@@ -170,6 +171,7 @@ func (a *clipApp) addTagToItem(item store.ClipItem, raw string) {
 			a.tags.editingOrder = append(a.tags.editingOrder, tag)
 		}
 	}
+	a.widePreview.invalidateHydrated(item.ID)
 	a.reload()
 }
 
@@ -187,6 +189,7 @@ func (a *clipApp) removeTagFromItem(item store.ClipItem, target string) {
 		log.Printf("update tags: %v", err)
 		return
 	}
+	a.widePreview.invalidateHydrated(item.ID)
 	a.reload()
 }
 
@@ -254,7 +257,11 @@ func (a *clipApp) fitOverlayTags(c *ui.Context, t *ui.Theme, tags []string) (vis
 }
 
 func (a *clipApp) renderCardTags(c *ui.Context, t *ui.Theme, item store.ClipItem) {
-	editing := a.tags.editingID == item.ID
+	a.renderCardTagsWithEditor(c, t, item, true)
+}
+
+func (a *clipApp) renderCardTagsWithEditor(c *ui.Context, t *ui.Theme, item store.ClipItem, allowInlineEditor bool) {
+	editing := allowInlineEditor && a.tags.editingID == item.ID
 	if len(item.Tags) == 0 && !editing {
 		return
 	}
@@ -302,6 +309,44 @@ func (a *clipApp) renderCardTags(c *ui.Context, t *ui.Theme, item store.ClipItem
 		return
 	}
 
+	a.renderTagEditorInline(c, t, item)
+}
+
+func (a *clipApp) renderWidePreviewTags(c *ui.Context, t *ui.Theme, item store.ClipItem) {
+	editing := a.tags.editingID == item.ID
+	if len(item.Tags) == 0 && !editing {
+		return
+	}
+	m := a.themeMetrics()
+	if editing {
+		ui.Column(c.Key("wide-preview-tag-editor")).FillWidth().Padding(10, 12).
+			Radius(m.RadiusCard).Background(t.Surface).Border(1, t.Accent.Alpha(0.45)).
+			Children(func() {
+				a.renderTagEditorInline(c, t, item)
+			})
+		return
+	}
+
+	ui.Row(c.Key("wide-preview-tags")).FillWidth().Wrap().AlignItems(ui.Center).Gap(5).Children(func() {
+		for _, tag := range item.Tags {
+			tagName := tag
+			chip := ui.ButtonBase(c).Padding(3, 10).Radius(radiusPill).Label("#" + tagName)
+			a.attachTruncatedTooltip(c, chip, tagName)
+			chipBg, chipFg, chipBorder, sAlpha, sBlur, sY := tagChipStyle(tagName, t.Dark, chip.Hovered())
+			chip.Background(chipBg).Border(1.25, chipBorder).
+				Shadow(0, sY, sBlur, 0, ui.RGBA(15, 23, 42, sAlpha)).
+				Transition(a.themeMotion().Color).
+				OnClick(func() {
+					a.filterByTag(tagName)
+				}).
+				Children(func() {
+					ui.Text(c, tagName).MaxWidth(120).FontSize(11).FontWeight(600).TextColor(chipFg).SingleLine()
+				})
+		}
+	})
+}
+
+func (a *clipApp) renderTagEditorInline(c *ui.Context, t *ui.Theme, item store.ClipItem) {
 	msgs := locales.In(c.Locale())
 	existingTags := make(map[string]struct{}, len(item.Tags))
 	for _, tag := range item.Tags {

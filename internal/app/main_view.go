@@ -669,7 +669,7 @@ func (a *clipApp) renderCard(row ui.ListRow, item store.ClipItem, items []store.
 				}
 			}
 
-			a.renderCardTags(c, t, item)
+			a.renderCardTagsWithEditor(c, t, item, !wideMode)
 		})
 
 	a.attachCardContextMenu(c, card, item)

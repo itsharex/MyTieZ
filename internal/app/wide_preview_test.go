@@ -290,12 +290,16 @@ func TestWidePreviewTextSelectableAndEditBoundary(t *testing.T) {
 	}
 	a.settings.DeleteAfterPaste = false
 
-	// 2. 点击底部「编辑内容」打开编辑弹窗，期间悬停左侧另一张卡片不应切走 activeID
+	// 2. 点击底部「编辑内容」直接在右侧内联编辑（而非弹窗），期间悬停左侧另一张卡片不应切走 activeID
 	if err := tt.Click("编辑内容"); err != nil {
 		t.Fatalf("click edit button in wide preview toolbar: %v", err)
 	}
 	if !a.textEditor.open || a.textEditor.itemID != first.ID {
 		t.Fatalf("expected text editor open for item %d, got open=%v id=%d", first.ID, a.textEditor.open, a.textEditor.itemID)
+	}
+	// 内联编辑框应位于右侧预览区（X > 300）
+	if saveRect, ok := tt.Find("保存"); !ok || saveRect.X < 300 {
+		t.Fatalf("expected inline save button in right preview toolbar (X>=300), ok=%v rect=%+v", ok, saveRect)
 	}
 	if rectSecond, ok := tt.Find("second card entry"); ok {
 		tt.Move(rectSecond.X+rectSecond.W/2, rectSecond.Y+rectSecond.H/2)
@@ -304,11 +308,23 @@ func TestWidePreviewTextSelectableAndEditBoundary(t *testing.T) {
 		t.Fatalf("expected activeID to stay locked on %d while editing, got %d (second=%d)", first.ID, a.widePreview.activeID, second.ID)
 	}
 
-	// 3. 保存修改后，右侧预览缓存应立即失效并展示新文本
+	// 3. 点击右侧「保存」按钮后，右侧预览缓存应立即失效并展示新文本
 	a.textEditor.content = "updated preview content after edit"
-	a.saveTextEditor()
-	tt.Frame()
+	if err := tt.Click("保存"); err != nil {
+		t.Fatalf("click inline save button: %v", err)
+	}
 	if !tt.HasText("updated preview content after edit") {
 		t.Fatalf("expected wide preview pane to immediately reflect saved edit, got texts: %q", tt.Texts())
+	}
+
+	// 4. 点击底部「标签」按钮，标签编辑器应渲染在右侧预览区（X >= 300），而非挤在左侧卡片里
+	if err := tt.Click("标签"); err != nil {
+		t.Fatalf("click tag button in wide preview toolbar: %v", err)
+	}
+	if a.tags.editingID != first.ID {
+		t.Fatalf("expected tag editor open for item %d, got %d", first.ID, a.tags.editingID)
+	}
+	if addRect, ok := tt.Find("添加"); !ok || addRect.X < 300 {
+		t.Fatalf("expected tag editor in right preview pane (X>=300), ok=%v rect=%+v", ok, addRect)
 	}
 }

@@ -158,6 +158,7 @@ func (a *clipApp) openEditTextEditor(item store.ClipItem) {
 	a.textEditor.itemID = full.ID
 	a.textEditor.content = full.Text
 	a.textEditor.open = true
+	a.widePreview.setActiveID(full.ID)
 	a.stopKeyRouting()
 	a.activatePanelForInput()
 }
@@ -195,6 +196,10 @@ func (a *clipApp) renderTextEditorDialog(c *ui.Context) {
 		if a.textEditor.open || a.textEditor.itemID != 0 || a.textEditor.content != "" {
 			a.closeTextEditor()
 		}
+		return
+	}
+	// 宽屏模式下由右侧预览区直接内联编辑，不再弹出遮挡小框
+	if a.isWideLayout(c) && a.widePreview.activeID == a.textEditor.itemID {
 		return
 	}
 	msgs := locales.In(c.Locale())

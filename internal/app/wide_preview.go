@@ -278,6 +278,37 @@ func (a *clipApp) renderWidePreviewPane(c *ui.Context, items []store.ClipItem, p
 			}
 		})
 
+		inlineEditing := a.textEditor.open && a.textEditor.itemID == fullItem.ID
+		if inlineEditing {
+			if c.Shortcut(0, ui.KeyEscape) {
+				a.closeTextEditor()
+			} else if c.Shortcut(ui.Ctrl, ui.KeyEnter) {
+				a.saveTextEditor()
+			}
+		}
+
+		if inlineEditing {
+			m := a.themeMetrics()
+			area := ui.TextArea(c.Key("wide-inline-text-editor"), &a.textEditor.content).
+				Bind(&a.textEditor.handle).
+				FillWidth().Grow(1).Padding(12, 14).Radius(m.RadiusCard).
+				FontSize(14).LineHeight(1.55).
+				Background(t.Surface).Border(1, t.Accent.Alpha(0.65)).
+				Placeholder(msgs.TextEditorPlaceholder()).
+				Label(msgs.TextEditorEditTitle()).
+				AutoFocus().
+				ObserveInput(func(ev ui.InputEvent) {
+					if ev.Kind == ui.InputPointerDown {
+						a.activatePanelForInput()
+					}
+				})
+			if area.Focused() && a.settings.NoFocusMode {
+				a.activatePanelForInput()
+			}
+			a.renderWidePreviewEditToolbar(c)
+			return
+		}
+
 		// 中间可滚动预览区
 		var currentSelectedText string
 		ui.Scroll(c.Key("wide-preview-scroll")).TrackScroll(&a.widePreview.scroll).Grow(1).FillWidth().Children(func() {
@@ -294,16 +325,59 @@ func (a *clipApp) renderWidePreviewPane(c *ui.Context, items []store.ClipItem, p
 				} else {
 					currentSelectedText = a.renderWidePreviewContent(c, fullItem, previewBmp, imgW, imgH, previewPaneWidth)
 				}
-
-				if len(fullItem.Tags) > 0 {
-					a.renderCardTags(c, t, fullItem)
-				}
 			})
 		})
+
+		// 右侧标签芯片或内联标签编辑器
+		a.renderWidePreviewTags(c, t, fullItem)
 
 		// 底部悬浮卡片式操作栏
 		a.renderWidePreviewToolbar(c, fullItem, currentSelectedText)
 	})
+}
+
+func (a *clipApp) renderWidePreviewEditToolbar(c *ui.Context) {
+	t := c.Theme()
+	m := a.themeMetrics()
+	mo := a.themeMotion()
+	msgs := locales.In(c.Locale())
+	sa := shadowAlpha(t, 0.08, 0.28)
+
+	ui.Row(c.Key("wide-preview-edit-toolbar")).FillWidth().Padding(8, 12).Gap(8).AlignItems(ui.Center).
+		Radius(m.RadiusCard).Background(t.Surface).Border(1, t.Border).
+		Shadow(0, 4, 12, 0, ui.RGBA(0, 0, 0, sa)).
+		Children(func() {
+			ui.Text(c, msgs.TextEditorHint()).Grow(1).Shrink(1).
+				FontSize(12).TextColor(t.TextMuted).SingleLine()
+
+			cancelBtn := ui.ButtonBase(c.Key("wide-editor-cancel")).Height(32).Padding(0, 14).Radius(m.RadiusControl).Label(msgs.DialogCancel())
+			cancelBg := ui.Transparent
+			if cancelBtn.Hovered() {
+				cancelBg = t.SurfaceHover
+			}
+			cancelBtn.Background(cancelBg).Border(1, t.Border.Alpha(0.75)).Transition(mo.Color).
+				OnClick(func() {
+					a.closeTextEditor()
+				}).
+				Children(func() {
+					ui.Text(c, msgs.DialogCancel()).FontSize(13).FontWeight(500).TextColor(t.TextMuted).SingleLine()
+				})
+
+			saveBtn := ui.ButtonBase(c.Key("wide-editor-save")).Height(32).Padding(0, 16).Radius(m.RadiusControl).Label(msgs.TextEditorSave())
+			saveBg := t.Accent
+			if saveBtn.Pressed() {
+				saveBg = t.Accent.Mix(ui.RGB(0, 0, 0), 0.14)
+			} else if saveBtn.Hovered() {
+				saveBg = t.AccentHover
+			}
+			saveBtn.Background(saveBg).Transition(mo.Color).
+				OnClick(func() {
+					a.saveTextEditor()
+				}).
+				Children(func() {
+					ui.Text(c, msgs.TextEditorSave()).FontSize(13).FontWeight(600).TextColor(t.AccentText).SingleLine()
+				})
+		})
 }
 
 func fitImageWidth(imgW, imgH int, bmp *ui.Bitmap, maxW float32) (float32, float32) {

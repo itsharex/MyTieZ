@@ -270,6 +270,8 @@ func (a *clipApp) clearHiddenWarmCaches() {
 		a.thumbs.clear()
 	}
 	a.widePreview.clearImageCache()
+	a.widePreview.invalidateHydrated(0)
+	a.widePreview.clearSelection()
 	if a.appIcons != nil {
 		a.appIcons.clear()
 	}
@@ -334,6 +336,8 @@ func (a *clipApp) unloadHiddenIdleState() {
 		a.thumbs.clear()
 	}
 	a.widePreview.clearImageCache()
+	a.widePreview.invalidateHydrated(0)
+	a.widePreview.clearSelection()
 	if a.appIcons != nil {
 		a.appIcons.clear()
 	}
@@ -374,6 +378,7 @@ func (a *clipApp) releaseHiddenMemory() {
 		}
 	}
 	a.widePreview.clearImageCache()
+	a.widePreview.clearSelection()
 }
 
 func (a *clipApp) panelWidth() float32 {

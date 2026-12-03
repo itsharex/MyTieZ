@@ -266,6 +266,14 @@ func (a *clipApp) hasOpenCardMenu() bool {
 	return a.cardMenu.contextOpenID != 0 || a.hasOpenFileMenu()
 }
 
+func (a *clipApp) handleCardMenuScrollDismiss(ev ui.InputEvent) bool {
+	if ev.Kind == ui.InputScroll && (ev.DX != 0 || ev.DY != 0) && a.hasOpenCardMenu() {
+		a.closeFileMenus()
+		return true
+	}
+	return false
+}
+
 func (a *clipApp) closeFileMenus() {
 	a.cardMenu.closeContext = true
 	a.cardMenu.contextOpenID = 0
@@ -396,13 +404,7 @@ func (a *clipApp) cardPopoverPanelStyle(c *ui.Context, t *ui.Theme, maxW float32
 			Padding(4).Radius(a.themeMetrics().RadiusGroup).
 			Background(bg).Border(1, t.Border).
 			NoShadow().Shadow(0, 6, 18, 0, ui.RGBA(0, 0, 0, sa)).
-			HandleInput(func(ev ui.InputEvent) bool {
-				if ev.Kind == ui.InputScroll && (ev.DX != 0 || ev.DY != 0) && a.hasOpenCardMenu() {
-					a.closeFileMenus()
-					return true
-				}
-				return false
-			})
+			HandleInput(a.handleCardMenuScrollDismiss)
 	}
 }
 
@@ -586,7 +588,7 @@ func (a *clipApp) buildCardContextMenu(c *ui.Context, item store.ClipItem, m *ui
 	}
 	a.cardMenu.contextSeenID = item.ID
 	a.cardMenu.contextOpenID = item.ID
-	if a.isWideLayout(c) {
+	if a.isWideLayout(c) && !a.textEditor.open {
 		a.widePreview.setActiveID(item.ID)
 	}
 	msgs := locales.In(c.Locale())

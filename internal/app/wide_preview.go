@@ -25,6 +25,7 @@ const (
 	widePreviewImgMaxBytes = 16 << 20
 	widePreviewImgMaxW     = 2400
 	widePreviewImgMaxH     = 4800
+	widePreviewImgDimCap   = 64
 )
 
 type widePreviewState struct {
@@ -34,9 +35,9 @@ type widePreviewState struct {
 	hydratedID      int64
 	hydratedUpdated time.Time
 	hydratedItem    store.ClipItem
-	imgDimPath      string
-	imgDimW         int
-	imgDimH         int
+	imgDims         map[string]image.Point
+	imgDimLoading   map[string]bool
+	imgDimGen       uint64
 	images          *bitmapCache
 	selectedItemID  int64
 	selectedText    string
@@ -46,6 +47,9 @@ func (s *widePreviewState) clearImageCache() {
 	if s.images != nil {
 		s.images.clear()
 	}
+	s.imgDimGen++
+	s.imgDims = nil
+	s.imgDimLoading = nil
 }
 
 func (s *widePreviewState) clearSelection() {
@@ -174,6 +178,11 @@ func (a *clipApp) hydratedPreviewItem(item store.ClipItem) store.ClipItem {
 		return item
 	}
 	if a.widePreview.hydratedID == item.ID && a.widePreview.hydratedUpdated.Equal(item.UpdatedAt) {
+		a.widePreview.hydratedItem.Pinned = item.Pinned
+		a.widePreview.hydratedItem.Tags = item.Tags
+		if item.Preview != "" {
+			a.widePreview.hydratedItem.Preview = item.Preview
+		}
 		return a.widePreview.hydratedItem
 	}
 	full := a.hydrateItem(item)
@@ -183,26 +192,64 @@ func (a *clipApp) hydratedPreviewItem(item store.ClipItem) store.ClipItem {
 	return full
 }
 
+func readImageDimensionsFile(path string) image.Point {
+	f, err := os.Open(path)
+	if err != nil {
+		return image.Point{}
+	}
+	defer f.Close()
+	cfg, _, err := image.DecodeConfig(f)
+	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 {
+		return image.Point{}
+	}
+	return image.Point{X: cfg.Width, Y: cfg.Height}
+}
+
+func (s *widePreviewState) cacheImageDimensions(path string, dim image.Point) {
+	if len(s.imgDims) >= widePreviewImgDimCap {
+		s.imgDims = make(map[string]image.Point, widePreviewImgDimCap)
+	}
+	if s.imgDims == nil {
+		s.imgDims = make(map[string]image.Point, 8)
+	}
+	s.imgDims[path] = dim
+}
+
 func (a *clipApp) previewImageDimensions(path string, bmp *ui.Bitmap) (int, int) {
 	if path != "" {
-		if a.widePreview.imgDimPath == path {
-			if a.widePreview.imgDimW > 0 && a.widePreview.imgDimH > 0 {
-				return a.widePreview.imgDimW, a.widePreview.imgDimH
+		if dim, ok := a.widePreview.imgDims[path]; ok {
+			if dim.X > 0 && dim.Y > 0 {
+				return dim.X, dim.Y
 			}
-		} else {
-			a.widePreview.imgDimPath = path
-			a.widePreview.imgDimW = 0
-			a.widePreview.imgDimH = 0
-			if f, err := os.Open(path); err == nil {
-				if cfg, _, err := image.DecodeConfig(f); err == nil && cfg.Width > 0 && cfg.Height > 0 {
-					a.widePreview.imgDimW = cfg.Width
-					a.widePreview.imgDimH = cfg.Height
-				}
-				_ = f.Close()
+			if bmp != nil {
+				return bmp.Size()
 			}
-			if a.widePreview.imgDimW > 0 && a.widePreview.imgDimH > 0 {
-				return a.widePreview.imgDimW, a.widePreview.imgDimH
+			return 0, 0
+		}
+		if a.panel == nil {
+			dim := readImageDimensionsFile(path)
+			a.widePreview.cacheImageDimensions(path, dim)
+			if dim.X > 0 && dim.Y > 0 {
+				return dim.X, dim.Y
 			}
+		} else if !a.widePreview.imgDimLoading[path] {
+			if a.widePreview.imgDimLoading == nil {
+				a.widePreview.imgDimLoading = make(map[string]bool, 4)
+			}
+			a.widePreview.imgDimLoading[path] = true
+			panel := a.panel
+			gen := a.widePreview.imgDimGen
+			p := path
+			go func() {
+				dim := readImageDimensionsFile(p)
+				panel.Update(func() {
+					delete(a.widePreview.imgDimLoading, p)
+					if a.widePreview.imgDimGen != gen {
+						return
+					}
+					a.widePreview.cacheImageDimensions(p, dim)
+				})
+			}()
 		}
 	}
 	if bmp != nil {
@@ -289,7 +336,7 @@ func (a *clipApp) renderWidePreviewPane(c *ui.Context, items []store.ClipItem, p
 
 		if inlineEditing {
 			m := a.themeMetrics()
-			area := ui.TextArea(c.Key("wide-inline-text-editor"), &a.textEditor.content).
+			ui.TextArea(c.Key("wide-inline-text-editor"), &a.textEditor.content).
 				Bind(&a.textEditor.handle).
 				FillWidth().Grow(1).Padding(12, 14).Radius(m.RadiusCard).
 				FontSize(14).LineHeight(1.55).
@@ -302,7 +349,7 @@ func (a *clipApp) renderWidePreviewPane(c *ui.Context, items []store.ClipItem, p
 						a.activatePanelForInput()
 					}
 				})
-			if area.Focused() && a.settings.NoFocusMode {
+			if a.textEditor.handle.Focused(c) && a.settings.NoFocusMode {
 				a.activatePanelForInput()
 			}
 			a.renderWidePreviewEditToolbar(c)
@@ -501,15 +548,15 @@ func (a *clipApp) renderWidePreviewToolbar(c *ui.Context, item store.ClipItem, c
 			if item.Pinned {
 				pinLabel = msgs.CardMenuUnpin()
 			}
-			a.renderWidePreviewIconBtn(c, iconPin, pinLabel, item.Pinned, false, func() {
+			a.renderWidePreviewIconBtn(c, "pin", iconPin, pinLabel, item.Pinned, false, func() {
 				a.togglePin(item.ID)
 			})
-			a.renderWidePreviewIconBtn(c, iconTag, msgs.CardActionTag(), len(item.Tags) > 0 || a.tags.editingID == item.ID, false, func() {
+			a.renderWidePreviewIconBtn(c, "tag", iconTag, msgs.CardActionTag(), len(item.Tags) > 0 || a.tags.editingID == item.ID, false, func() {
 				a.toggleTagEditor(item.ID)
 			})
 
 			if isEditableTextKind(item.Kind) {
-				a.renderWidePreviewIconBtn(c, iconEdit, msgs.CardMenuEditContent(), false, false, func() {
+				a.renderWidePreviewIconBtn(c, "edit", iconEdit, msgs.CardMenuEditContent(), false, false, func() {
 					a.openEditTextEditor(item)
 				})
 			} else if item.Kind == store.KindRichText {
@@ -517,17 +564,21 @@ func (a *clipApp) renderWidePreviewToolbar(c *ui.Context, item store.ClipItem, c
 				if a.settings.ClickCopyOnly {
 					plainLabel = msgs.RichMenuCopyPlain()
 				}
-				a.renderWidePreviewIconBtn(c, iconPlainPaste, plainLabel, false, false, func() {
+				a.renderWidePreviewIconBtn(c, "plain-paste", iconPlainPaste, plainLabel, false, false, func() {
 					a.pasteItem(item, true)
 				})
 			}
 
-			a.renderWidePreviewIconBtn(c, iconOpen, msgs.CardActionOpen(), false, false, func() {
-				a.openItem(item)
-			})
+			if item.Kind == store.KindFile && len(nonEmptyPaths(item.Files)) > 1 {
+				a.renderWidePreviewFileOpenMenuBtn(c, item, a.isFileMenuOpen(item.ID))
+			} else {
+				a.renderWidePreviewIconBtn(c, "open", iconOpen, msgs.CardActionOpen(), false, false, func() {
+					a.openItem(item)
+				})
+			}
 
 			if item.Kind == store.KindImage && item.ImagePath != "" {
-				a.renderWidePreviewIconBtn(c, iconSticker, msgs.CardActionPinSticker(), false, false, func() {
+				a.renderWidePreviewIconBtn(c, "sticker", iconSticker, msgs.CardActionPinSticker(), false, false, func() {
 					a.openImageSticker(item)
 				})
 			}
@@ -540,12 +591,12 @@ func (a *clipApp) renderWidePreviewToolbar(c *ui.Context, item store.ClipItem, c
 					eyeIcon = iconEyeOff
 					eyeLabel = msgs.CardSensitiveHide()
 				}
-				a.renderWidePreviewIconBtn(c, eyeIcon, eyeLabel, isRevealed, false, func() {
+				a.renderWidePreviewIconBtn(c, "sensitive", eyeIcon, eyeLabel, isRevealed, false, func() {
 					a.toggleSensitiveReveal(item.ID)
 				})
 			}
 
-			a.renderWidePreviewIconBtn(c, iconTrash, msgs.CardActionDelete(), false, true, func() {
+			a.renderWidePreviewIconBtn(c, "delete", iconTrash, msgs.CardActionDelete(), false, true, func() {
 				a.deleteItem(item.ID)
 			})
 
@@ -599,11 +650,46 @@ func (a *clipApp) renderWidePreviewToolbar(c *ui.Context, item store.ClipItem, c
 		})
 }
 
-func (a *clipApp) renderWidePreviewIconBtn(c *ui.Context, icon *ui.SVG, label string, active, danger bool, onClick func()) {
+func (a *clipApp) renderWidePreviewFileOpenMenuBtn(c *ui.Context, item store.ClipItem, active bool) {
 	t := c.Theme()
 	m := a.themeMetrics()
 	mo := a.themeMotion()
-	btn := ui.ButtonBase(c).Size(32, 32).Center().Radius(m.RadiusControl).Label(label)
+	msgs := locales.In(c.Locale())
+	label := msgs.CardActionOpenFiles()
+	btn := ui.ButtonBase(c.Key("wide-preview-btn-open-files")).Size(32, 32).Center().Radius(m.RadiusControl).Label(label)
+	a.attachTooltip(c, btn, label)
+	bg := ui.Transparent
+	fg := t.TextMuted
+	if active {
+		bg = t.Accent.Alpha(0.12)
+		fg = t.Accent
+	} else if btn.Pressed() {
+		bg = t.SurfacePressed
+		fg = t.Text
+	} else if btn.Hovered() {
+		bg = t.SurfaceHover
+		fg = t.Text
+	}
+	btn.Background(bg).Transition(mo.Color).
+		Children(func() {
+			ui.Icon(c, iconOpen).FontSize(16).TextColor(fg)
+		}).
+		PopoverMenuButton(func(m *ui.Menu) {
+			a.buildMultiFileMenu(c, item, m)
+		}, ui.PopoverMenuButtonOptions{
+			At:    ui.AnchorTopStart,
+			Self:  ui.AnchorBottomStart,
+			Open:  a.fileMenuOpenPtr(item.ID),
+			Panel: a.cardPopoverPanelStyle(c, t, min(fileMenuMultiMaxWidth, a.windowContentWidth(c)-64)),
+			Item:  a.cardPopoverItemStyle,
+		})
+}
+
+func (a *clipApp) renderWidePreviewIconBtn(c *ui.Context, key string, icon *ui.SVG, label string, active, danger bool, onClick func()) {
+	t := c.Theme()
+	m := a.themeMetrics()
+	mo := a.themeMotion()
+	btn := ui.ButtonBase(c.Key("wide-preview-btn-"+key)).Size(32, 32).Center().Radius(m.RadiusControl).Label(label)
 	a.attachTooltip(c, btn, label)
 	bg := ui.Transparent
 	fg := t.TextMuted

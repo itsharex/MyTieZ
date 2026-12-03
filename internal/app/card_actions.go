@@ -198,8 +198,8 @@ func (a *clipApp) renderTextEditorDialog(c *ui.Context) {
 		}
 		return
 	}
-	// 宽屏模式下由右侧预览区直接内联编辑，不再弹出遮挡小框
-	if a.isWideLayout(c) && a.widePreview.activeID == a.textEditor.itemID {
+	// 宽屏主视图下由右侧预览区直接内联编辑，不再弹出遮挡小框
+	if !a.showSettings && a.isWideLayout(c) && a.widePreview.activeID == a.textEditor.itemID {
 		return
 	}
 	msgs := locales.In(c.Locale())

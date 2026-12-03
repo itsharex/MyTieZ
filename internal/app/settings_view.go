@@ -261,25 +261,30 @@ func (a *clipApp) settingsView(c *ui.Context) {
 	})
 }
 
+func attachSettingsTopScrollShadow(scroll ui.Element, fade float32, t *ui.Theme) {
+	if fade <= 0 {
+		return
+	}
+	maxAlpha := float32(0.065)
+	if t.Dark {
+		maxAlpha = 0.22
+	}
+	scroll.DrawOver(func(p *ui.Painter, r ui.Rect) {
+		const h float32 = 12
+		shadowRect := ui.Rect{X: r.X, Y: r.Y, W: r.W, H: min(h, r.H)}
+		p.FillGradient(shadowRect, ui.LinearGradient{
+			From:  ui.RGBA(0, 0, 0, maxAlpha*fade),
+			To:    ui.RGBA(0, 0, 0, 0),
+			Angle: 180,
+		}, 0)
+	})
+}
+
 func (a *clipApp) renderSettingsSingleBody(c *ui.Context, msgs locales.Messages, groups []settingGroupDef, query string, searching bool, fade float32) {
 	t := c.Theme()
 	m := a.themeMetrics()
 	scroll := ui.Scroll(c.Key("settings-scroll")).TrackScroll(&a.settingsScroll).Fill()
-	if fade > 0 {
-		maxAlpha := float32(0.065)
-		if t.Dark {
-			maxAlpha = 0.22
-		}
-		scroll.DrawOver(func(p *ui.Painter, r ui.Rect) {
-			const h float32 = 12
-			shadowRect := ui.Rect{X: r.X, Y: r.Y, W: r.W, H: min(h, r.H)}
-			p.FillGradient(shadowRect, ui.LinearGradient{
-				From:  ui.RGBA(0, 0, 0, maxAlpha*fade),
-				To:    ui.RGBA(0, 0, 0, 0),
-				Angle: 180,
-			}, 0)
-		})
-	}
+	attachSettingsTopScrollShadow(scroll, fade, t)
 	topPad := float32(12)
 	if searching && a.settingsSearch.open {
 		// 仅在展示搜索结果时为顶部悬浮栏预留空间；刚打开搜索栏时不挤压下方卡片
@@ -422,21 +427,7 @@ func (a *clipApp) renderSettingsNavItem(c *ui.Context, key, label string, icon *
 
 func (a *clipApp) renderSettingsWideContent(c *ui.Context, msgs locales.Messages, groups []settingGroupDef, fade float32, t *ui.Theme) {
 	scroll := ui.Scroll(c.Key("settings-wide-content-scroll")).TrackScroll(&a.settingsScroll).Fill()
-	if fade > 0 {
-		maxAlpha := float32(0.065)
-		if t.Dark {
-			maxAlpha = 0.22
-		}
-		scroll.DrawOver(func(p *ui.Painter, r ui.Rect) {
-			const h float32 = 12
-			shadowRect := ui.Rect{X: r.X, Y: r.Y, W: r.W, H: min(h, r.H)}
-			p.FillGradient(shadowRect, ui.LinearGradient{
-				From:  ui.RGBA(0, 0, 0, maxAlpha*fade),
-				To:    ui.RGBA(0, 0, 0, 0),
-				Angle: 180,
-			}, 0)
-		})
-	}
+	attachSettingsTopScrollShadow(scroll, fade, t)
 
 	scroll.Children(func() {
 		ui.Column(c).FillWidth().Padding(18, 24, 32, 24).Children(func() {

@@ -275,7 +275,7 @@ func (a *clipApp) renderCardTagsWithEditor(c *ui.Context, t *ui.Theme, item stor
 		ui.Row(c).Absolute().Right(10).Bottom(bottomInset).AlignItems(ui.Center).Gap(4).Children(func() {
 			for _, tag := range visible {
 				tagName := tag
-				chip := ui.ButtonBase(c).Padding(3, 10).Radius(radiusPill).Label("#" + tagName)
+				chip := ui.ButtonBase(c.Key("card-tag-"+tagName)).Padding(3, 10).Radius(radiusPill).Label("#" + tagName)
 				a.attachTruncatedTooltip(c, chip, tagName)
 				chipBg, chipFg, chipBorder, sAlpha, sBlur, sY := tagChipStyle(tagName, t.Dark, chip.Hovered())
 				chip.Background(chipBg).Border(1.25, chipBorder).
@@ -330,7 +330,7 @@ func (a *clipApp) renderWidePreviewTags(c *ui.Context, t *ui.Theme, item store.C
 	ui.Row(c.Key("wide-preview-tags")).FillWidth().Wrap().AlignItems(ui.Center).Gap(5).Children(func() {
 		for _, tag := range item.Tags {
 			tagName := tag
-			chip := ui.ButtonBase(c).Padding(3, 10).Radius(radiusPill).Label("#" + tagName)
+			chip := ui.ButtonBase(c.Key("wide-tag-"+tagName)).Padding(3, 10).Radius(radiusPill).Label("#" + tagName)
 			a.attachTruncatedTooltip(c, chip, tagName)
 			chipBg, chipFg, chipBorder, sAlpha, sBlur, sY := tagChipStyle(tagName, t.Dark, chip.Hovered())
 			chip.Background(chipBg).Border(1.25, chipBorder).

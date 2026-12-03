@@ -107,13 +107,7 @@ func (a *clipApp) view(c *ui.Context) {
 	preset := a.activePreset()
 	c.SetTheme(a.resolveTheme(c))
 	t := c.Theme()
-	c.Root().Background(a.rootBackground(c, t)).HandleInput(func(ev ui.InputEvent) bool {
-		if ev.Kind == ui.InputScroll && (ev.DX != 0 || ev.DY != 0) && a.hasOpenCardMenu() {
-			a.closeFileMenus()
-			return true
-		}
-		return false
-	})
+	c.Root().Background(a.rootBackground(c, t)).HandleInput(a.handleCardMenuScrollDismiss)
 	if preset.Effects.HasGround() {
 		c.Root().Draw(func(p *ui.Painter, r ui.Rect) {
 			theme.PaintGround(p, r, preset, t)
@@ -233,11 +227,13 @@ func (a *clipApp) mainView(c *ui.Context) {
 				})
 				a.renderHeaderIconBtn(c, iconTrash, msgs.HeaderClearUnpinned(), false, false, func() {
 					a.closeFileMenus()
+					a.closeTextEditor()
 					a.confirm.clearUnpinned = true
 					a.stopKeyRouting()
 				})
 				a.renderHeaderIconBtn(c, iconSettings, msgs.HeaderSettings(), false, false, func() {
 					a.closeFileMenus()
+					a.closeTextEditor()
 					a.showSettings = true
 					a.stopKeyRouting()
 				})
@@ -700,6 +696,9 @@ func (a *clipApp) renderCard(row ui.ListRow, item store.ClipItem, items []store.
 		clicked = card.RowClicked()
 	}
 	if clicked {
+		if a.textEditor.open {
+			return
+		}
 		if a.multiSelectMode {
 			a.toggleMultiSelectItem(item.ID)
 			return
@@ -877,8 +876,8 @@ func (a *clipApp) updateControlsCollapse(c *ui.Context) {
 }
 
 func (a *clipApp) handleListWheel(ev ui.InputEvent) bool {
-	if ev.Kind == ui.InputScroll && (ev.DX != 0 || ev.DY != 0) && a.hasOpenCardMenu() {
-		a.closeFileMenus()
+	if a.handleCardMenuScrollDismiss(ev) {
+		return true
 	}
 	if ev.Kind != ui.InputScroll || !a.canAutoCollapseControls() || ev.DY == 0 {
 		return false

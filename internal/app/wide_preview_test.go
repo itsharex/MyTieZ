@@ -382,3 +382,143 @@ func TestWidePreviewContextMenuLockAndWheelDismiss(t *testing.T) {
 		t.Fatalf("expected hover to switch preview to 302 after context menu dismissed, got %d", a.widePreview.activeID)
 	}
 }
+
+func TestWidePreviewInlineEditorIsolationAndToolbarMultiFile(t *testing.T) {
+	a := newClipApp(nil, nil)
+	now := time.Now()
+	a.items = []store.ClipItem{
+		{
+			ID:        401,
+			Kind:      store.KindText,
+			Preview:   "编辑中的卡片",
+			Text:      "编辑中的完整内容",
+			SourceApp: "Code.exe",
+			UpdatedAt: now,
+		},
+		{
+			ID:        402,
+			Kind:      store.KindFile,
+			Preview:   "a.txt 等 2 个文件",
+			Files:     []string{`C:\tmp\a.txt`, `C:\tmp\b.txt`},
+			SourceApp: "explorer.exe",
+			UpdatedAt: now.Add(-time.Minute),
+		},
+	}
+
+	var pasted bool
+	origWrite := writeClipItemFn
+	writeClipItemFn = func(item store.ClipItem, plainText bool) error {
+		pasted = true
+		return nil
+	}
+	defer func() { writeClipItemFn = origWrite }()
+
+	tt := ui.NewTester(a.view, 860, panelHeight)
+	// 1. 进入宽屏内联编辑
+	if err := tt.Click("编辑内容"); err != nil {
+		t.Fatalf("click edit content: %v", err)
+	}
+	if !a.textEditor.open || a.textEditor.itemID != 401 {
+		t.Fatalf("expected inline editor open for 401, got open=%v id=%d", a.textEditor.open, a.textEditor.itemID)
+	}
+
+	// 2. 内联编辑期间右键另一张卡片，不应切走 activeID 也不应弹出模态编辑框
+	if err := tt.RightClick("a.txt"); err != nil {
+		t.Fatalf("right click second card: %v", err)
+	}
+	if a.widePreview.activeID != 401 {
+		t.Fatalf("expected activeID to remain 401 on right click while inline editing, got %d", a.widePreview.activeID)
+	}
+	a.closeFileMenus()
+	tt.Frame()
+
+	// 3. 内联编辑期间左键点击左侧卡片，不应误触发粘贴
+	if err := tt.Click("a.txt"); err != nil {
+		t.Fatalf("click second card: %v", err)
+	}
+	if pasted {
+		t.Fatalf("expected left click on list card to be ignored while inline text editor is open")
+	}
+
+	// 4. 点击设置按钮应关闭内联编辑，且设置页 Escape 可正常返回主页
+	if err := tt.Click("设置"); err != nil {
+		t.Fatalf("click settings button: %v", err)
+	}
+	if a.textEditor.open {
+		t.Fatalf("expected opening settings to close active text editor")
+	}
+	if !a.showSettings {
+		t.Fatalf("expected settings view to open")
+	}
+	tt.Key(0, ui.KeyEscape)
+	if a.showSettings {
+		t.Fatalf("expected Escape in settings to return to main view without being blocked by stale textEditor")
+	}
+
+	// 5. 悬停多文件卡片时，宽屏工具栏应展示「选择文件打开」多文件菜单按钮
+	rectFile, ok := tt.Find("a.txt")
+	if !ok {
+		t.Fatalf("expected multi-file card in list")
+	}
+	tt.Move(rectFile.X+rectFile.W/2, rectFile.Y+rectFile.H/2)
+	if a.widePreview.activeID != 402 {
+		t.Fatalf("expected activeID=402 after hovering multi-file card, got %d", a.widePreview.activeID)
+	}
+	hasOpenFilesBtn := false
+	for _, info := range tt.AccessAll() {
+		if info.Name == "选择文件打开" {
+			hasOpenFilesBtn = true
+			break
+		}
+	}
+	if !hasOpenFilesBtn {
+		t.Fatalf("expected multi-file open menu button ('选择文件打开') in wide preview toolbar")
+	}
+}
+
+func TestWidePreviewCacheHydrateAndIdleUnload(t *testing.T) {
+	a := newClipApp(nil, nil)
+	now := time.Now()
+	item := store.ClipItem{
+		ID:        501,
+		Kind:      store.KindText,
+		Preview:   "原始摘要",
+		Text:      "超长完整内容",
+		UpdatedAt: now,
+		Pinned:    false,
+		Tags:      []string{"work"},
+	}
+
+	// 1. hydratedPreviewItem 缓存命中时应同步最新摘要的 Pinned 与 Tags
+	_ = a.hydratedPreviewItem(item)
+	updatedSummary := item
+	updatedSummary.Pinned = true
+	updatedSummary.Tags = []string{"work", "important"}
+	got := a.hydratedPreviewItem(updatedSummary)
+	if !got.Pinned || len(got.Tags) != 2 || got.Tags[1] != "important" {
+		t.Fatalf("expected hydrated cache hit to sync latest Pinned/Tags, got pinned=%v tags=%v", got.Pinned, got.Tags)
+	}
+
+	// 2. previewImageDimensions 对缺失路径缓存失败结果，且空闲卸载会清空 hydratedItem 与 selectedText
+	missing := filepath.Join(t.TempDir(), "missing.png")
+	w, h := a.previewImageDimensions(missing, nil)
+	if w != 0 || h != 0 {
+		t.Fatalf("expected missing image dimensions 0x0, got %dx%d", w, h)
+	}
+	if _, cached := a.widePreview.imgDims[missing]; !cached {
+		t.Fatalf("expected failed image dimension probe to be cached to avoid repeated disk opens")
+	}
+
+	a.widePreview.selectedItemID = 501
+	a.widePreview.selectedText = "selected snippet"
+	a.unloadHiddenIdleState()
+	if a.widePreview.hydratedID != 0 || a.widePreview.hydratedItem.Text != "" {
+		t.Fatalf("expected unloadHiddenIdleState to clear hydratedItem, got id=%d textLen=%d", a.widePreview.hydratedID, len(a.widePreview.hydratedItem.Text))
+	}
+	if a.widePreview.selectedText != "" || a.widePreview.selectedItemID != 0 {
+		t.Fatalf("expected unloadHiddenIdleState to clear selection, got id=%d text=%q", a.widePreview.selectedItemID, a.widePreview.selectedText)
+	}
+	if len(a.widePreview.imgDims) != 0 {
+		t.Fatalf("expected unloadHiddenIdleState to clear imgDims cache")
+	}
+}

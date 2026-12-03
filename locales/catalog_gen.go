@@ -56,6 +56,16 @@ func (msgs Messages) TrayOpen() string {
 	return Catalog.Format(msgs.locale, "trayOpen", nil)
 }
 
+// TrayPauseWatch says "暂停监听剪贴板"
+// in the language the app shows.
+func TrayPauseWatch() string { return In(i18n.Locale()).TrayPauseWatch() }
+
+// TrayPauseWatch says "暂停监听剪贴板"
+// in the language of msgs.
+func (msgs Messages) TrayPauseWatch() string {
+	return Catalog.Format(msgs.locale, "trayPauseWatch", nil)
+}
+
 // TrayClearUnpinned says "清空未置顶记录"
 // in the language the app shows.
 func TrayClearUnpinned() string { return In(i18n.Locale()).TrayClearUnpinned() }

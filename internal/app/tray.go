@@ -208,6 +208,12 @@ func (a *clipApp) destroyTray() {
 		a.tray = nil
 	}
 	a.trayOpenItem = nil
+	a.trayPauseItem = nil
+}
+
+func (a *clipApp) toggleClipboardWatch() {
+	a.watchPaused = !a.watchPaused
+	a.updateTrayMenu()
 }
 
 func (a *clipApp) updateTrayMenu() {
@@ -223,8 +229,15 @@ func (a *clipApp) updateTrayMenu() {
 		Accelerator: accel,
 		Click:       func(*mygo.MenuItem, *mygo.Window) { a.showPanel() },
 	}
+	a.trayPauseItem = &mygo.MenuItem{
+		Label:   locales.TrayPauseWatch(),
+		Type:    mygo.MenuItemCheckbox,
+		Checked: a.watchPaused,
+		Click:   func(*mygo.MenuItem, *mygo.Window) { a.toggleClipboardWatch() },
+	}
 	menu := mygo.NewMenu([]*mygo.MenuItem{
 		a.trayOpenItem,
+		a.trayPauseItem,
 		mygo.Separator(),
 		{Role: mygo.RoleQuit, Label: locales.TrayQuit()},
 	})

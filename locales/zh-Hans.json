@@ -3,6 +3,7 @@
 
   "trayTooltip": "MyTieZ",
   "trayOpen": "打开剪贴板",
+  "trayPauseWatch": "暂停监听剪贴板",
   "trayClearUnpinned": "清空未置顶记录",
   "trayAutostart": "开机自启动",
   "trayQuit": "退出",

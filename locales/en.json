@@ -3,6 +3,7 @@
 
   "trayTooltip": "MyTieZ",
   "trayOpen": "Open Clipboard",
+  "trayPauseWatch": "Pause Clipboard Monitoring",
   "trayClearUnpinned": "Clear Unpinned",
   "trayAutostart": "Launch at Login",
   "trayQuit": "Quit",

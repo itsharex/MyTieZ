@@ -3,6 +3,7 @@
 
   "trayTooltip": "MyTieZ",
   "trayOpen": "開啟剪貼簿",
+  "trayPauseWatch": "暫停監聽剪貼簿",
   "trayClearUnpinned": "清空未釘選紀錄",
   "trayAutostart": "開機自動啟動",
   "trayQuit": "結束",

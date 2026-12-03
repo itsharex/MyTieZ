@@ -254,3 +254,30 @@ func TestSettingsFooterQuitButtonWhenTrayHidden(t *testing.T) {
 		t.Fatalf("expected quitApp triggered once, quitting=%v quitCalls=%d", a.quitting, quitCalls)
 	}
 }
+
+func TestTrayPauseClipboardWatch(t *testing.T) {
+	created := stubTrayHooks(t, false)
+	_, a := newTestAppWithStore(t)
+	a.syncTray()
+
+	if len(*created) != 1 || a.trayPauseItem == nil {
+		t.Fatalf("expected tray and pause menu item created")
+	}
+	if a.watchPaused || a.trayPauseItem.Checked || a.trayPauseItem.Type != mygo.MenuItemCheckbox {
+		t.Fatalf("expected initial unchecked checkbox menu item, paused=%v item=%+v", a.watchPaused, a.trayPauseItem)
+	}
+
+	// Clicking pause item toggles watchPaused and refreshes tray menu.
+	a.trayPauseItem.Click(a.trayPauseItem, nil)
+	if !a.watchPaused || !a.trayPauseItem.Checked || (*created)[0].menuCount != 2 {
+		t.Fatalf("expected watchPaused=true and menu refreshed, paused=%v checked=%v menuCount=%d",
+			a.watchPaused, a.trayPauseItem.Checked, (*created)[0].menuCount)
+	}
+
+	// Clicking again resumes monitoring.
+	a.trayPauseItem.Click(a.trayPauseItem, nil)
+	if a.watchPaused || a.trayPauseItem.Checked || (*created)[0].menuCount != 3 {
+		t.Fatalf("expected watchPaused=false after second click, paused=%v checked=%v menuCount=%d",
+			a.watchPaused, a.trayPauseItem.Checked, (*created)[0].menuCount)
+	}
+}

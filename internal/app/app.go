@@ -39,6 +39,8 @@ type clipApp struct {
 	panel             *mygo.Window
 	tray              trayHandle
 	trayOpenItem      *mygo.MenuItem
+	trayPauseItem     *mygo.MenuItem
+	watchPaused       bool
 	shortcut            string
 	globalPlainShortcut string
 	seqPasteShortcut    string

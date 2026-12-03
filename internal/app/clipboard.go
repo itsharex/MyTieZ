@@ -535,6 +535,9 @@ func writeClipItem(item store.ClipItem, plainText bool) error {
 }
 
 func (a *clipApp) onClipboardChanged() {
+	if a.watchPaused {
+		return
+	}
 	if seq := sys.ClipboardSequenceNumber(); seq != 0 && seq == a.ignoreClipSeq && time.Now().Before(a.ignoreUntil) {
 		return
 	}

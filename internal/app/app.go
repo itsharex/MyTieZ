@@ -110,6 +110,7 @@ type clipApp struct {
 	hasShownOnce      bool
 	expanded          settingsGroupExpanded
 	settingsSearch    settingsSearchState
+	settingsWide      settingsWideState
 	accentPicker      *accentPickerState
 	fontPicker        fontPickerState
 	copyRulesUI       copyRulesUIState

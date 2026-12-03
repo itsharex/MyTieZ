@@ -3561,3 +3561,13 @@ func PreviewEmptyHint() string { return In(i18n.Locale()).PreviewEmptyHint() }
 func (msgs Messages) PreviewEmptyHint() string {
 	return Catalog.Format(msgs.locale, "previewEmptyHint", nil)
 }
+
+// SettingsGroupAbout says "重置与关于"
+// in the language the app shows.
+func SettingsGroupAbout() string { return In(i18n.Locale()).SettingsGroupAbout() }
+
+// SettingsGroupAbout says "重置与关于"
+// in the language of msgs.
+func (msgs Messages) SettingsGroupAbout() string {
+	return Catalog.Format(msgs.locale, "settingsGroupAbout", nil)
+}

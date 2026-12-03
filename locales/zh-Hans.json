@@ -480,5 +480,6 @@
   },
   "previewActionPaste": "粘贴",
   "previewActionCopy": "复制",
-  "previewEmptyHint": "悬停左侧记录查看预览"
+  "previewEmptyHint": "悬停左侧记录查看预览",
+  "settingsGroupAbout": "重置与关于"
 }

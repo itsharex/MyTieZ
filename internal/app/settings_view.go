@@ -56,6 +56,37 @@ type settingsSearchState struct {
 	btnHandle    ui.Handle
 }
 
+const (
+	settingsNavDefaultWidth float32 = 204
+	settingsNavMinWidth     float32 = 176
+	settingsNavMaxWidth     float32 = 280
+	settingsContentMinWidth float32 = 320
+	settingsAboutKey        string  = "about"
+)
+
+type settingsWideState struct {
+	navWidth  float32
+	activeKey string
+	navScroll ui.ScrollState
+}
+
+func (s *settingsWideState) ensureDefaults(groups []settingGroupDef) {
+	if s.navWidth <= 0 {
+		s.navWidth = settingsNavDefaultWidth
+	}
+	if s.activeKey == settingsAboutKey {
+		return
+	}
+	for _, g := range groups {
+		if g.key == s.activeKey {
+			return
+		}
+	}
+	if len(groups) > 0 {
+		s.activeKey = groups[0].key
+	}
+}
+
 var settingsFloatingSearchTransition = ui.ElementTransition{
 	Animation: &ui.Animation{
 		Duration: 180 * time.Millisecond,
@@ -147,6 +178,7 @@ func (a *clipApp) closeSettings() {
 	a.expanded.copyRulesCleanup = false
 	a.copyRulesUI.appInput = ""
 	a.settingsScroll = ui.ScrollState{}
+	a.settingsWide.navScroll = ui.ScrollState{}
 	a.fontPicker.query = ""
 	a.confirm.clearAll = false
 	a.confirm.resetSettings = false
@@ -209,84 +241,14 @@ func (a *clipApp) settingsView(c *ui.Context) {
 		query := strings.TrimSpace(a.settingsSearch.query)
 		searching := query != ""
 		groups := a.buildSettingsGroups(c, msgs, searching)
+		wideMode := a.isWideLayout(c) && !searching
 
 		ui.Box(c.Key("settings-body")).FillWidth().Grow(1).Clip().Children(func() {
-			scroll := ui.Scroll(c.Key("settings-scroll")).TrackScroll(&a.settingsScroll).Fill()
-			if fade > 0 {
-				maxAlpha := float32(0.065)
-				if t.Dark {
-					maxAlpha = 0.22
-				}
-				scroll.DrawOver(func(p *ui.Painter, r ui.Rect) {
-					const h float32 = 12
-					shadowRect := ui.Rect{X: r.X, Y: r.Y, W: r.W, H: min(h, r.H)}
-					p.FillGradient(shadowRect, ui.LinearGradient{
-						From:  ui.RGBA(0, 0, 0, maxAlpha*fade),
-						To:    ui.RGBA(0, 0, 0, 0),
-						Angle: 180,
-					}, 0)
-				})
+			if wideMode {
+				a.renderSettingsWideBody(c, msgs, groups, fade)
+			} else {
+				a.renderSettingsSingleBody(c, msgs, groups, query, searching, fade)
 			}
-			topPad := float32(12)
-			if searching && a.settingsSearch.open {
-				// 仅在展示搜索结果时为顶部悬浮栏预留空间；刚打开搜索栏时不挤压下方卡片
-				topPad = 12 + m.SearchBoxHeight + 10
-			}
-			scroll.Children(func() {
-				ui.Column(c).FillWidth().Padding(topPad, 16, 10, 16).Gap(7).Children(func() {
-					matchedGroups := 0
-					for _, g := range groups {
-						group := g
-						if !searching {
-							a.renderSettingsGroup(c, group.key, group.title, group.icon, group.expanded, func() {
-								a.renderSettingEntries(c, group.entries)
-							})
-							continue
-						}
-
-						groupTitleMatched := settingsMatchQuery(query, group.title)
-						var matched []settingEntry
-						if groupTitleMatched {
-							matched = group.entries
-						} else {
-							for _, entry := range group.entries {
-								fields := make([]string, 0, len(entry.keywords)+2)
-								fields = append(fields, group.title, entry.section)
-								fields = append(fields, entry.keywords...)
-								if settingsMatchQuery(query, fields...) {
-									matched = append(matched, entry)
-								}
-							}
-						}
-						if len(matched) == 0 {
-							continue
-						}
-						matchedGroups++
-						a.renderSettingsSearchGroup(c, group.key, group.title, group.icon, func() {
-							a.renderSettingEntries(c, matched)
-						})
-					}
-
-					footerFields := []string{
-						msgs.SettingsResetAll(),
-						msgs.SettingsCheckUpdate(),
-						"reset update version 重置 恢复 更新 版本",
-					}
-					if a.settings.HideTrayIcon {
-						footerFields = append(footerFields, msgs.SettingsQuitApp(), "quit exit 退出")
-					}
-					footerMatched := !searching || settingsMatchQuery(query, footerFields...)
-
-					if searching && matchedGroups == 0 && !footerMatched {
-						a.renderSettingsSearchEmpty(c, msgs)
-					}
-
-					// 底部恢复初始设置与版本信息
-					if footerMatched {
-						a.renderSettingsFooter(c, msgs)
-					}
-				})
-			})
 
 			if a.settingsSearch.open {
 				a.renderSettingsFloatingSearch(c, msgs)
@@ -296,6 +258,221 @@ func (a *clipApp) settingsView(c *ui.Context) {
 		a.cancelHotkeyRecordingIfUnmounted(c)
 
 		a.renderBackupDialog(c)
+	})
+}
+
+func (a *clipApp) renderSettingsSingleBody(c *ui.Context, msgs locales.Messages, groups []settingGroupDef, query string, searching bool, fade float32) {
+	t := c.Theme()
+	m := a.themeMetrics()
+	scroll := ui.Scroll(c.Key("settings-scroll")).TrackScroll(&a.settingsScroll).Fill()
+	if fade > 0 {
+		maxAlpha := float32(0.065)
+		if t.Dark {
+			maxAlpha = 0.22
+		}
+		scroll.DrawOver(func(p *ui.Painter, r ui.Rect) {
+			const h float32 = 12
+			shadowRect := ui.Rect{X: r.X, Y: r.Y, W: r.W, H: min(h, r.H)}
+			p.FillGradient(shadowRect, ui.LinearGradient{
+				From:  ui.RGBA(0, 0, 0, maxAlpha*fade),
+				To:    ui.RGBA(0, 0, 0, 0),
+				Angle: 180,
+			}, 0)
+		})
+	}
+	topPad := float32(12)
+	if searching && a.settingsSearch.open {
+		// 仅在展示搜索结果时为顶部悬浮栏预留空间；刚打开搜索栏时不挤压下方卡片
+		topPad = 12 + m.SearchBoxHeight + 10
+	}
+	scroll.Children(func() {
+		ui.Column(c).FillWidth().Padding(topPad, 16, 10, 16).Gap(7).Children(func() {
+			matchedGroups := 0
+			for _, g := range groups {
+				group := g
+				if !searching {
+					a.renderSettingsGroup(c, group.key, group.title, group.icon, group.expanded, func() {
+						a.renderSettingEntries(c, group.entries)
+					})
+					continue
+				}
+
+				groupTitleMatched := settingsMatchQuery(query, group.title)
+				var matched []settingEntry
+				if groupTitleMatched {
+					matched = group.entries
+				} else {
+					for _, entry := range group.entries {
+						fields := make([]string, 0, len(entry.keywords)+2)
+						fields = append(fields, group.title, entry.section)
+						fields = append(fields, entry.keywords...)
+						if settingsMatchQuery(query, fields...) {
+							matched = append(matched, entry)
+						}
+					}
+				}
+				if len(matched) == 0 {
+					continue
+				}
+				matchedGroups++
+				a.renderSettingsSearchGroup(c, group.key, group.title, group.icon, func() {
+					a.renderSettingEntries(c, matched)
+				})
+			}
+
+			footerFields := []string{
+				msgs.SettingsResetAll(),
+				msgs.SettingsCheckUpdate(),
+				"reset update version 重置 恢复 更新 版本",
+			}
+			if a.settings.HideTrayIcon {
+				footerFields = append(footerFields, msgs.SettingsQuitApp(), "quit exit 退出")
+			}
+			footerMatched := !searching || settingsMatchQuery(query, footerFields...)
+
+			if searching && matchedGroups == 0 && !footerMatched {
+				a.renderSettingsSearchEmpty(c, msgs)
+			}
+
+			// 底部恢复初始设置与版本信息
+			if footerMatched {
+				a.renderSettingsFooter(c, msgs)
+			}
+		})
+	})
+}
+
+func (a *clipApp) renderSettingsWideBody(c *ui.Context, msgs locales.Messages, groups []settingGroupDef, fade float32) {
+	t := c.Theme()
+	a.settingsWide.ensureDefaults(groups)
+
+	ui.Split(c.Key("settings-wide-split"), &a.settingsWide.navWidth,
+		func() {
+			a.renderSettingsWideNav(c, msgs, groups)
+		},
+		func() {
+			a.renderSettingsWideContent(c, msgs, groups, fade, t)
+		},
+	).SplitLimits(ui.SplitLimits{
+		FirstMin:  settingsNavMinWidth,
+		FirstMax:  settingsNavMaxWidth,
+		SecondMin: settingsContentMinWidth,
+	}).SplitReset(settingsNavDefaultWidth).Fill()
+}
+
+func (a *clipApp) renderSettingsWideNav(c *ui.Context, msgs locales.Messages, groups []settingGroupDef) {
+	t := c.Theme()
+	navBg := t.Surface.Mix(t.Background, 0.45)
+
+	ui.Column(c.Key("settings-wide-nav")).Fill().Background(navBg).Children(func() {
+		ui.Scroll(c.Key("settings-nav-scroll")).TrackScroll(&a.settingsWide.navScroll).Grow(1).FillWidth().Children(func() {
+			ui.Column(c).FillWidth().Padding(12, 10, 8, 10).Gap(2).Children(func() {
+				for _, g := range groups {
+					group := g
+					a.renderSettingsNavItem(c, group.key, group.title, group.icon)
+				}
+			})
+		})
+
+		ui.Box(c).FillWidth().Height(1).Background(t.Border.Alpha(0.55))
+		ui.Column(c).FillWidth().Padding(8, 10, 10, 10).Children(func() {
+			a.renderSettingsNavItem(c, settingsAboutKey, msgs.SettingsGroupAbout(), iconInfo)
+		})
+	})
+}
+
+func (a *clipApp) renderSettingsNavItem(c *ui.Context, key, label string, icon *ui.SVG) {
+	t := c.Theme()
+	m := a.themeMetrics()
+	mo := a.themeMotion()
+	active := a.settingsWide.activeKey == key
+
+	btn := ui.ButtonBase(c.Key("settings-nav-"+key)).FillWidth().Height(34).Padding(0, 10).
+		Radius(m.RadiusControl).Label(label)
+	bg := ui.Transparent
+	iconColor := t.TextMuted
+	textColor := t.Text
+	weight := 400
+	if active {
+		bg = t.Accent.Alpha(0.12)
+		iconColor = t.Accent
+		weight = 600
+	} else if btn.Pressed() {
+		bg = t.SurfacePressed
+	} else if btn.Hovered() {
+		bg = t.SurfaceHover
+	}
+	btn.Background(bg).Transition(mo.Color).
+		OnClick(func() {
+			if a.settingsWide.activeKey == key {
+				return
+			}
+			a.cancelHotkeyRecording()
+			a.settingsWide.activeKey = key
+			a.settingsScroll = ui.ScrollState{}
+		}).
+		Children(func() {
+			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(10).Children(func() {
+				ui.Icon(c, icon).FontSize(16).TextColor(iconColor)
+				lbl := ui.Text(c, label).FontSize(13.5).FontWeight(weight).TextColor(textColor).SingleLine().Grow(1)
+				a.attachTruncatedTooltip(c, lbl, label)
+			})
+		})
+}
+
+func (a *clipApp) renderSettingsWideContent(c *ui.Context, msgs locales.Messages, groups []settingGroupDef, fade float32, t *ui.Theme) {
+	scroll := ui.Scroll(c.Key("settings-wide-content-scroll")).TrackScroll(&a.settingsScroll).Fill()
+	if fade > 0 {
+		maxAlpha := float32(0.065)
+		if t.Dark {
+			maxAlpha = 0.22
+		}
+		scroll.DrawOver(func(p *ui.Painter, r ui.Rect) {
+			const h float32 = 12
+			shadowRect := ui.Rect{X: r.X, Y: r.Y, W: r.W, H: min(h, r.H)}
+			p.FillGradient(shadowRect, ui.LinearGradient{
+				From:  ui.RGBA(0, 0, 0, maxAlpha*fade),
+				To:    ui.RGBA(0, 0, 0, 0),
+				Angle: 180,
+			}, 0)
+		})
+	}
+
+	scroll.Children(func() {
+		ui.Column(c).FillWidth().Padding(18, 24, 32, 24).Children(func() {
+			ui.Column(c.Key("settings-wide-page-"+a.settingsWide.activeKey)).FillWidth().MaxWidth(680).Gap(12).Children(func() {
+				if a.settingsWide.activeKey == settingsAboutKey {
+					ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
+						ui.Icon(c, iconInfo).FontSize(18).TextColor(t.Accent)
+						ui.Text(c, msgs.SettingsGroupAbout()).FontSize(17).FontWeight(600).TextColor(t.Text)
+					})
+					ui.Box(c).FillWidth().Height(1).Background(t.Border.Alpha(0.55))
+					a.renderSettingsFooter(c, msgs)
+					return
+				}
+
+				var activeGroup *settingGroupDef
+				for i := range groups {
+					if groups[i].key == a.settingsWide.activeKey {
+						activeGroup = &groups[i]
+						break
+					}
+				}
+				if activeGroup == nil && len(groups) > 0 {
+					activeGroup = &groups[0]
+				}
+				if activeGroup == nil {
+					return
+				}
+
+				ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
+					ui.Icon(c, activeGroup.icon).FontSize(18).TextColor(t.Accent)
+					ui.Text(c, activeGroup.title).FontSize(17).FontWeight(600).TextColor(t.Text)
+				})
+				ui.Box(c).FillWidth().Height(1).Background(t.Border.Alpha(0.55))
+				a.renderSettingEntries(c, activeGroup.entries)
+			})
+		})
 	})
 }
 

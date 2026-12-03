@@ -356,5 +356,6 @@
   "statusStickerOpenErr": "Failed to open desktop sticker: {err}",
   "previewActionPaste": "Paste",
   "previewActionCopy": "Copy",
-  "previewEmptyHint": "Hover an item on the left to preview"
+  "previewEmptyHint": "Hover an item on the left to preview",
+  "settingsGroupAbout": "Reset & About"
 }

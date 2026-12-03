@@ -151,3 +151,62 @@ func TestWidePreviewImageMetadataAndStickerAction(t *testing.T) {
 		t.Fatalf("expected wide tall image to scale by width only (400x800), got %.0fx%.0f", sw, sh)
 	}
 }
+
+func TestSettingsWideSplitLayout(t *testing.T) {
+	a := newClipApp(nil, nil)
+	a.showSettings = true
+
+	// 1. 窄屏下使用单栏折叠分组，不显示侧栏「重置与关于」导航项
+	tt := ui.NewTester(a.view, 549, panelHeight)
+	if tt.HasText("重置与关于") {
+		t.Fatalf("narrow settings should not render wide sidebar about nav")
+	}
+
+	// 2. 达到 550 阈值后自动切换为双栏，默认选中常规与启动并直接展开内容
+	tt.SetSize(720, panelHeight)
+	if !tt.HasText("重置与关于") {
+		t.Fatalf("wide settings should render sidebar about nav, got texts: %q", tt.Texts())
+	}
+	if a.settingsWide.activeKey != "general" {
+		t.Fatalf("expected default activeKey=general, got %q", a.settingsWide.activeKey)
+	}
+	if !tt.HasText("开机自启动") {
+		t.Fatalf("expected wide settings right pane to show general entries directly, got texts: %q", tt.Texts())
+	}
+
+	// 3. 点击左侧「外观与主题」切换右侧内容并重置滚动
+	a.settingsScroll.Y = 120
+	if err := tt.Click("外观与主题"); err != nil {
+		t.Fatalf("click appearance nav: %v", err)
+	}
+	if a.settingsWide.activeKey != "appearance" {
+		t.Fatalf("expected activeKey=appearance, got %q", a.settingsWide.activeKey)
+	}
+	if a.settingsScroll.Y != 0 {
+		t.Fatalf("expected content scroll to reset on section switch, got %v", a.settingsScroll.Y)
+	}
+
+	// 4. 点击左侧「重置与关于」展示重置按钮与版本信息
+	if err := tt.Click("重置与关于"); err != nil {
+		t.Fatalf("click about nav: %v", err)
+	}
+	if a.settingsWide.activeKey != settingsAboutKey {
+		t.Fatalf("expected activeKey=%q, got %q", settingsAboutKey, a.settingsWide.activeKey)
+	}
+	if !tt.HasText("恢复初始设置") {
+		t.Fatalf("expected reset button in about pane, got texts: %q", tt.Texts())
+	}
+
+	// 5. 输入搜索词时展示全局搜索结果，清空后恢复双栏
+	a.settingsSearch.open = true
+	a.settingsSearch.query = "开机自启动"
+	tt.Frame()
+	if !tt.HasText("开机自启动") {
+		t.Fatalf("expected global search to find general setting while on about tab")
+	}
+	a.settingsSearch.query = ""
+	tt.Frame()
+	if !tt.HasText("重置与关于") {
+		t.Fatalf("clearing search should restore wide sidebar layout")
+	}
+}

@@ -131,8 +131,8 @@ func TestStickerOpenFromCardMenuAndActionBar(t *testing.T) {
 		t.Fatalf("expected Pin Sticker menu item, got %q", tt.Menu())
 	}
 	clickCenter(tt, pinInfo.Bounds)
-	if len(a.stickers) != 1 {
-		t.Fatalf("expected 1 sticker opened from context menu, got %d", len(a.stickers))
+	if len(a.stickers.windows) != 1 {
+		t.Fatalf("expected 1 sticker opened from context menu, got %d", len(a.stickers.windows))
 	}
 
 	// 2. Open a second sticker from the card action bar button (multiple stickers supported).
@@ -142,17 +142,17 @@ func TestStickerOpenFromCardMenuAndActionBar(t *testing.T) {
 		t.Fatalf("expected Pin Sticker action button on hovered image card")
 	}
 	clickCenter(tt, btnInfo.Bounds)
-	if len(a.stickers) != 2 {
-		t.Fatalf("expected 2 stickers opened concurrently, got %d", len(a.stickers))
+	if len(a.stickers.windows) != 2 {
+		t.Fatalf("expected 2 stickers opened concurrently, got %d", len(a.stickers.windows))
 	}
-	if a.stickers[0].bounds.X == a.stickers[1].bounds.X && a.stickers[0].bounds.Y == a.stickers[1].bounds.Y {
-		t.Fatalf("expected second sticker position cascaded, both at (%d,%d)", a.stickers[0].bounds.X, a.stickers[0].bounds.Y)
+	if a.stickers.windows[0].bounds.X == a.stickers.windows[1].bounds.X && a.stickers.windows[0].bounds.Y == a.stickers.windows[1].bounds.Y {
+		t.Fatalf("expected second sticker position cascaded, both at (%d,%d)", a.stickers.windows[0].bounds.X, a.stickers.windows[0].bounds.Y)
 	}
 
 	// 3. Close all stickers cleanly releases state.
 	a.closeAllStickers()
-	if len(a.stickers) != 0 {
-		t.Fatalf("expected 0 stickers after closeAllStickers, got %d", len(a.stickers))
+	if len(a.stickers.windows) != 0 {
+		t.Fatalf("expected 0 stickers after closeAllStickers, got %d", len(a.stickers.windows))
 	}
 
 	// 4. Missing image file shows toast and opens no sticker.
@@ -270,8 +270,8 @@ func TestStickerInteractionsZoomOpacityTransformCopySaveClose(t *testing.T) {
 
 	// Double-click on canvas closes sticker.
 	sw.handleCanvasInput(ui.InputEvent{Kind: ui.InputPointerDown, Button: 0, Clicks: 2, X: 20, Y: 80})
-	if !sw.closed || len(a.stickers) != 0 {
-		t.Fatalf("expected sticker closed after canvas double-click, closed=%v remaining=%d", sw.closed, len(a.stickers))
+	if !sw.closed || len(a.stickers.windows) != 0 {
+		t.Fatalf("expected sticker closed after canvas double-click, closed=%v remaining=%d", sw.closed, len(a.stickers.windows))
 	}
 }
 
@@ -285,8 +285,8 @@ func TestStickerEscapeClosesWindow(t *testing.T) {
 	}
 	tt := ui.NewTester(sw.view, sw.bounds.Width, sw.bounds.Height)
 	tt.Key(0, ui.KeyEscape)
-	if !sw.closed || len(a.stickers) != 0 {
-		t.Fatalf("expected Esc to close sticker, closed=%v remaining=%d", sw.closed, len(a.stickers))
+	if !sw.closed || len(a.stickers.windows) != 0 {
+		t.Fatalf("expected Esc to close sticker, closed=%v remaining=%d", sw.closed, len(a.stickers.windows))
 	}
 }
 

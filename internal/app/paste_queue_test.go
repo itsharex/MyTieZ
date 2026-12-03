@@ -37,8 +37,8 @@ func TestAutoSequentialPasteQueueLifecycle(t *testing.T) {
 	// Auto-enqueue in copy order: first -> second.
 	a.onItemSaved(it1.ID)
 	a.onItemSaved(it2.ID)
-	if len(a.pasteQueue) != 2 || a.pasteQueue[0] != it1.ID || a.pasteQueue[1] != it2.ID {
-		t.Fatalf("unexpected queue after auto-enqueue: %v", a.pasteQueue)
+	if len(a.queue.items) != 2 || a.queue.items[0] != it1.ID || a.queue.items[1] != it2.ID {
+		t.Fatalf("unexpected queue after auto-enqueue: %v", a.queue.items)
 	}
 
 	// Paste first item in FIFO order.
@@ -46,19 +46,19 @@ func TestAutoSequentialPasteQueueLifecycle(t *testing.T) {
 	if len(*writes) != 1 || (*writes)[0].item.Text != "first" {
 		t.Fatalf("expected 'first' pasted, got %+v", *writes)
 	}
-	if len(a.pasteQueue) != 1 || !a.queueLastWasPaste {
-		t.Fatalf("expected 1 remaining item and queueLastWasPaste=true, got len=%d last=%v", len(a.pasteQueue), a.queueLastWasPaste)
+	if len(a.queue.items) != 1 || !a.queue.lastWasPaste {
+		t.Fatalf("expected 1 remaining item and queueLastWasPaste=true, got len=%d last=%v", len(a.queue.items), a.queue.lastWasPaste)
 	}
 
 	// Starting a new copy after pasting resets the old queue and begins a fresh round.
 	a.onItemSaved(it3.ID)
-	if len(a.pasteQueue) != 1 || a.pasteQueue[0] != it3.ID || a.queueLastWasPaste {
-		t.Fatalf("expected fresh round with [third], got queue=%v last=%v", a.pasteQueue, a.queueLastWasPaste)
+	if len(a.queue.items) != 1 || a.queue.items[0] != it3.ID || a.queue.lastWasPaste {
+		t.Fatalf("expected fresh round with [third], got queue=%v last=%v", a.queue.items, a.queue.lastWasPaste)
 	}
 
 	a.pasteNextInQueue()
-	if len(*writes) != 2 || (*writes)[1].item.Text != "third" || len(a.pasteQueue) != 0 {
-		t.Fatalf("expected 'third' pasted and queue empty, writes=%+v queue=%v", *writes, a.pasteQueue)
+	if len(*writes) != 2 || (*writes)[1].item.Text != "third" || len(a.queue.items) != 0 {
+		t.Fatalf("expected 'third' pasted and queue empty, writes=%+v queue=%v", *writes, a.queue.items)
 	}
 }
 
@@ -104,8 +104,8 @@ func TestMultiSelectQueueCopyAndDelete(t *testing.T) {
 	if a.multiSelectMode {
 		t.Fatalf("expected startManualPasteQueue to exit multi-select mode")
 	}
-	if len(a.pasteQueue) != 2 || a.pasteQueue[0] != itC.ID || a.pasteQueue[1] != itA.ID {
-		t.Fatalf("unexpected manual queue: %v", a.pasteQueue)
+	if len(a.queue.items) != 2 || a.queue.items[0] != itC.ID || a.queue.items[1] != itA.ID {
+		t.Fatalf("unexpected manual queue: %v", a.queue.items)
 	}
 	// Render active queue floating bar.
 	tt.Frame()
@@ -113,8 +113,8 @@ func TestMultiSelectQueueCopyAndDelete(t *testing.T) {
 	// Deleting queued item C removes it from queue so pasteNext skips directly to A.
 	a.enterMultiSelectWith(itC.ID)
 	a.deleteMultiSelected()
-	if len(a.pasteQueue) != 1 || a.pasteQueue[0] != itA.ID {
-		t.Fatalf("expected deleted item removed from queue, got %v", a.pasteQueue)
+	if len(a.queue.items) != 1 || a.queue.items[0] != itA.ID {
+		t.Fatalf("expected deleted item removed from queue, got %v", a.queue.items)
 	}
 
 	a.pasteNextInQueue()
@@ -128,15 +128,15 @@ func TestMultiSelectQueueCopyAndDelete(t *testing.T) {
 	itDrop, _ := st.UpsertText("drop-unpinned")
 	a.startManualPasteQueue([]int64{itDrop.ID, itPinned.ID})
 	a.clearUnpinned()
-	if len(a.pasteQueue) != 1 || a.pasteQueue[0] != itPinned.ID {
-		t.Fatalf("expected clearUnpinned to keep only pinned queued item, got %v", a.pasteQueue)
+	if len(a.queue.items) != 1 || a.queue.items[0] != itPinned.ID {
+		t.Fatalf("expected clearUnpinned to keep only pinned queued item, got %v", a.queue.items)
 	}
 
 	// DeleteAfterPaste must also remove the pasted item from pasteQueue.
 	a.settings.DeleteAfterPaste = true
 	a.pasteItem(itPinned, false)
-	if len(a.pasteQueue) != 0 {
-		t.Fatalf("expected DeleteAfterPaste to prune pasteQueue, got %v", a.pasteQueue)
+	if len(a.queue.items) != 0 {
+		t.Fatalf("expected DeleteAfterPaste to prune pasteQueue, got %v", a.queue.items)
 	}
 	a.settings.DeleteAfterPaste = false
 

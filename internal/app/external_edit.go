@@ -26,6 +26,12 @@ type externalFileWatcher interface {
 // watcher without starting the mygo event loop.
 var externalWatchFileFn func(ctx context.Context, path string, opts mygo.FileWatchOptions) (externalFileWatcher, error)
 
+type externalEditState struct {
+	tempFiles map[string]struct{}
+	watches   map[string]*externalEditWatch
+	dispatch  func(func())
+}
+
 type externalEditWatch struct {
 	itemID int64
 	cancel context.CancelFunc
@@ -63,52 +69,52 @@ func (a *clipApp) watchExternalEdit(itemID int64, tmpPath, initialText string) {
 	}
 
 	done := make(chan struct{})
-	if a.externalEditWatches == nil {
-		a.externalEditWatches = make(map[string]*externalEditWatch)
+	if a.extEdit.watches == nil {
+		a.extEdit.watches = make(map[string]*externalEditWatch)
 	}
-	a.externalEditWatches[tmpPath] = &externalEditWatch{
+	a.extEdit.watches[tmpPath] = &externalEditWatch{
 		itemID: itemID,
 		cancel: cancel,
 		done:   done,
 	}
 
 	panel := a.panel
-	dispatch := a.externalEditDispatch
+	dispatch := a.extEdit.dispatch
 	go a.runExternalEditWatch(ctx, w, itemID, tmpPath, initialText, panel, dispatch, done)
 }
 
 func (a *clipApp) stopExternalEditWatch(tmpPath string) {
-	if tmpPath == "" || len(a.externalEditWatches) == 0 {
+	if tmpPath == "" || len(a.extEdit.watches) == 0 {
 		return
 	}
-	w, ok := a.externalEditWatches[tmpPath]
+	w, ok := a.extEdit.watches[tmpPath]
 	if !ok {
 		return
 	}
-	delete(a.externalEditWatches, tmpPath)
+	delete(a.extEdit.watches, tmpPath)
 	w.cancel()
 }
 
 func (a *clipApp) stopAllExternalEditWatches() {
-	if len(a.externalEditWatches) == 0 {
+	if len(a.extEdit.watches) == 0 {
 		return
 	}
-	watches := a.externalEditWatches
-	a.externalEditWatches = nil
+	watches := a.extEdit.watches
+	a.extEdit.watches = nil
 	for _, w := range watches {
 		w.cancel()
 	}
 }
 
 func (a *clipApp) pruneDeletedExternalEditWatches() {
-	if a.store == nil || len(a.externalEditWatches) == 0 {
+	if a.store == nil || len(a.extEdit.watches) == 0 {
 		return
 	}
-	for p, w := range a.externalEditWatches {
+	for p, w := range a.extEdit.watches {
 		if _, err := a.store.GetByID(w.itemID); errors.Is(err, sql.ErrNoRows) {
 			a.stopExternalEditWatch(p)
 			_ = os.Remove(p)
-			delete(a.tempFiles, p)
+			delete(a.extEdit.tempFiles, p)
 		}
 	}
 }
@@ -204,14 +210,14 @@ func (a *clipApp) applyExternalEdit(itemID int64, tmpPath, newText string) bool 
 	if a.quitting || a.store == nil {
 		return false
 	}
-	if _, ok := a.externalEditWatches[tmpPath]; !ok {
+	if _, ok := a.extEdit.watches[tmpPath]; !ok {
 		return false
 	}
 	if _, err := a.store.UpdateText(itemID, newText, a.updateTextOptions()); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			a.stopExternalEditWatch(tmpPath)
 			_ = os.Remove(tmpPath)
-			delete(a.tempFiles, tmpPath)
+			delete(a.extEdit.tempFiles, tmpPath)
 			return false
 		}
 		log.Printf("sync external edit item %d: %v", itemID, err)

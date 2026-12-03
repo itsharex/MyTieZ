@@ -100,6 +100,11 @@ type stickerWindow struct {
 	bounds       mygo.Rectangle
 }
 
+type stickerManagerState struct {
+	windows []*stickerWindow
+	nextID  uint64
+}
+
 func (a *clipApp) openImageSticker(item store.ClipItem) *stickerWindow {
 	if item.Kind != store.KindImage || item.ImagePath == "" {
 		a.setStatus(locales.StatusImgMissing())
@@ -129,10 +134,10 @@ func (a *clipApp) openImageSticker(item store.ClipItem) *stickerWindow {
 	if scale <= 0 {
 		scale = 1
 	}
-	a.nextStickerID++
+	a.stickers.nextID++
 	st := &stickerWindow{
 		app:         a,
-		id:          a.nextStickerID,
+		id:          a.stickers.nextID,
 		item:        item,
 		pngBytes:    pngBytes,
 		origW:       origW,
@@ -146,10 +151,10 @@ func (a *clipApp) openImageSticker(item store.ClipItem) *stickerWindow {
 	st.zoom = st.baseZoom
 
 	initW, initH := st.targetWindowSize()
-	initX, initY := computeStickerInitialPos(initW, initH, workArea, len(a.stickers))
+	initX, initY := computeStickerInitialPos(initW, initH, workArea, len(a.stickers.windows))
 	st.bounds = mygo.Rectangle{X: initX, Y: initY, Width: initW, Height: initH}
 
-	a.stickers = append(a.stickers, st)
+	a.stickers.windows = append(a.stickers.windows, st)
 	if mygo.App.IsReady() && newStickerWindowFn != nil {
 		st.win = newStickerWindowFn(mygo.WindowOptions{
 			Title:             locales.StickerWindowTitle(),
@@ -188,21 +193,21 @@ func (a *clipApp) onStickerClosed(st *stickerWindow) {
 	st.bmp = nil
 	st.pngBytes = nil
 	st.win = nil
-	a.stickers = slices.DeleteFunc(a.stickers, func(cur *stickerWindow) bool {
+	a.stickers.windows = slices.DeleteFunc(a.stickers.windows, func(cur *stickerWindow) bool {
 		return cur == st
 	})
 }
 
 func (a *clipApp) closeAllStickers() {
-	list := slices.Clone(a.stickers)
+	list := slices.Clone(a.stickers.windows)
 	for _, st := range list {
 		st.close()
 	}
-	a.stickers = nil
+	a.stickers.windows = nil
 }
 
 func (a *clipApp) invalidateStickers() {
-	for _, st := range a.stickers {
+	for _, st := range a.stickers.windows {
 		if st != nil && st.win != nil && !st.closed {
 			st.win.Invalidate()
 		}
@@ -721,7 +726,7 @@ func (st *stickerWindow) buildContextMenu(c *ui.Context, m *ui.Menu) {
 	if m.Item(msgs.StickerClose()).ID("sticker:close").Chosen() {
 		st.close()
 	}
-	if st.app != nil && len(st.app.stickers) > 1 {
+	if st.app != nil && len(st.app.stickers.windows) > 1 {
 		if m.Item(msgs.StickerCloseAll()).ID("sticker:close-all").Danger().Chosen() {
 			st.app.closeAllStickers()
 		}

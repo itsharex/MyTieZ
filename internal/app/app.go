@@ -68,9 +68,7 @@ type clipApp struct {
 	richSpans            map[int64][]ui.Span
 	richSpansTheme       richSpanThemeKey
 	revealedSensitive    map[int64]bool
-	tempFiles            map[string]struct{}
-	externalEditWatches  map[string]*externalEditWatch
-	externalEditDispatch func(func())
+	extEdit              externalEditState
 	cardMenu             cardMenuState
 
 	ignoreHash         string
@@ -117,8 +115,7 @@ type clipApp struct {
 	fontPicker        fontPickerState
 	copyRulesUI       copyRulesUIState
 	hotkeyRec         hotkeyRecorderState
-	pasteQueue        []int64
-	queueLastWasPaste bool
+	queue             pasteQueueState
 	multiSelectMode   bool
 	multiSelected     []int64
 	pendingToast      string
@@ -129,8 +126,7 @@ type clipApp struct {
 	backup            backupDialogState
 	textEditor        textEditorState
 	widePreview       widePreviewState
-	stickers          []*stickerWindow
-	nextStickerID     uint64
+	stickers          stickerManagerState
 }
 
 func newClipApp(st *store.Store, iconPNG []byte) *clipApp {

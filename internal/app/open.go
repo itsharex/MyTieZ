@@ -192,32 +192,32 @@ func (a *clipApp) trackTempFile(p string) {
 	if p == "" {
 		return
 	}
-	if a.tempFiles == nil {
-		a.tempFiles = make(map[string]struct{})
+	if a.extEdit.tempFiles == nil {
+		a.extEdit.tempFiles = make(map[string]struct{})
 	}
-	a.tempFiles[p] = struct{}{}
+	a.extEdit.tempFiles[p] = struct{}{}
 }
 
 func (a *clipApp) removeTempFilesForID(id int64) {
-	if id == 0 || (len(a.tempFiles) == 0 && len(a.externalEditWatches) == 0) {
+	if id == 0 || (len(a.extEdit.tempFiles) == 0 && len(a.extEdit.watches) == 0) {
 		return
 	}
 	for _, ext := range []string{".txt", ".html"} {
 		p := filepath.Join(os.TempDir(), fmt.Sprintf("MyTieZ_entry_%d%s", id, ext))
 		a.stopExternalEditWatch(p)
-		if _, ok := a.tempFiles[p]; ok {
+		if _, ok := a.extEdit.tempFiles[p]; ok {
 			_ = os.Remove(p)
-			delete(a.tempFiles, p)
+			delete(a.extEdit.tempFiles, p)
 		}
 	}
 }
 
 func (a *clipApp) cleanupTempFiles() {
 	a.stopAllExternalEditWatches()
-	for p := range a.tempFiles {
+	for p := range a.extEdit.tempFiles {
 		_ = os.Remove(p)
 	}
-	a.tempFiles = nil
+	a.extEdit.tempFiles = nil
 }
 
 func sanitizeHTMLForExternalOpen(raw string) string {

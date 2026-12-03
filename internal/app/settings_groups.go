@@ -286,7 +286,7 @@ func (a *clipApp) buildClipboardSettingsGroup(c *ui.Context, msgs locales.Messag
 				render: func() {
 					a.renderSwitchRow(c, msgs.SettingsSequentialPaste(), msgs.SettingsSequentialPasteDesc(), &a.settings.SequentialPasteEnabled, func(on bool) {
 						if !on {
-							a.queueLastWasPaste = false
+							a.queue.lastWasPaste = false
 						}
 						a.syncSequentialPasteHotkey()
 						if on {

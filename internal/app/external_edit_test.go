@@ -74,7 +74,7 @@ func TestExternalEditAutoWritebackAndCleanup(t *testing.T) {
 	t.Cleanup(func() { a.cleanupTempFiles() })
 
 	dispatchCh := make(chan func(), 8)
-	a.externalEditDispatch = func(fn func()) {
+	a.extEdit.dispatch = func(fn func()) {
 		dispatchCh <- fn
 	}
 
@@ -162,7 +162,7 @@ func TestExternalEditAutoWritebackAndCleanup(t *testing.T) {
 	}
 
 	// Deleting the item stops and closes the watcher and removes the temp file.
-	watchDone := a.externalEditWatches[tmpPath].done
+	watchDone := a.extEdit.watches[tmpPath].done
 	a.deleteItem(item.ID)
 	select {
 	case <-watchDone:
@@ -198,8 +198,8 @@ func TestExternalEditWatchStoppedOnLaunchErrorAndCleanup(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.openItem(item)
-	if len(a.externalEditWatches) != 0 {
-		t.Fatalf("expected watch stopped on launch error, active=%d", len(a.externalEditWatches))
+	if len(a.extEdit.watches) != 0 {
+		t.Fatalf("expected watch stopped on launch error, active=%d", len(a.extEdit.watches))
 	}
 	if lastWatcher == nil {
 		t.Fatal("expected watcher created before launch attempt")
@@ -218,22 +218,22 @@ func TestExternalEditWatchStoppedOnLaunchErrorAndCleanup(t *testing.T) {
 	}
 	lastWatcher = nil
 	a.openItem(rich)
-	if lastWatcher != nil || len(a.externalEditWatches) != 0 {
+	if lastWatcher != nil || len(a.extEdit.watches) != 0 {
 		t.Fatalf("expected no writeback watcher for rich_text html preview")
 	}
 
 	// ClearUnpinned should prune watchers of deleted unpinned items.
 	a.openItem(item)
-	if len(a.externalEditWatches) != 1 {
-		t.Fatalf("expected 1 active watcher, got %d", len(a.externalEditWatches))
+	if len(a.extEdit.watches) != 1 {
+		t.Fatalf("expected 1 active watcher, got %d", len(a.extEdit.watches))
 	}
 	var doneCh chan struct{}
-	for _, w := range a.externalEditWatches {
+	for _, w := range a.extEdit.watches {
 		doneCh = w.done
 	}
 	a.clearUnpinned()
-	if len(a.externalEditWatches) != 0 {
-		t.Fatalf("expected watcher pruned after clearUnpinned, active=%d", len(a.externalEditWatches))
+	if len(a.extEdit.watches) != 0 {
+		t.Fatalf("expected watcher pruned after clearUnpinned, active=%d", len(a.extEdit.watches))
 	}
 	select {
 	case <-doneCh:

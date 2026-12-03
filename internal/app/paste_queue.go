@@ -15,9 +15,14 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+type pasteQueueState struct {
+	items        []int64
+	lastWasPaste bool
+}
+
 func (a *clipApp) shouldRegisterSequentialHotkey() bool {
 	return strings.TrimSpace(a.settings.SequentialPasteHotkey) != "" &&
-		(a.settings.SequentialPasteEnabled || len(a.pasteQueue) > 0)
+		(a.settings.SequentialPasteEnabled || len(a.queue.items) > 0)
 }
 
 func (a *clipApp) activeSequentialPasteHotkey() string {
@@ -43,15 +48,15 @@ func (a *clipApp) enqueueAutoSequentialItem(id int64) {
 	if id == 0 {
 		return
 	}
-	if a.queueLastWasPaste {
-		a.pasteQueue = nil
-		a.queueLastWasPaste = false
+	if a.queue.lastWasPaste {
+		a.queue.items = nil
+		a.queue.lastWasPaste = false
 	}
 	// Keep FIFO order by moving an already-queued ID to the tail.
-	if idx := slices.Index(a.pasteQueue, id); idx >= 0 {
-		a.pasteQueue = slices.Delete(a.pasteQueue, idx, idx+1)
+	if idx := slices.Index(a.queue.items, id); idx >= 0 {
+		a.queue.items = slices.Delete(a.queue.items, idx, idx+1)
 	}
-	a.pasteQueue = append(a.pasteQueue, id)
+	a.queue.items = append(a.queue.items, id)
 	a.syncSequentialPasteHotkey()
 }
 
@@ -74,8 +79,8 @@ func (a *clipApp) startManualPasteQueue(ids []int64) {
 	if len(queue) == 0 {
 		return
 	}
-	a.pasteQueue = queue
-	a.queueLastWasPaste = false
+	a.queue.items = queue
+	a.queue.lastWasPaste = false
 	a.exitMultiSelect()
 	a.syncSequentialPasteHotkey()
 
@@ -91,15 +96,15 @@ func (a *clipApp) startManualPasteQueue(ids []int64) {
 }
 
 func (a *clipApp) pasteNextInQueue() {
-	if len(a.pasteQueue) == 0 || a.store == nil {
+	if len(a.queue.items) == 0 || a.store == nil {
 		a.syncSequentialPasteHotkey()
 		return
 	}
 	var nextItem store.ClipItem
 	found := false
-	for len(a.pasteQueue) > 0 {
-		id := a.pasteQueue[0]
-		a.pasteQueue = a.pasteQueue[1:]
+	for len(a.queue.items) > 0 {
+		id := a.queue.items[0]
+		a.queue.items = a.queue.items[1:]
 		it, err := a.store.GetByID(id)
 		if err != nil {
 			continue
@@ -109,12 +114,12 @@ func (a *clipApp) pasteNextInQueue() {
 		break
 	}
 	if !found {
-		a.queueLastWasPaste = false
+		a.queue.lastWasPaste = false
 		a.syncSequentialPasteHotkey()
 		return
 	}
-	a.queueLastWasPaste = true
-	if len(a.pasteQueue) == 0 {
+	a.queue.lastWasPaste = true
+	if len(a.queue.items) == 0 {
 		a.syncSequentialPasteHotkey()
 	}
 	panelVisible := a.panel != nil && a.panel.IsVisible()
@@ -126,16 +131,16 @@ func (a *clipApp) pasteNextInQueue() {
 }
 
 func (a *clipApp) clearPasteQueue() {
-	a.pasteQueue = nil
-	a.queueLastWasPaste = false
+	a.queue.items = nil
+	a.queue.lastWasPaste = false
 	a.syncSequentialPasteHotkey()
 }
 
 func (a *clipApp) queuePositionOf(id int64) int {
-	if id == 0 || len(a.pasteQueue) == 0 {
+	if id == 0 || len(a.queue.items) == 0 {
 		return 0
 	}
-	if idx := slices.Index(a.pasteQueue, id); idx >= 0 {
+	if idx := slices.Index(a.queue.items, id); idx >= 0 {
 		return idx + 1
 	}
 	return 0
@@ -188,10 +193,10 @@ func (a *clipApp) multiSelectPositionOf(id int64) int {
 }
 
 func (a *clipApp) removeIDFromQueueAndSelection(id int64) {
-	if idx := slices.Index(a.pasteQueue, id); idx >= 0 {
-		a.pasteQueue = slices.Delete(a.pasteQueue, idx, idx+1)
-		if len(a.pasteQueue) == 0 {
-			a.queueLastWasPaste = false
+	if idx := slices.Index(a.queue.items, id); idx >= 0 {
+		a.queue.items = slices.Delete(a.queue.items, idx, idx+1)
+		if len(a.queue.items) == 0 {
+			a.queue.lastWasPaste = false
 			a.syncSequentialPasteHotkey()
 		}
 	}
@@ -201,25 +206,25 @@ func (a *clipApp) removeIDFromQueueAndSelection(id int64) {
 }
 
 func (a *clipApp) pruneDeletedQueueItems() {
-	if a.store == nil || len(a.pasteQueue) == 0 {
+	if a.store == nil || len(a.queue.items) == 0 {
 		return
 	}
-	kept := a.pasteQueue[:0]
-	for _, id := range a.pasteQueue {
+	kept := a.queue.items[:0]
+	for _, id := range a.queue.items {
 		if _, err := a.store.GetByID(id); err == nil {
 			kept = append(kept, id)
 		}
 	}
-	if len(kept) == len(a.pasteQueue) {
+	if len(kept) == len(a.queue.items) {
 		return
 	}
 	if len(kept) == 0 {
-		a.pasteQueue = nil
-		a.queueLastWasPaste = false
+		a.queue.items = nil
+		a.queue.lastWasPaste = false
 		a.syncSequentialPasteHotkey()
 		return
 	}
-	a.pasteQueue = kept
+	a.queue.items = kept
 }
 
 func (a *clipApp) copyMultiSelected() {
@@ -319,7 +324,7 @@ func (a *clipApp) deleteMultiSelected() {
 }
 
 func (a *clipApp) hasFloatingBottomBar() bool {
-	return a.multiSelectMode || len(a.pasteQueue) > 0
+	return a.multiSelectMode || len(a.queue.items) > 0
 }
 
 func (a *clipApp) renderFloatingQueueOrMultiBar(c *ui.Context, t *ui.Theme) {
@@ -363,7 +368,7 @@ func (a *clipApp) renderFloatingQueueOrMultiBar(c *ui.Context, t *ui.Theme) {
 			}
 
 			// Active sequential paste queue indicator bar.
-			rem := len(a.pasteQueue)
+			rem := len(a.queue.items)
 			hk := a.activeSequentialPasteHotkey()
 			label := msgs.QueueRemaining(rem)
 			if hk != "" {

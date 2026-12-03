@@ -64,6 +64,9 @@ func TestSearchBarSortMenuAndUsageOrder(t *testing.T) {
 	if got := tt.Menu(); !slices.Equal(got, wantMenu) {
 		t.Fatalf("sort menu = %q, want %q", got, wantMenu)
 	}
+	if itemInfo, ok := tt.AccessByRole(ui.RoleMenuItem, msgs.SortModeActivity()); !ok || itemInfo.Bounds.W > 115 {
+		t.Fatalf("expected compact sort menu item width <= 115, got ok=%v bounds=%+v", ok, itemInfo.Bounds)
+	}
 
 	// Switch to "首次复制" (SortCreated).
 	if err := tt.ChooseMenuItem(msgs.SortModeCreated()); err != nil {
@@ -118,13 +121,13 @@ func TestSearchBarSortMenuAndUsageOrder(t *testing.T) {
 	// In NoFocusMode, opening the sort menu must not activate routed search,
 	// and Escape in routed keys closes the sort menu cleanly.
 	a.applyNoFocusMode(true)
-	a.stopKeyRouter = func() {}
+	a.noActivate.stopKeyRouter = func() {}
 	tt.Frame()
 	if err := tt.Click(msgs.SortButtonLabel(msgs.SortModeUsage())); err != nil {
 		t.Fatal(err)
 	}
-	if !a.sortMenu.open || a.routedSearchActive {
-		t.Fatalf("expected sortMenu open without routedSearchActive, open=%v routed=%v", a.sortMenu.open, a.routedSearchActive)
+	if !a.sortMenu.open || a.noActivate.routedSearch {
+		t.Fatalf("expected sortMenu open without routedSearch, open=%v routed=%v", a.sortMenu.open, a.noActivate.routedSearch)
 	}
 	a.applyRoutedKey(sys.RoutedKey{VK: vkEscape})
 	if a.sortMenu.open {

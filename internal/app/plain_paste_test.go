@@ -145,11 +145,11 @@ func TestGlobalPlainPasteHotkeyAndLatestItem(t *testing.T) {
 		t.Fatalf("expected selection ignored while settings page is open")
 	}
 	a.showSettings = false
-	a.multiSelectMode = true
+	a.multiSelect.active = true
 	if a.plainPasteUsesSelection(true) {
 		t.Fatalf("expected selection ignored in multi-select mode")
 	}
-	a.multiSelectMode = false
+	a.multiSelect.active = false
 
 	// Verify settings UI renders with Auto paste method and global plain paste recorder.
 	a.showSettings = true

@@ -72,9 +72,9 @@ func TestHideTrayIconToggleStartupAndReset(t *testing.T) {
 	if first.opts.ID != mainTrayID {
 		t.Fatalf("expected tray ID %q, got %q", mainTrayID, first.opts.ID)
 	}
-	if first.menuCount != 1 || first.onClick == nil || a.trayOpenItem == nil {
+	if first.menuCount != 1 || first.onClick == nil || a.tray.openItem == nil {
 		t.Fatalf("expected tray menu and click handler configured, menuCount=%d onClick=%v openItem=%v",
-			first.menuCount, first.onClick != nil, a.trayOpenItem != nil)
+			first.menuCount, first.onClick != nil, a.tray.openItem != nil)
 	}
 
 	// Idempotent sync while visible should not recreate tray.
@@ -96,9 +96,9 @@ func TestHideTrayIconToggleStartupAndReset(t *testing.T) {
 	if !a.settings.HideTrayIcon {
 		t.Fatalf("expected HideTrayIcon=true after enabling switch")
 	}
-	if a.tray != nil || a.trayOpenItem != nil || first.destroyed != 1 {
+	if a.tray.handle != nil || a.tray.openItem != nil || first.destroyed != 1 {
 		t.Fatalf("expected tray destroyed and references cleared, tray=%v openItem=%v destroyed=%d",
-			a.tray != nil, a.trayOpenItem != nil, first.destroyed)
+			a.tray.handle != nil, a.tray.openItem != nil, first.destroyed)
 	}
 	if loaded, err := st.LoadSettings(); err != nil || !loaded.HideTrayIcon {
 		t.Fatalf("expected persisted HideTrayIcon=true, err=%v cfg=%+v", err, loaded)
@@ -106,8 +106,8 @@ func TestHideTrayIconToggleStartupAndReset(t *testing.T) {
 
 	// Updating tray menu while hidden must be a safe no-op.
 	a.updateTrayMenu()
-	if a.trayOpenItem != nil {
-		t.Fatalf("expected trayOpenItem to remain nil while tray is hidden")
+	if a.tray.openItem != nil {
+		t.Fatalf("expected tray.openItem to remain nil while tray is hidden")
 	}
 
 	// 3. Toggle switch OFF in Settings -> recreates tray with same stable ID and persists.
@@ -117,8 +117,8 @@ func TestHideTrayIconToggleStartupAndReset(t *testing.T) {
 	if a.settings.HideTrayIcon {
 		t.Fatalf("expected HideTrayIcon=false after disabling switch")
 	}
-	if len(*created) != 2 || a.tray == nil || a.trayOpenItem == nil {
-		t.Fatalf("expected tray recreated, created=%d tray=%v openItem=%v", len(*created), a.tray != nil, a.trayOpenItem != nil)
+	if len(*created) != 2 || a.tray.handle == nil || a.tray.openItem == nil {
+		t.Fatalf("expected tray recreated, created=%d tray=%v openItem=%v", len(*created), a.tray.handle != nil, a.tray.openItem != nil)
 	}
 	second := (*created)[1]
 	if second.opts.ID != mainTrayID || second.menuCount != 1 || second.onClick == nil {
@@ -131,13 +131,13 @@ func TestHideTrayIconToggleStartupAndReset(t *testing.T) {
 	// 4. Hide tray again, then resetSettings() -> restores HideTrayIcon=false and recreates tray.
 	a.settings.HideTrayIcon = true
 	a.syncTray()
-	if a.tray != nil || second.destroyed != 1 {
-		t.Fatalf("expected second tray destroyed before reset, tray=%v destroyed=%d", a.tray != nil, second.destroyed)
+	if a.tray.handle != nil || second.destroyed != 1 {
+		t.Fatalf("expected second tray destroyed before reset, tray=%v destroyed=%d", a.tray.handle != nil, second.destroyed)
 	}
 	a.resetSettings()
-	if a.settings.HideTrayIcon || a.tray == nil || len(*created) != 3 {
+	if a.settings.HideTrayIcon || a.tray.handle == nil || len(*created) != 3 {
 		t.Fatalf("expected resetSettings to restore tray icon, hide=%v tray=%v created=%d",
-			a.settings.HideTrayIcon, a.tray != nil, len(*created))
+			a.settings.HideTrayIcon, a.tray.handle != nil, len(*created))
 	}
 }
 
@@ -148,9 +148,9 @@ func TestStartupWithHideTrayIconSkipsTrayCreation(t *testing.T) {
 	a.settings.HideTrayIcon = true
 	a.syncTray()
 
-	if len(*created) != 0 || a.tray != nil || a.trayOpenItem != nil {
+	if len(*created) != 0 || a.tray.handle != nil || a.tray.openItem != nil {
 		t.Fatalf("expected no tray created when HideTrayIcon=true on startup, created=%d tray=%v openItem=%v",
-			len(*created), a.tray != nil, a.trayOpenItem != nil)
+			len(*created), a.tray.handle != nil, a.tray.openItem != nil)
 	}
 }
 
@@ -162,9 +162,9 @@ func TestHideTrayIconIgnoredInDevMode(t *testing.T) {
 	a.settings.HideTrayIcon = true
 	a.syncTray()
 
-	if len(*created) != 1 || a.tray == nil || a.trayOpenItem == nil {
+	if len(*created) != 1 || a.tray.handle == nil || a.tray.openItem == nil {
 		t.Fatalf("expected tray created in dev mode even when HideTrayIcon=true, created=%d tray=%v openItem=%v",
-			len(*created), a.tray != nil, a.trayOpenItem != nil)
+			len(*created), a.tray.handle != nil, a.tray.openItem != nil)
 	}
 	tray := (*created)[0]
 
@@ -190,9 +190,9 @@ func TestHideTrayIconIgnoredInDevMode(t *testing.T) {
 	if loaded, err := st.LoadSettings(); err != nil || !loaded.HideTrayIcon {
 		t.Fatalf("expected HideTrayIcon=true persisted in dev mode, err=%v cfg=%+v", err, loaded)
 	}
-	if a.tray == nil || tray.destroyed != 0 || len(*created) != 1 {
+	if a.tray.handle == nil || tray.destroyed != 0 || len(*created) != 1 {
 		t.Fatalf("expected tray kept alive in dev mode, tray=%v destroyed=%d created=%d",
-			a.tray != nil, tray.destroyed, len(*created))
+			a.tray.handle != nil, tray.destroyed, len(*created))
 	}
 }
 
@@ -213,7 +213,7 @@ func TestEnsureTrayErrorSetsStatus(t *testing.T) {
 
 	_, a := newTestAppWithStore(t)
 	a.syncTray()
-	if a.tray != nil {
+	if a.tray.handle != nil {
 		t.Fatalf("expected nil tray on creation error")
 	}
 	if !strings.Contains(a.pendingToast, "shell tray unavailable") {
@@ -260,24 +260,24 @@ func TestTrayPauseClipboardWatch(t *testing.T) {
 	_, a := newTestAppWithStore(t)
 	a.syncTray()
 
-	if len(*created) != 1 || a.trayPauseItem == nil {
+	if len(*created) != 1 || a.tray.pauseItem == nil {
 		t.Fatalf("expected tray and pause menu item created")
 	}
-	if a.watchPaused || a.trayPauseItem.Checked || a.trayPauseItem.Type != mygo.MenuItemCheckbox {
-		t.Fatalf("expected initial unchecked checkbox menu item, paused=%v item=%+v", a.watchPaused, a.trayPauseItem)
+	if a.watchPaused || a.tray.pauseItem.Checked || a.tray.pauseItem.Type != mygo.MenuItemCheckbox {
+		t.Fatalf("expected initial unchecked checkbox menu item, paused=%v item=%+v", a.watchPaused, a.tray.pauseItem)
 	}
 
 	// Clicking pause item toggles watchPaused and refreshes tray menu.
-	a.trayPauseItem.Click(a.trayPauseItem, nil)
-	if !a.watchPaused || !a.trayPauseItem.Checked || (*created)[0].menuCount != 2 {
+	a.tray.pauseItem.Click(a.tray.pauseItem, nil)
+	if !a.watchPaused || !a.tray.pauseItem.Checked || (*created)[0].menuCount != 2 {
 		t.Fatalf("expected watchPaused=true and menu refreshed, paused=%v checked=%v menuCount=%d",
-			a.watchPaused, a.trayPauseItem.Checked, (*created)[0].menuCount)
+			a.watchPaused, a.tray.pauseItem.Checked, (*created)[0].menuCount)
 	}
 
 	// Clicking again resumes monitoring.
-	a.trayPauseItem.Click(a.trayPauseItem, nil)
-	if a.watchPaused || a.trayPauseItem.Checked || (*created)[0].menuCount != 3 {
+	a.tray.pauseItem.Click(a.tray.pauseItem, nil)
+	if a.watchPaused || a.tray.pauseItem.Checked || (*created)[0].menuCount != 3 {
 		t.Fatalf("expected watchPaused=false after second click, paused=%v checked=%v menuCount=%d",
-			a.watchPaused, a.trayPauseItem.Checked, (*created)[0].menuCount)
+			a.watchPaused, a.tray.pauseItem.Checked, (*created)[0].menuCount)
 	}
 }

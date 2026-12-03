@@ -10,6 +10,11 @@ import (
 
 type dockPosition uint8
 
+type edgeDockState struct {
+	pos  dockPosition
+	stop chan struct{}
+}
+
 const (
 	dockNone dockPosition = iota
 	dockTop
@@ -83,7 +88,7 @@ func isCursorInDockedSliver(dock dockPosition, cursor mygo.Point, win, workArea 
 }
 
 func (a *clipApp) isNearDockEdge() bool {
-	if a.edgeDock != dockNone {
+	if a.edgeDock.pos != dockNone {
 		return true
 	}
 	if a.panel == nil {
@@ -96,11 +101,11 @@ func (a *clipApp) isNearDockEdge() bool {
 }
 
 func (a *clipApp) undockWindow(restorePin bool) {
-	if a.edgeDock == dockNone {
+	if a.edgeDock.pos == dockNone {
 		return
 	}
-	dock := a.edgeDock
-	a.edgeDock = dockNone
+	dock := a.edgeDock.pos
+	a.edgeDock.pos = dockNone
 	if a.panel == nil {
 		return
 	}
@@ -121,11 +126,11 @@ func (a *clipApp) syncEdgeDocking() {
 		a.stopEdgeDocking()
 		return
 	}
-	if a.edgeDockStop != nil || a.panel == nil || !mygo.App.IsReady() {
+	if a.edgeDock.stop != nil || a.panel == nil || !mygo.App.IsReady() {
 		return
 	}
 	stop := make(chan struct{})
-	a.edgeDockStop = stop
+	a.edgeDock.stop = stop
 	go func() {
 		ticker := time.NewTicker(edgeDockPollInterval)
 		defer ticker.Stop()
@@ -144,9 +149,9 @@ func (a *clipApp) syncEdgeDocking() {
 }
 
 func (a *clipApp) stopEdgeDocking() {
-	if a.edgeDockStop != nil {
-		close(a.edgeDockStop)
-		a.edgeDockStop = nil
+	if a.edgeDock.stop != nil {
+		close(a.edgeDock.stop)
+		a.edgeDock.stop = nil
 	}
 }
 
@@ -163,8 +168,8 @@ func (a *clipApp) checkEdgeDocking() {
 	workArea := d.WorkArea
 	cursor := mygo.Screen.CursorScreenPoint()
 
-	if a.edgeDock != dockNone {
-		if isCursorInDockedSliver(a.edgeDock, cursor, win, workArea, edgeDockHoverSliver) {
+	if a.edgeDock.pos != dockNone {
+		if isCursorInDockedSliver(a.edgeDock.pos, cursor, win, workArea, edgeDockHoverSliver) {
 			a.undockWindow(true)
 		}
 		return
@@ -186,5 +191,5 @@ func (a *clipApp) checkEdgeDocking() {
 	}
 	dx, dy := dockedWindowPosition(dock, win, workArea, edgeDockHideSize)
 	a.panel.SetPosition(dx, dy)
-	a.edgeDock = dock
+	a.edgeDock.pos = dock
 }

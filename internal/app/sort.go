@@ -68,7 +68,7 @@ func (a *clipApp) sortPopoverPanelStyle(c *ui.Context, t *ui.Theme, maxW float32
 	bg := a.floatingSurface(c, t)
 	sa := shadowAlpha(t, 0.14, 0.36)
 	return func(panel ui.Element) {
-		panel.MinWidth(144).MaxWidth(maxW).
+		panel.MinWidth(96).MaxWidth(maxW).
 			Padding(4).Radius(a.themeMetrics().RadiusGroup).
 			Background(bg).Border(1, t.Border).
 			NoShadow().Shadow(0, 6, 18, 0, ui.RGBA(0, 0, 0, sa)).
@@ -86,16 +86,16 @@ func styleSortMenuItem(it *ui.MenuItem, title string, selected bool, t *ui.Theme
 				fg = t.Accent
 			}
 		}
-		ui.Row(mc.Context).FillWidth().AlignItems(ui.Center).Gap(14).Children(func() {
+		ui.Row(mc.Context).FillWidth().AlignItems(ui.Center).Gap(10).Children(func() {
 			ui.Text(mc.Context, title).
 				Grow(1).
 				FontSize(fileMenuTitleFontSize).
 				FontWeight(weight).
 				TextColor(fg).
 				SingleLine()
-			ui.Box(mc.Context).Size(13, 13).Center().Shrink(0).Children(func() {
+			ui.Box(mc.Context).Size(12, 12).Center().Shrink(0).Children(func() {
 				if selected {
-					ui.Icon(mc.Context, iconCheck).FontSize(13).TextColor(fg)
+					ui.Icon(mc.Context, iconCheck).FontSize(12).TextColor(fg)
 				}
 			})
 		})

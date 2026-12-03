@@ -5,7 +5,6 @@ import (
 	"os"
 	"runtime/debug"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -37,9 +36,6 @@ type clipApp struct {
 	store             *store.Store
 	settings          store.Settings
 	panel             *mygo.Window
-	tray              trayHandle
-	trayOpenItem      *mygo.MenuItem
-	trayPauseItem     *mygo.MenuItem
 	watchPaused       bool
 	shortcut            string
 	globalPlainShortcut string
@@ -57,13 +53,9 @@ type clipApp struct {
 	settingsScroll    ui.ScrollState
 	searchHandle      ui.Handle
 	tags              tagState
-	loadedRevision    uint64
-	loadedTagRevision uint64
-	loadedQuery       string
-	loadedKind        store.ClipKind
-	loadedLimit       int
-	loadedSortMode    store.SortMode
+	loaded            loadedHistoryState
 	sortMenu          sortMenuState
+	tray              trayState
 
 	thumbs               *bitmapCache
 	appIcons             *bitmapCache
@@ -73,33 +65,25 @@ type clipApp struct {
 	extEdit              externalEditState
 	cardMenu             cardMenuState
 
-	ignoreHash         string
-	ignoreUntil        time.Time
-	ignoreClipSeq      uint32
-	winPinned          bool
-	panelNoActivate    bool
-	routedSearchActive bool
-	routedCaretPending bool
-	stopOutsideWatch   func()
-	stopKeyRouter      func()
-	edgeDock           dockPosition
-	edgeDockStop       chan struct{}
-	lastShowAt         time.Time
-	lastOutsideHide    time.Time
+	ignoreHash            string
+	ignoreUntil           time.Time
+	ignoreClipSeq         uint32
+	winPinned             bool
+	noActivate            noActivateState
+	edgeDock              edgeDockState
+	lastShowAt            time.Time
+	lastOutsideHide       time.Time
 	pickingApp            bool
 	draggingOut           bool
 	elevatedAutoStartBusy bool
 	restartingAdmin       bool
-	quitting           bool
-	resizeTimer        *time.Timer
-	searchTimer        *time.Timer
-	persistTimer       *time.Timer
-	persistPending     bool
-	heapReleaseTimer   *time.Timer
-	heapReleaseGen     uint64
-	idleUnloadTimer    *time.Timer
-	idleUnloadGen      uint64
-	updater            updaterState
+	quitting              bool
+	resizeTimer           *time.Timer
+	searchTimer           *time.Timer
+	persistTimer          *time.Timer
+	persistPending        bool
+	memTrim               memTrimState
+	updater               updaterState
 
 	showSettings      bool
 	confirm           confirmDialogState
@@ -118,17 +102,21 @@ type clipApp struct {
 	copyRulesUI       copyRulesUIState
 	hotkeyRec         hotkeyRecorderState
 	queue             pasteQueueState
-	multiSelectMode   bool
-	multiSelected     []int64
+	multiSelect       multiSelectState
 	pendingToast      string
-	memTrimming       atomic.Bool
-	saveMu            sync.Mutex
-	saveQueue         []func() (int64, error)
-	saveRunning       bool
+	saveQueue         saveQueueState
 	backup            backupDialogState
 	textEditor        textEditorState
 	widePreview       widePreviewState
 	stickers          stickerManagerState
+}
+
+type memTrimState struct {
+	heapTimer *time.Timer
+	heapGen   uint64
+	idleTimer *time.Timer
+	idleGen   uint64
+	trimming  atomic.Bool
 }
 
 func newClipApp(st *store.Store, iconPNG []byte) *clipApp {
@@ -146,8 +134,8 @@ func newClipApp(st *store.Store, iconPNG []byte) *clipApp {
 		atTop:             true,
 		controlsCollapsed: !cfg.PinSearchBox,
 		winPinned:         !cfg.AutoHideOnBlur,
-		panelNoActivate: cfg.NoFocusMode,
-		thumbs:          newBitmapCacheWithBudget(1, maxThumbCacheBytes),
+		noActivate:        noActivateState{active: cfg.NoFocusMode},
+		thumbs:            newBitmapCacheWithBudget(1, maxThumbCacheBytes),
 		appIcons:        newBitmapCacheWithBudget(2, maxAppIconCacheBytes),
 	}
 	return a
@@ -196,16 +184,16 @@ func (a *clipApp) applyAutoHide(autoHide bool) {
 	a.settings.AutoHideOnBlur = autoHide
 	a.winPinned = !autoHide
 	if a.panel != nil && mygo.App.IsReady() {
-		a.panel.SetAlwaysOnTop(a.winPinned || a.panelNoActivate)
+		a.panel.SetAlwaysOnTop(a.winPinned || a.noActivate.active)
 	}
 	a.syncOutsideClickWatch()
 }
 
 func (a *clipApp) stopHeapReleaseTimer() {
-	a.heapReleaseGen++
-	if a.heapReleaseTimer != nil {
-		a.heapReleaseTimer.Stop()
-		a.heapReleaseTimer = nil
+	a.memTrim.heapGen++
+	if a.memTrim.heapTimer != nil {
+		a.memTrim.heapTimer.Stop()
+		a.memTrim.heapTimer = nil
 	}
 }
 
@@ -215,8 +203,8 @@ func (a *clipApp) scheduleHeapRelease() {
 		return
 	}
 	panel := a.panel
-	gen := a.heapReleaseGen
-	a.heapReleaseTimer = time.AfterFunc(heapReleaseDelay, func() {
+	gen := a.memTrim.heapGen
+	a.memTrim.heapTimer = time.AfterFunc(heapReleaseDelay, func() {
 		panel.Update(func() {
 			a.releaseHiddenHeapForGen(gen)
 		})
@@ -224,7 +212,7 @@ func (a *clipApp) scheduleHeapRelease() {
 }
 
 func (a *clipApp) releaseHiddenHeapForGen(gen uint64) {
-	if gen != a.heapReleaseGen {
+	if gen != a.memTrim.heapGen {
 		return
 	}
 	a.releaseHiddenHeap()
@@ -239,11 +227,11 @@ func (a *clipApp) releaseHiddenHeap() {
 	if a.quitting || (a.panel != nil && a.panel.IsVisible()) {
 		return
 	}
-	if a.memTrimming.CompareAndSwap(false, true) {
+	if a.memTrim.trimming.CompareAndSwap(false, true) {
 		st := a.store
 		panel := a.panel
 		go func() {
-			defer a.memTrimming.Store(false)
+			defer a.memTrim.trimming.Store(false)
 			debug.FreeOSMemory()
 			if sys.WorkingSetBytes() <= sys.MemoryTrimThresholdBytes {
 				return
@@ -286,9 +274,9 @@ func (a *clipApp) clearHiddenWarmCaches() {
 // set trimming only runs if total working set still exceeds the 128 MB active
 // threshold so foreground/warm pages are not paged out unnecessarily.
 func (a *clipApp) releaseImagePasteMemory() {
-	if a.memTrimming.CompareAndSwap(false, true) {
+	if a.memTrim.trimming.CompareAndSwap(false, true) {
 		go func() {
-			defer a.memTrimming.Store(false)
+			defer a.memTrim.trimming.Store(false)
 			debug.FreeOSMemory()
 			sys.TrimMemory()
 		}()
@@ -296,10 +284,10 @@ func (a *clipApp) releaseImagePasteMemory() {
 }
 
 func (a *clipApp) stopIdleUnloadTimer() {
-	a.idleUnloadGen++
-	if a.idleUnloadTimer != nil {
-		a.idleUnloadTimer.Stop()
-		a.idleUnloadTimer = nil
+	a.memTrim.idleGen++
+	if a.memTrim.idleTimer != nil {
+		a.memTrim.idleTimer.Stop()
+		a.memTrim.idleTimer = nil
 	}
 }
 
@@ -309,8 +297,8 @@ func (a *clipApp) scheduleIdleUnload() {
 		return
 	}
 	panel := a.panel
-	gen := a.idleUnloadGen
-	a.idleUnloadTimer = time.AfterFunc(idleUnloadDelay, func() {
+	gen := a.memTrim.idleGen
+	a.memTrim.idleTimer = time.AfterFunc(idleUnloadDelay, func() {
 		panel.Update(func() {
 			a.unloadHiddenIdleStateForGen(gen)
 		})
@@ -318,7 +306,7 @@ func (a *clipApp) scheduleIdleUnload() {
 }
 
 func (a *clipApp) unloadHiddenIdleStateForGen(gen uint64) {
-	if gen != a.idleUnloadGen {
+	if gen != a.memTrim.idleGen {
 		return
 	}
 	a.unloadHiddenIdleState()
@@ -345,14 +333,14 @@ func (a *clipApp) unloadHiddenIdleState() {
 	a.searchHits = nil
 	a.items = nil
 	a.selected = -1
-	a.loadedRevision = 0
+	a.loaded.revision = 0
 	a.cardMenu.clearStatCache()
 	a.cardMenu.fileOpen = nil
 
-	if a.memTrimming.CompareAndSwap(false, true) {
+	if a.memTrim.trimming.CompareAndSwap(false, true) {
 		st := a.store
 		go func() {
-			defer a.memTrimming.Store(false)
+			defer a.memTrim.trimming.Store(false)
 			if st != nil {
 				st.ShrinkMemory()
 			}

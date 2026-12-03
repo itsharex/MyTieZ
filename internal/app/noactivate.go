@@ -8,19 +8,27 @@ import (
 	"github.com/egoist/mygo"
 )
 
+type noActivateState struct {
+	active           bool
+	routedSearch     bool
+	routedCaret      bool
+	stopOutsideWatch func()
+	stopKeyRouter    func()
+}
+
 func (a *clipApp) applyNoFocusMode(on bool) {
 	a.settings.NoFocusMode = on
 	a.setPanelNoActivate(on)
 	if a.panel != nil && mygo.App.IsReady() {
-		a.panel.SetAlwaysOnTop(a.winPinned || a.panelNoActivate)
+		a.panel.SetAlwaysOnTop(a.winPinned || a.noActivate.active)
 	}
 	a.syncOutsideClickWatch()
 }
 
 func (a *clipApp) setPanelNoActivate(on bool) {
-	a.panelNoActivate = on
+	a.noActivate.active = on
 	if !on {
-		a.routedSearchActive = false
+		a.noActivate.routedSearch = false
 	}
 	if a.panel != nil && mygo.App.IsReady() {
 		sys.SetWindowNoActivate(a.panel.NativeHandle(), on)
@@ -31,12 +39,12 @@ func (a *clipApp) setPanelNoActivate(on bool) {
 
 func (a *clipApp) syncOutsideClickWatch() {
 	shouldWatch := a.panel != nil && mygo.App.IsReady() && a.panel.IsVisible() &&
-		a.settings.NoFocusMode && a.panelNoActivate && !a.winPinned && !a.pickingApp && !a.draggingOut
+		a.settings.NoFocusMode && a.noActivate.active && !a.winPinned && !a.pickingApp && !a.draggingOut
 	if !shouldWatch {
 		a.stopOutsideClickWatch()
 		return
 	}
-	if a.stopOutsideWatch != nil {
+	if a.noActivate.stopOutsideWatch != nil {
 		return
 	}
 	hwnd := a.panel.NativeHandle()
@@ -51,7 +59,7 @@ func (a *clipApp) syncOutsideClickWatch() {
 			if a.panel == nil || !a.panel.IsVisible() {
 				return
 			}
-			if !a.settings.NoFocusMode || !a.panelNoActivate || a.winPinned || a.pickingApp || a.draggingOut {
+			if !a.settings.NoFocusMode || !a.noActivate.active || a.winPinned || a.pickingApp || a.draggingOut {
 				return
 			}
 			a.lastOutsideHide = time.Now()
@@ -59,20 +67,20 @@ func (a *clipApp) syncOutsideClickWatch() {
 		})
 	})
 	if ok {
-		a.stopOutsideWatch = stop
+		a.noActivate.stopOutsideWatch = stop
 	}
 }
 
 func (a *clipApp) stopOutsideClickWatch() {
-	if a.stopOutsideWatch != nil {
-		stop := a.stopOutsideWatch
-		a.stopOutsideWatch = nil
+	if a.noActivate.stopOutsideWatch != nil {
+		stop := a.noActivate.stopOutsideWatch
+		a.noActivate.stopOutsideWatch = nil
 		stop()
 	}
 }
 
 func (a *clipApp) activatePanelForInput() {
-	if !a.panelNoActivate {
+	if !a.noActivate.active {
 		return
 	}
 	a.setPanelNoActivate(false)

@@ -81,7 +81,7 @@ func TestMultiSelectQueueCopyAndDelete(t *testing.T) {
 	a.enterMultiSelectWith(itB.ID)
 	a.toggleMultiSelectItem(itA.ID)
 	if a.multiSelectPositionOf(itB.ID) != 1 || a.multiSelectPositionOf(itA.ID) != 2 {
-		t.Fatalf("expected order B=1, A=2, got %v", a.multiSelected)
+		t.Fatalf("expected order B=1, A=2, got %v", a.multiSelect.items)
 	}
 
 	// Render multi-select view and floating action bar without panic.
@@ -90,7 +90,7 @@ func TestMultiSelectQueueCopyAndDelete(t *testing.T) {
 
 	// Merge & copy preserves selection order.
 	a.copyMultiSelected()
-	if a.multiSelectMode {
+	if a.multiSelect.active {
 		t.Fatalf("expected copyMultiSelected to exit multi-select mode")
 	}
 	if len(*writes) != 1 || (*writes)[0].item.Text != "beta\nalpha" {
@@ -100,8 +100,8 @@ func TestMultiSelectQueueCopyAndDelete(t *testing.T) {
 	// Start manual sequential paste queue with C -> A.
 	a.enterMultiSelectWith(itC.ID)
 	a.toggleMultiSelectItem(itA.ID)
-	a.startManualPasteQueue(a.multiSelected)
-	if a.multiSelectMode {
+	a.startManualPasteQueue(a.multiSelect.items)
+	if a.multiSelect.active {
 		t.Fatalf("expected startManualPasteQueue to exit multi-select mode")
 	}
 	if len(a.queue.items) != 2 || a.queue.items[0] != itC.ID || a.queue.items[1] != itA.ID {

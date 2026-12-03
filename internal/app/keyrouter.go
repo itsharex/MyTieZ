@@ -21,7 +21,7 @@ const (
 
 func (a *clipApp) shouldRouteKeys() bool {
 	return a.panel != nil && mygo.App.IsReady() && a.panel.IsVisible() &&
-		a.settings.NoFocusMode && a.panelNoActivate && !a.showSettings &&
+		a.settings.NoFocusMode && a.noActivate.active && !a.showSettings &&
 		a.tags.editingID == 0 && !a.hotkeyRec.recording && !a.hasBlockingModal() && !a.pickingApp && !a.draggingOut
 }
 
@@ -30,7 +30,7 @@ func (a *clipApp) syncKeyRouter() {
 		a.stopKeyRouting()
 		return
 	}
-	if a.stopKeyRouter != nil {
+	if a.noActivate.stopKeyRouter != nil {
 		return
 	}
 	if !sys.CanRouteForeground() {
@@ -45,30 +45,30 @@ func (a *clipApp) syncKeyRouter() {
 		})
 	})
 	if ok {
-		a.stopKeyRouter = stop
+		a.noActivate.stopKeyRouter = stop
 	}
 }
 
 func (a *clipApp) stopKeyRouting() {
-	a.routedSearchActive = false
-	a.routedCaretPending = false
-	if a.stopKeyRouter != nil {
-		stop := a.stopKeyRouter
-		a.stopKeyRouter = nil
+	a.noActivate.routedSearch = false
+	a.noActivate.routedCaret = false
+	if a.noActivate.stopKeyRouter != nil {
+		stop := a.noActivate.stopKeyRouter
+		a.noActivate.stopKeyRouter = nil
 		stop()
 	}
 }
 
 func (a *clipApp) onSearchBoxPointerDown() {
-	if !a.panelNoActivate {
+	if !a.noActivate.active {
 		return
 	}
-	if a.stopKeyRouter == nil {
+	if a.noActivate.stopKeyRouter == nil {
 		a.syncKeyRouter()
 	}
-	if a.stopKeyRouter != nil {
-		a.routedSearchActive = true
-		a.routedCaretPending = true
+	if a.noActivate.stopKeyRouter != nil {
+		a.noActivate.routedSearch = true
+		a.noActivate.routedCaret = true
 		return
 	}
 	// 前景窗口为更高权限进程（UIPI）或钩子不可用时，回退为激活窗口以接收输入
@@ -114,8 +114,8 @@ func (a *clipApp) applyRoutedKey(ev sys.RoutedKey) {
 		case vkBack:
 			if a.query != "" {
 				a.query = ""
-				a.routedSearchActive = true
-				a.routedCaretPending = true
+				a.noActivate.routedSearch = true
+				a.noActivate.routedCaret = true
 				a.scheduleSearchReload()
 			}
 		}
@@ -124,11 +124,11 @@ func (a *clipApp) applyRoutedKey(ev sys.RoutedKey) {
 
 	switch ev.VK {
 	case vkEscape:
-		if a.multiSelectMode {
+		if a.multiSelect.active {
 			a.exitMultiSelect()
 		} else if a.query != "" {
 			a.clearSearch(nil)
-			a.routedSearchActive = false
+			a.noActivate.routedSearch = false
 		} else if a.selected >= 0 {
 			a.selected = -1
 		} else {
@@ -150,13 +150,13 @@ func (a *clipApp) applyRoutedKey(ev sys.RoutedKey) {
 			_, size := utf8.DecodeLastRuneInString(a.query)
 			if size > 0 {
 				a.query = a.query[:len(a.query)-size]
-				a.routedSearchActive = true
-				a.routedCaretPending = true
+				a.noActivate.routedSearch = true
+				a.noActivate.routedCaret = true
 				a.scheduleSearchReload()
 			}
 		}
 	case vkTab:
-		a.routedSearchActive = !a.routedSearchActive
+		a.noActivate.routedSearch = !a.noActivate.routedSearch
 	default:
 		if ev.Text != "" {
 			a.appendRoutedSearchText(ev.Text)
@@ -168,8 +168,8 @@ func (a *clipApp) appendRoutedSearchText(text string) {
 	if text == "" {
 		return
 	}
-	a.routedSearchActive = true
-	a.routedCaretPending = true
+	a.noActivate.routedSearch = true
+	a.noActivate.routedCaret = true
 	a.controlsCollapsed = false
 	a.query += text
 	a.scheduleSearchReload()

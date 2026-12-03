@@ -424,29 +424,29 @@ func TestFileOpenAndHidePanel(t *testing.T) {
 
 	// Single existing file: open + hidePanel.
 	a := newTestAppWithFiles(t, []string{existing})
-	a.routedSearchActive = true
+	a.noActivate.routedSearch = true
 	tt := ui.NewTester(a.view, panelWidth, panelHeight)
 	if err := tt.Click(locales.In("zh-Hans").CardActionOpen()); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(*opened, []string{existing}) || len(*shown) != 0 || a.routedSearchActive {
-		t.Fatalf("expected single file opened & panel hidden, opened=%q shown=%q active=%v", *opened, *shown, a.routedSearchActive)
+	if !slices.Equal(*opened, []string{existing}) || len(*shown) != 0 || a.noActivate.routedSearch {
+		t.Fatalf("expected single file opened & panel hidden, opened=%q shown=%q active=%v", *opened, *shown, a.noActivate.routedSearch)
 	}
 
 	// Missing file: toast shown, panel stays open.
 	a2 := newTestAppWithFiles(t, []string{missing})
-	a2.routedSearchActive = true
+	a2.noActivate.routedSearch = true
 	a2.openItem(a2.items[0])
-	if len(*opened) != 1 || a2.pendingToast != locales.StatusFileMissing() || !a2.routedSearchActive {
-		t.Fatalf("expected missing file toast without hiding panel, toast=%q active=%v", a2.pendingToast, a2.routedSearchActive)
+	if len(*opened) != 1 || a2.pendingToast != locales.StatusFileMissing() || !a2.noActivate.routedSearch {
+		t.Fatalf("expected missing file toast without hiding panel, toast=%q active=%v", a2.pendingToast, a2.noActivate.routedSearch)
 	}
 
 	// Multi-file fallback: reveals first existing file & hides panel without opening all.
 	a3 := newTestAppWithFiles(t, []string{missing, first, second})
-	a3.routedSearchActive = true
+	a3.noActivate.routedSearch = true
 	a3.openItem(a3.items[0])
-	if len(*opened) != 1 || !slices.Equal(*shown, []string{first}) || a3.routedSearchActive {
-		t.Fatalf("expected multi-file reveal %q & panel hidden, opened=%q shown=%q active=%v", first, *opened, *shown, a3.routedSearchActive)
+	if len(*opened) != 1 || !slices.Equal(*shown, []string{first}) || a3.noActivate.routedSearch {
+		t.Fatalf("expected multi-file reveal %q & panel hidden, opened=%q shown=%q active=%v", first, *opened, *shown, a3.noActivate.routedSearch)
 	}
 }
 

@@ -641,8 +641,8 @@ func TestNoFocusModeAndRoutedSearch(t *testing.T) {
 	if err := tt.Click("切换不抢焦点 (实验性)"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.settings.NoFocusMode || !a.panelNoActivate {
-		t.Fatalf("expected NoFocusMode and panelNoActivate true")
+	if !a.settings.NoFocusMode || !a.noActivate.active {
+		t.Fatalf("expected NoFocusMode and noActivate.active true")
 	}
 	if err := tt.Click("返回"); err != nil {
 		t.Fatal(err)
@@ -650,9 +650,9 @@ func TestNoFocusModeAndRoutedSearch(t *testing.T) {
 	tt.Advance(250 * time.Millisecond)
 
 	// 2. 键盘路由激活时点击搜索框与拼音输入全程保持 no-activate
-	a.stopKeyRouter = func() {}
+	a.noActivate.stopKeyRouter = func() {}
 	a.onSearchBoxPointerDown()
-	if !a.panelNoActivate || !a.routedSearchActive {
+	if !a.noActivate.active || !a.noActivate.routedSearch {
 		t.Fatalf("expected routed search without activating panel")
 	}
 	a.applyRoutedKey(sys.RoutedKey{VK: 'W', Text: "w"})
@@ -669,20 +669,20 @@ func TestNoFocusModeAndRoutedSearch(t *testing.T) {
 		t.Fatalf("expected selected=0 after vkDown, got %d", a.selected)
 	}
 	a.applyRoutedKey(sys.RoutedKey{VK: vkEscape})
-	if a.query != "" || a.routedSearchActive || !a.panelNoActivate {
+	if a.query != "" || a.noActivate.routedSearch || !a.noActivate.active {
 		t.Fatalf("expected query cleared and no-focus preserved")
 	}
 
 	// 3. 无键盘路由时点击搜索框或打开标签编辑应回退为激活窗口
 	a.stopKeyRouting()
 	a.onSearchBoxPointerDown()
-	if a.panelNoActivate {
+	if a.noActivate.active {
 		t.Fatal("expected fallback to activatePanelForInput when key router is inactive")
 	}
 	a.setPanelNoActivate(true)
 	a.toggleTagEditor(a.items[0].ID)
-	if a.panelNoActivate {
-		t.Fatal("expected opening tag editor to clear panelNoActivate")
+	if a.noActivate.active {
+		t.Fatal("expected opening tag editor to clear noActivate.active")
 	}
 }
 

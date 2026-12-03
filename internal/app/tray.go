@@ -30,8 +30,8 @@ func (a *clipApp) applyWinVOverride() {
 			a.setStatus(locales.SettingsOverrideWinVErr())
 			return
 		}
-		if a.trayOpenItem != nil {
-			a.trayOpenItem.SetAccelerator("Win+V")
+		if a.tray.openItem != nil {
+			a.tray.openItem.SetAccelerator("Win+V")
 		}
 		a.syncGlobalPlainPasteHotkey()
 		a.syncSequentialPasteHotkey()
@@ -59,8 +59,8 @@ func (a *clipApp) registerFallbackHotkey() {
 		}
 		a.shortcut = s
 		a.settings.Hotkey = s
-		if a.trayOpenItem != nil {
-			a.trayOpenItem.SetAccelerator(s)
+		if a.tray.openItem != nil {
+			a.tray.openItem.SetAccelerator(s)
 		}
 		return
 	}
@@ -88,8 +88,8 @@ func (a *clipApp) switchHotkey(newKey string) error {
 		return err
 	}
 	a.shortcut = newKey
-	if a.trayOpenItem != nil {
-		a.trayOpenItem.SetAccelerator(newKey)
+	if a.tray.openItem != nil {
+		a.tray.openItem.SetAccelerator(newKey)
 	}
 	return nil
 }
@@ -100,6 +100,12 @@ type trayHandle interface {
 	SetMenu(*mygo.Menu)
 	OnClick(func()) func()
 	Destroy()
+}
+
+type trayState struct {
+	handle    trayHandle
+	openItem  *mygo.MenuItem
+	pauseItem *mygo.MenuItem
 }
 
 var (
@@ -179,7 +185,7 @@ func (a *clipApp) syncTray() {
 }
 
 func (a *clipApp) ensureTray() {
-	if a.tray != nil || !appIsReadyFn() {
+	if a.tray.handle != nil || !appIsReadyFn() {
 		return
 	}
 	tray, err := newTrayFn(mygo.TrayOptions{
@@ -192,9 +198,9 @@ func (a *clipApp) ensureTray() {
 		a.setStatus(locales.SettingsTrayCreateErr(err.Error()))
 		return
 	}
-	a.tray = tray
+	a.tray.handle = tray
 	a.updateTrayMenu()
-	a.tray.OnClick(func() {
+	a.tray.handle.OnClick(func() {
 		if time.Since(a.lastOutsideHide) < 300*time.Millisecond {
 			return
 		}
@@ -203,12 +209,12 @@ func (a *clipApp) ensureTray() {
 }
 
 func (a *clipApp) destroyTray() {
-	if a.tray != nil {
-		a.tray.Destroy()
-		a.tray = nil
+	if a.tray.handle != nil {
+		a.tray.handle.Destroy()
+		a.tray.handle = nil
 	}
-	a.trayOpenItem = nil
-	a.trayPauseItem = nil
+	a.tray.openItem = nil
+	a.tray.pauseItem = nil
 }
 
 func (a *clipApp) toggleClipboardWatch() {
@@ -217,29 +223,29 @@ func (a *clipApp) toggleClipboardWatch() {
 }
 
 func (a *clipApp) updateTrayMenu() {
-	if a.tray == nil {
+	if a.tray.handle == nil {
 		return
 	}
 	accel := a.shortcut
 	if a.settings.OverrideWinV {
 		accel = "Win+V"
 	}
-	a.trayOpenItem = &mygo.MenuItem{
+	a.tray.openItem = &mygo.MenuItem{
 		Label:       locales.TrayOpen(),
 		Accelerator: accel,
 		Click:       func(*mygo.MenuItem, *mygo.Window) { a.showPanel() },
 	}
-	a.trayPauseItem = &mygo.MenuItem{
+	a.tray.pauseItem = &mygo.MenuItem{
 		Label:   locales.TrayPauseWatch(),
 		Type:    mygo.MenuItemCheckbox,
 		Checked: a.watchPaused,
 		Click:   func(*mygo.MenuItem, *mygo.Window) { a.toggleClipboardWatch() },
 	}
 	menu := mygo.NewMenu([]*mygo.MenuItem{
-		a.trayOpenItem,
-		a.trayPauseItem,
+		a.tray.openItem,
+		a.tray.pauseItem,
 		mygo.Separator(),
 		{Role: mygo.RoleQuit, Label: locales.TrayQuit()},
 	})
-	a.tray.SetMenu(menu)
+	a.tray.handle.SetMenu(menu)
 }

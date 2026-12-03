@@ -20,6 +20,11 @@ type pasteQueueState struct {
 	lastWasPaste bool
 }
 
+type multiSelectState struct {
+	active bool
+	items  []int64
+}
+
 func (a *clipApp) shouldRegisterSequentialHotkey() bool {
 	return strings.TrimSpace(a.settings.SequentialPasteHotkey) != "" &&
 		(a.settings.SequentialPasteEnabled || len(a.queue.items) > 0)
@@ -147,46 +152,46 @@ func (a *clipApp) queuePositionOf(id int64) int {
 }
 
 func (a *clipApp) toggleMultiSelectMode() {
-	if a.multiSelectMode {
+	if a.multiSelect.active {
 		a.exitMultiSelect()
 		return
 	}
 	a.closeFileMenus()
 	a.tags.closeEditor()
-	a.multiSelectMode = true
-	a.multiSelected = nil
+	a.multiSelect.active = true
+	a.multiSelect.items = nil
 }
 
 func (a *clipApp) enterMultiSelectWith(id int64) {
 	a.closeFileMenus()
 	a.tags.closeEditor()
-	a.multiSelectMode = true
-	if id != 0 && !slices.Contains(a.multiSelected, id) {
-		a.multiSelected = append(a.multiSelected, id)
+	a.multiSelect.active = true
+	if id != 0 && !slices.Contains(a.multiSelect.items, id) {
+		a.multiSelect.items = append(a.multiSelect.items, id)
 	}
 }
 
 func (a *clipApp) exitMultiSelect() {
-	a.multiSelectMode = false
-	a.multiSelected = nil
+	a.multiSelect.active = false
+	a.multiSelect.items = nil
 }
 
 func (a *clipApp) toggleMultiSelectItem(id int64) {
 	if id == 0 {
 		return
 	}
-	if idx := slices.Index(a.multiSelected, id); idx >= 0 {
-		a.multiSelected = slices.Delete(a.multiSelected, idx, idx+1)
+	if idx := slices.Index(a.multiSelect.items, id); idx >= 0 {
+		a.multiSelect.items = slices.Delete(a.multiSelect.items, idx, idx+1)
 		return
 	}
-	a.multiSelected = append(a.multiSelected, id)
+	a.multiSelect.items = append(a.multiSelect.items, id)
 }
 
 func (a *clipApp) multiSelectPositionOf(id int64) int {
-	if id == 0 || len(a.multiSelected) == 0 {
+	if id == 0 || len(a.multiSelect.items) == 0 {
 		return 0
 	}
-	if idx := slices.Index(a.multiSelected, id); idx >= 0 {
+	if idx := slices.Index(a.multiSelect.items, id); idx >= 0 {
 		return idx + 1
 	}
 	return 0
@@ -200,8 +205,8 @@ func (a *clipApp) removeIDFromQueueAndSelection(id int64) {
 			a.syncSequentialPasteHotkey()
 		}
 	}
-	if idx := slices.Index(a.multiSelected, id); idx >= 0 {
-		a.multiSelected = slices.Delete(a.multiSelected, idx, idx+1)
+	if idx := slices.Index(a.multiSelect.items, id); idx >= 0 {
+		a.multiSelect.items = slices.Delete(a.multiSelect.items, idx, idx+1)
 	}
 }
 
@@ -228,7 +233,7 @@ func (a *clipApp) pruneDeletedQueueItems() {
 }
 
 func (a *clipApp) copyMultiSelected() {
-	if len(a.multiSelected) == 0 || a.store == nil {
+	if len(a.multiSelect.items) == 0 || a.store == nil {
 		return
 	}
 	var texts []string
@@ -236,7 +241,7 @@ func (a *clipApp) copyMultiSelected() {
 	var fileItemCount int
 	var singleImage *store.ClipItem
 	var totalItems int
-	for _, id := range a.multiSelected {
+	for _, id := range a.multiSelect.items {
 		it, err := a.store.GetByID(id)
 		if err != nil {
 			continue
@@ -306,10 +311,10 @@ func (a *clipApp) copyMultiSelected() {
 }
 
 func (a *clipApp) deleteMultiSelected() {
-	if len(a.multiSelected) == 0 || a.store == nil {
+	if len(a.multiSelect.items) == 0 || a.store == nil {
 		return
 	}
-	ids := slices.Clone(a.multiSelected)
+	ids := slices.Clone(a.multiSelect.items)
 	a.closeFileMenus()
 	for _, id := range ids {
 		if err := a.store.Delete(id); err != nil {
@@ -324,7 +329,7 @@ func (a *clipApp) deleteMultiSelected() {
 }
 
 func (a *clipApp) hasFloatingBottomBar() bool {
-	return a.multiSelectMode || len(a.queue.items) > 0
+	return a.multiSelect.active || len(a.queue.items) > 0
 }
 
 func (a *clipApp) renderFloatingQueueOrMultiBar(c *ui.Context, t *ui.Theme) {
@@ -343,15 +348,15 @@ func (a *clipApp) renderFloatingQueueOrMultiBar(c *ui.Context, t *ui.Theme) {
 				Radius(20).Background(a.floatingSurface(c, t)).Border(1, t.Border).
 				Shadow(0, 6, 18, 0, ui.RGBA(0, 0, 0, sa))
 
-			if a.multiSelectMode {
-				count := len(a.multiSelected)
+			if a.multiSelect.active {
+				count := len(a.multiSelect.items)
 				bar.Children(func() {
 					ui.Text(c, msgs.MultiSelectCount(count)).FontSize(12.5).FontWeight(600).
 						TextColor(t.Text).Padding(0, 4).SingleLine()
 
 					if count > 0 {
 						a.renderFloatingBarActionBtn(c, "start-queue", iconPlay, msgs.MultiSelectStartQueue(), true, false, func() {
-							a.startManualPasteQueue(a.multiSelected)
+							a.startManualPasteQueue(a.multiSelect.items)
 						})
 						a.renderFloatingBarIconBtn(c, "batch-copy", iconCopy, msgs.MultiSelectCopy(), false, func() {
 							a.copyMultiSelected()

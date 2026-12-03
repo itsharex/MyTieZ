@@ -259,7 +259,7 @@ func TestUnloadHiddenIdleStateAndReload(t *testing.T) {
 	a.selected = 0
 
 	// Stale timer generation callback must not unload active state.
-	staleGen := a.idleUnloadGen
+	staleGen := a.memTrim.idleGen
 	a.stopIdleUnloadTimer()
 	a.unloadHiddenIdleStateForGen(staleGen)
 	if len(a.items) != 1 || a.thumbs.len() != 1 {
@@ -271,8 +271,8 @@ func TestUnloadHiddenIdleStateAndReload(t *testing.T) {
 	if a.thumbs.len() != 0 || a.appIcons.len() != 0 || len(a.richSpans) != 0 {
 		t.Fatalf("expected all caches cleared on idle unload, got thumbs=%d icons=%d spans=%d", a.thumbs.len(), a.appIcons.len(), len(a.richSpans))
 	}
-	if len(a.items) != 0 || len(a.searchHits) != 0 || a.selected != -1 || a.loadedRevision != 0 {
-		t.Fatalf("expected list state unloaded, got items=%d searchHits=%d selected=%d rev=%d", len(a.items), len(a.searchHits), a.selected, a.loadedRevision)
+	if len(a.items) != 0 || len(a.searchHits) != 0 || a.selected != -1 || a.loaded.revision != 0 {
+		t.Fatalf("expected list state unloaded, got items=%d searchHits=%d selected=%d rev=%d", len(a.items), len(a.searchHits), a.selected, a.loaded.revision)
 	}
 
 	// Next wake-up reloads transparently via reloadIfStale.

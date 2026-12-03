@@ -45,7 +45,7 @@ func (a *clipApp) showPanelWithFocus(focus bool) {
 	a.stopIdleUnloadTimer()
 	sys.TrackForegroundWindow()
 	wasVisible := a.panel.IsVisible()
-	wasDocked := a.edgeDock != dockNone
+	wasDocked := a.edgeDock.pos != dockNone
 	if wasDocked {
 		a.undockWindow(false)
 	}
@@ -110,8 +110,8 @@ func (a *clipApp) hidePanel() {
 	a.exitMultiSelect()
 	a.stopOutsideClickWatch()
 	a.stopKeyRouting()
-	a.edgeDock = dockNone
-	a.routedSearchActive = false
+	a.edgeDock.pos = dockNone
+	a.noActivate.routedSearch = false
 	a.revealedSensitive = nil
 	a.confirm.closeAll()
 	a.closeTextEditor()
@@ -135,7 +135,7 @@ func (a *clipApp) togglePanelWithFocus(focus bool) {
 	if a.panel == nil {
 		return
 	}
-	if a.panel.IsVisible() && a.edgeDock == dockNone {
+	if a.panel.IsVisible() && a.edgeDock.pos == dockNone {
 		a.hidePanel()
 	} else {
 		a.showPanelWithFocus(focus)

@@ -176,7 +176,7 @@ func (a *clipApp) mainView(c *ui.Context) {
 	if !a.hasBlockingModal() && !a.hasOpenFileMenu() && !a.sortMenu.open {
 		if a.tags.editingID != 0 && c.Shortcut(0, ui.KeyEscape) {
 			a.tags.closeEditor()
-		} else if a.multiSelectMode && c.Shortcut(0, ui.KeyEscape) {
+		} else if a.multiSelect.active && c.Shortcut(0, ui.KeyEscape) {
 			a.exitMultiSelect()
 		} else if a.query != "" && c.Shortcut(0, ui.KeyEscape) {
 			a.clearSearch(c)
@@ -188,7 +188,7 @@ func (a *clipApp) mainView(c *ui.Context) {
 		if c.Shortcut(ui.Ctrl, ui.KeyF) {
 			a.controlsCollapsed = false
 			a.upScrollAccum = 0
-			if a.panelNoActivate {
+			if a.noActivate.active {
 				a.onSearchBoxPointerDown()
 			} else {
 				a.searchHandle.Focus(c)
@@ -222,7 +222,7 @@ func (a *clipApp) mainView(c *ui.Context) {
 				a.renderHeaderIconBtn(c, iconPin, msgs.HeaderPin(), a.winPinned, false, func() {
 					a.toggleWindowPin()
 				})
-				a.renderHeaderIconBtn(c, iconListChecks, msgs.HeaderMultiSelect(), a.multiSelectMode, false, func() {
+				a.renderHeaderIconBtn(c, iconListChecks, msgs.HeaderMultiSelect(), a.multiSelect.active, false, func() {
 					a.toggleMultiSelectMode()
 				})
 				a.renderHeaderIconBtn(c, iconTrash, msgs.HeaderClearUnpinned(), false, false, func() {
@@ -252,7 +252,7 @@ func (a *clipApp) mainView(c *ui.Context) {
 		if p > 0 {
 			ctrlWrap.Padding(2, 16, 8, 16).Gap(8).Children(func() {
 				searchBorder := t.Border
-				if (!a.panelNoActivate && a.searchHandle.Focused(c)) || (a.panelNoActivate && a.routedSearchActive) {
+				if (!a.noActivate.active && a.searchHandle.Focused(c)) || (a.noActivate.active && a.noActivate.routedSearch) {
 					searchBorder = t.Accent
 				}
 				ui.Row(c).Height(m.SearchBoxHeight).Padding(0, 9, 0, 12).Gap(6).AlignItems(ui.Center).Radius(m.SearchRadius()).
@@ -269,8 +269,8 @@ func (a *clipApp) mainView(c *ui.Context) {
 								searchIn := ui.TextInputBase(c, &a.query).Bind(&a.searchHandle).
 									Grow(1).FontSize(14).FontWeight(500).
 									Placeholder(msgs.SearchPlaceholder()).Label(msgs.SearchLabel())
-								if a.routedCaretPending {
-									a.routedCaretPending = false
+								if a.noActivate.routedCaret {
+									a.noActivate.routedCaret = false
 									n := utf8.RuneCountInString(a.query)
 									searchIn.SetTextSelection(n, n)
 								}
@@ -407,7 +407,7 @@ func (a *clipApp) renderHistoryListPane(c *ui.Context, t *ui.Theme, msgs locales
 			})
 		a.syncThumbWindow(items, firstVisible, lastVisible)
 
-		if (enterPressed || list.Submitted()) && !a.multiSelectMode {
+		if (enterPressed || list.Submitted()) && !a.multiSelect.active {
 			a.pasteSelected()
 		}
 		a.renderFloatingQueueOrMultiBar(c, t)
@@ -498,7 +498,7 @@ func (a *clipApp) renderCard(row ui.ListRow, item store.ClipItem, items []store.
 	multiPos := a.multiSelectPositionOf(item.ID)
 	queuePos := a.queuePositionOf(item.ID)
 	previewActive := wideMode && a.widePreview.activeID == item.ID
-	selected := (a.selected >= 0 && a.selected == row.Index) || previewActive || (a.multiSelectMode && multiPos > 0) || (!a.multiSelectMode && queuePos == 1)
+	selected := (a.selected >= 0 && a.selected == row.Index) || previewActive || (a.multiSelect.active && multiPos > 0) || (!a.multiSelect.active && queuePos == 1)
 	bg := t.Surface
 	borderColor := t.Border
 	var translateY float32
@@ -537,8 +537,8 @@ func (a *clipApp) renderCard(row ui.ListRow, item store.ClipItem, items []store.
 		bodySize = 13
 	}
 
-	canDragPinned := item.Pinned && pinnedCount >= 2 && !a.multiSelectMode
-	canDragOut := !a.multiSelectMode && canDragOutItem(item)
+	canDragPinned := item.Pinned && pinnedCount >= 2 && !a.multiSelect.active
+	canDragOut := !a.multiSelect.active && canDragOutItem(item)
 	card := ui.Column(c).Padding(padTop, padX, padBottom, padX).Gap(gap).Radius(m.RadiusCard).
 		Background(bg).Border(1, borderColor).
 		Shadow(0, 4, 12, 0, ui.RGBA(0, 0, 0, shadowAlpha)).
@@ -567,7 +567,7 @@ func (a *clipApp) renderCard(row ui.ListRow, item store.ClipItem, items []store.
 	card.
 		Children(func() {
 			ui.Row(c).MinHeight(m.CardActionSize).AlignItems(ui.Center).Gap(4).Children(func() {
-				if a.multiSelectMode {
+				if a.multiSelect.active {
 					a.renderCardOrderBadge(c, t, multiPos, multiPos > 0)
 				} else if queuePos > 0 {
 					a.renderCardOrderBadge(c, t, queuePos, queuePos == 1)
@@ -703,7 +703,7 @@ func (a *clipApp) renderCard(row ui.ListRow, item store.ClipItem, items []store.
 		if a.textEditor.open {
 			return
 		}
-		if a.multiSelectMode {
+		if a.multiSelect.active {
 			a.toggleMultiSelectItem(item.ID)
 			return
 		}

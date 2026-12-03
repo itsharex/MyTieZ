@@ -8,6 +8,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"mytiez/internal/store"
@@ -18,6 +19,21 @@ import (
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 )
+
+type loadedHistoryState struct {
+	revision    uint64
+	tagRevision uint64
+	query       string
+	kind        store.ClipKind
+	limit       int
+	sortMode    store.SortMode
+}
+
+type saveQueueState struct {
+	mu      sync.Mutex
+	pending []func() (int64, error)
+	running bool
+}
 
 func (a *clipApp) currentKind() store.ClipKind {
 	switch a.filterIdx {
@@ -141,12 +157,12 @@ func (a *clipApp) reloadIfStale() {
 	kind := a.currentKind()
 	limit := a.historyLimit()
 	sortMode := store.NormalizeSortMode(string(a.settings.SortMode))
-	if rev == a.loadedRevision &&
-		a.loadedQuery == a.query &&
-		a.loadedKind == kind &&
-		a.loadedLimit == limit &&
-		a.loadedSortMode == sortMode &&
-		a.store.TagRevision() == a.loadedTagRevision {
+	if rev == a.loaded.revision &&
+		a.loaded.query == a.query &&
+		a.loaded.kind == kind &&
+		a.loaded.limit == limit &&
+		a.loaded.sortMode == sortMode &&
+		a.store.TagRevision() == a.loaded.tagRevision {
 		return
 	}
 	a.reload()
@@ -179,15 +195,15 @@ func (a *clipApp) reload() {
 		a.items = items
 		a.syncSelectionBounds()
 	}
-	a.loadedRevision = rev
-	a.loadedQuery = a.query
-	a.loadedKind = kind
-	a.loadedLimit = limit
-	a.loadedSortMode = sortMode
-	if tagRev := a.store.TagRevision(); tagRev != a.loadedTagRevision {
+	a.loaded.revision = rev
+	a.loaded.query = a.query
+	a.loaded.kind = kind
+	a.loaded.limit = limit
+	a.loaded.sortMode = sortMode
+	if tagRev := a.store.TagRevision(); tagRev != a.loaded.tagRevision {
 		if tags, err := a.store.ListAllTags(); err == nil {
 			a.tags.all = tags
-			a.loadedTagRevision = tagRev
+			a.loaded.tagRevision = tagRev
 		}
 	}
 }
@@ -344,7 +360,7 @@ func (a *clipApp) resetSettings() {
 	a.syncGlobalPlainPasteHotkey()
 	a.clearPasteQueue()
 	a.exitMultiSelect()
-	if a.loadedSortMode != a.settings.SortMode {
+	if a.loaded.sortMode != a.settings.SortMode {
 		a.reload()
 	}
 }
@@ -386,7 +402,7 @@ func (a *clipApp) plainPasteUsesSelection(panelVisible bool) bool {
 	if !panelVisible {
 		return false
 	}
-	if a.showSettings || a.tags.editingID != 0 || a.multiSelectMode ||
+	if a.showSettings || a.tags.editingID != 0 || a.multiSelect.active ||
 		a.hasBlockingModal() {
 		return false
 	}
@@ -465,7 +481,7 @@ func (a *clipApp) pasteItemWithOptions(raw store.ClipItem, opts pasteOptions) {
 		a.setStatus(locales.StatusCopied())
 		return
 	}
-	wasNoActivate := a.panelNoActivate
+	wasNoActivate := a.noActivate.active
 	restoreFocus := !opts.fromBackground && a.winPinned && !wasNoActivate
 	if !opts.fromBackground {
 		if a.panel != nil && !a.winPinned {
@@ -695,30 +711,30 @@ func (a *clipApp) saveAsync(fn func() (int64, error)) {
 	if fn == nil {
 		return
 	}
-	a.saveMu.Lock()
-	a.saveQueue = append(a.saveQueue, fn)
-	if a.saveRunning {
-		a.saveMu.Unlock()
+	a.saveQueue.mu.Lock()
+	a.saveQueue.pending = append(a.saveQueue.pending, fn)
+	if a.saveQueue.running {
+		a.saveQueue.mu.Unlock()
 		return
 	}
-	a.saveRunning = true
-	a.saveMu.Unlock()
+	a.saveQueue.running = true
+	a.saveQueue.mu.Unlock()
 	go a.drainSaveQueue()
 }
 
 func (a *clipApp) drainSaveQueue() {
 	for {
-		a.saveMu.Lock()
-		if len(a.saveQueue) == 0 {
-			a.saveQueue = nil
-			a.saveRunning = false
-			a.saveMu.Unlock()
+		a.saveQueue.mu.Lock()
+		if len(a.saveQueue.pending) == 0 {
+			a.saveQueue.pending = nil
+			a.saveQueue.running = false
+			a.saveQueue.mu.Unlock()
 			return
 		}
-		fn := a.saveQueue[0]
-		a.saveQueue[0] = nil
-		a.saveQueue = a.saveQueue[1:]
-		a.saveMu.Unlock()
+		fn := a.saveQueue.pending[0]
+		a.saveQueue.pending[0] = nil
+		a.saveQueue.pending = a.saveQueue.pending[1:]
+		a.saveQueue.mu.Unlock()
 
 		var savedID int64
 		err := runWithTimeout(saveAsyncTimeout, func() error {
@@ -736,7 +752,7 @@ func (a *clipApp) drainSaveQueue() {
 			panel.Update(func() {
 				a.onItemSaved(id)
 				if !panel.IsVisible() {
-					if a.loadedRevision != 0 {
+					if a.loaded.revision != 0 {
 						a.settleHiddenState()
 					}
 					return

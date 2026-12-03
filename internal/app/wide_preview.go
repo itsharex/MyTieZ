@@ -20,6 +20,11 @@ const (
 	wideListMinWidth     float32 = 240
 	wideListMaxWidth     float32 = 480
 	widePreviewMinWidth  float32 = 280
+
+	widePreviewImgMaxCount = 2
+	widePreviewImgMaxBytes = 16 << 20
+	widePreviewImgMaxW     = 2400
+	widePreviewImgMaxH     = 4800
 )
 
 type widePreviewState struct {
@@ -32,6 +37,30 @@ type widePreviewState struct {
 	imgDimPath      string
 	imgDimW         int
 	imgDimH         int
+	images          *bitmapCache
+}
+
+func (s *widePreviewState) clearImageCache() {
+	if s.images != nil {
+		s.images.clear()
+	}
+}
+
+func (a *clipApp) getOrLoadWidePreviewImage(path string) *ui.Bitmap {
+	if path == "" {
+		return nil
+	}
+	if a.widePreview.images == nil {
+		a.widePreview.images = newBitmapCacheWithBudget(1, widePreviewImgMaxBytes)
+	}
+	a.widePreview.images.setActiveKeys(map[string]struct{}{path: {}})
+	if bmp := a.widePreview.images.getBitmap(a.panel, path, widePreviewImgMaxCount, func() (*ui.Bitmap, error) {
+		return decodeThumbBitmapFile(path, widePreviewImgMaxW, widePreviewImgMaxH)
+	}); bmp != nil {
+		return bmp
+	}
+	// 高清图异步解码完成前先用已加载的缩略图平滑过渡
+	return a.getOrLoadThumb(path)
 }
 
 func (s *widePreviewState) ensureListWidth() {
@@ -149,10 +178,6 @@ func formatPreviewTimestamp(locale string, t time.Time) string {
 func (a *clipApp) renderWidePreviewPane(c *ui.Context, items []store.ClipItem, previewPaneWidth float32) {
 	t := c.Theme()
 	msgs := locales.In(c.Locale())
-	_, winH := c.Size()
-	if winH <= 0 {
-		winH = panelHeight
-	}
 
 	pane := ui.Column(c.Key("wide-preview-pane")).Fill().Padding(14, 18, 14, 18).Gap(12)
 	item, ok := a.resolveWidePreviewItem(items)
@@ -169,7 +194,7 @@ func (a *clipApp) renderWidePreviewPane(c *ui.Context, items []store.ClipItem, p
 	fullItem := a.hydratedPreviewItem(item)
 	var previewBmp *ui.Bitmap
 	if fullItem.Kind == store.KindImage && fullItem.ImagePath != "" {
-		previewBmp = a.getOrLoadThumb(fullItem.ImagePath)
+		previewBmp = a.getOrLoadWidePreviewImage(fullItem.ImagePath)
 	}
 	imgW, imgH := 0, 0
 	if fullItem.Kind == store.KindImage {
@@ -218,7 +243,7 @@ func (a *clipApp) renderWidePreviewPane(c *ui.Context, items []store.ClipItem, p
 						ui.Text(c, masked).FontSize(14).LineHeight(1.6).TextColor(t.TextMuted)
 					}
 				} else {
-					a.renderWidePreviewContent(c, fullItem, previewBmp, previewPaneWidth, winH)
+					a.renderWidePreviewContent(c, fullItem, previewBmp, imgW, imgH, previewPaneWidth)
 				}
 
 				if len(fullItem.Tags) > 0 {
@@ -232,20 +257,37 @@ func (a *clipApp) renderWidePreviewPane(c *ui.Context, items []store.ClipItem, p
 	})
 }
 
-func (a *clipApp) renderWidePreviewContent(c *ui.Context, item store.ClipItem, bmp *ui.Bitmap, previewPaneWidth, winH float32) {
+func fitImageWidth(imgW, imgH int, bmp *ui.Bitmap, maxW float32) (float32, float32) {
+	if (imgW <= 0 || imgH <= 0) && bmp != nil {
+		imgW, imgH = bmp.Size()
+	}
+	if imgW <= 0 || imgH <= 0 {
+		return min(220, maxW), 160
+	}
+	w, h := float32(imgW), float32(imgH)
+	if maxW > 0 && w > maxW {
+		scale := maxW / w
+		w = maxW
+		h *= scale
+	}
+	return max(24, w), max(24, h)
+}
+
+func (a *clipApp) renderWidePreviewContent(c *ui.Context, item store.ClipItem, bmp *ui.Bitmap, imgW, imgH int, previewPaneWidth float32) {
 	t := c.Theme()
 	m := a.themeMetrics()
 
 	switch item.Kind {
 	case store.KindImage:
-		maxW := max(180, previewPaneWidth-44)
-		maxH := max(220, winH-230)
-		ui.Column(c).FillWidth().Padding(10).Radius(m.RadiusCard).Background(t.Surface).Border(1, t.Border).Center().Children(func() {
+		maxW := max(180, previewPaneWidth-40)
+		ui.Column(c).FillWidth().Center().Children(func() {
 			if bmp != nil {
-				w, h := fitImageSize(bmp, maxW-20, maxH)
-				ui.Image(c, bmp).Size(w, h).Fit(ui.Contain).Radius(imagePreviewRadius(m, min(w, h)))
+				w, h := fitImageWidth(imgW, imgH, bmp, maxW)
+				ui.Image(c, bmp).Size(w, h).Fit(ui.Contain).
+					Radius(m.RadiusCard).Border(1, t.Border)
 			} else {
-				ui.Box(c).Size(min(220, maxW-20), min(180, maxH)).Radius(m.RadiusControl).Background(t.SurfaceHover)
+				w, h := fitImageWidth(imgW, imgH, nil, maxW)
+				ui.Box(c).Size(w, h).Radius(m.RadiusCard).Background(t.SurfaceHover)
 			}
 		})
 

@@ -140,4 +140,14 @@ func TestWidePreviewImageMetadataAndStickerAction(t *testing.T) {
 	if !tt.HasText("385 × 336") {
 		t.Fatalf("expected image dimensions metadata in preview pane, got texts: %q", tt.Texts())
 	}
+
+	// 长图仅按宽度缩放，不做限高
+	tw, th := fitImageWidth(300, 900, nil, 460)
+	if tw != 300 || th != 900 {
+		t.Fatalf("expected tall image <= maxW to keep natural height 300x900, got %.0fx%.0f", tw, th)
+	}
+	sw, sh := fitImageWidth(800, 1600, nil, 400)
+	if sw != 400 || sh != 800 {
+		t.Fatalf("expected wide tall image to scale by width only (400x800), got %.0fx%.0f", sw, sh)
+	}
 }

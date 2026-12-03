@@ -95,7 +95,11 @@ func (a *clipApp) hasBlockingModal() bool {
 }
 
 func (a *clipApp) view(c *ui.Context) {
-	defer func() { a.cardMenu.closeContext = false }()
+	a.cardMenu.contextSeenID = 0
+	defer func() {
+		a.cardMenu.contextOpenID = a.cardMenu.contextSeenID
+		a.cardMenu.closeContext = false
+	}()
 	if a.snapNextFrame {
 		c.DisableAnimations()
 		a.snapNextFrame = false
@@ -103,7 +107,13 @@ func (a *clipApp) view(c *ui.Context) {
 	preset := a.activePreset()
 	c.SetTheme(a.resolveTheme(c))
 	t := c.Theme()
-	c.Root().Background(a.rootBackground(c, t))
+	c.Root().Background(a.rootBackground(c, t)).HandleInput(func(ev ui.InputEvent) bool {
+		if ev.Kind == ui.InputScroll && (ev.DX != 0 || ev.DY != 0) && a.hasOpenCardMenu() {
+			a.closeFileMenus()
+			return true
+		}
+		return false
+	})
 	if preset.Effects.HasGround() {
 		c.Root().Draw(func(p *ui.Painter, r ui.Rect) {
 			theme.PaintGround(p, r, preset, t)
@@ -482,7 +492,7 @@ func (a *clipApp) renderCard(row ui.ListRow, item store.ClipItem, items []store.
 	mo := a.themeMotion()
 	hovered := row.Hovered()
 	pressed := row.Pressed()
-	if wideMode && hovered && !a.hasBlockingModal() && a.tags.editingID == 0 {
+	if wideMode && hovered && !a.hasBlockingModal() && a.tags.editingID == 0 && !a.hasOpenCardMenu() {
 		a.widePreview.setActiveID(item.ID)
 	}
 	multiPos := a.multiSelectPositionOf(item.ID)
@@ -867,6 +877,9 @@ func (a *clipApp) updateControlsCollapse(c *ui.Context) {
 }
 
 func (a *clipApp) handleListWheel(ev ui.InputEvent) bool {
+	if ev.Kind == ui.InputScroll && (ev.DX != 0 || ev.DY != 0) && a.hasOpenCardMenu() {
+		a.closeFileMenus()
+	}
 	if ev.Kind != ui.InputScroll || !a.canAutoCollapseControls() || ev.DY == 0 {
 		return false
 	}

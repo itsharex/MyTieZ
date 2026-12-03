@@ -28,13 +28,15 @@ const (
 )
 
 type cardMenuState struct {
-	fileOpen     map[int64]*bool
-	statID       int64
-	statAt       time.Time
-	statPaths    []string
-	exists       map[string]bool
-	rootHandle   ui.Handle
-	closeContext bool
+	fileOpen      map[int64]*bool
+	statID        int64
+	statAt        time.Time
+	statPaths     []string
+	exists        map[string]bool
+	rootHandle    ui.Handle
+	closeContext  bool
+	contextOpenID int64
+	contextSeenID int64
 }
 
 func (s *cardMenuState) clearStatCache() {
@@ -260,8 +262,14 @@ func (a *clipApp) hasOpenFileMenu() bool {
 	return false
 }
 
+func (a *clipApp) hasOpenCardMenu() bool {
+	return a.cardMenu.contextOpenID != 0 || a.hasOpenFileMenu()
+}
+
 func (a *clipApp) closeFileMenus() {
 	a.cardMenu.closeContext = true
+	a.cardMenu.contextOpenID = 0
+	a.cardMenu.contextSeenID = 0
 	for _, ptr := range a.cardMenu.fileOpen {
 		if ptr != nil {
 			*ptr = false
@@ -387,7 +395,14 @@ func (a *clipApp) cardPopoverPanelStyle(c *ui.Context, t *ui.Theme, maxW float32
 		panel.MinWidth(minW).MaxWidth(curMaxW).
 			Padding(4).Radius(a.themeMetrics().RadiusGroup).
 			Background(bg).Border(1, t.Border).
-			NoShadow().Shadow(0, 6, 18, 0, ui.RGBA(0, 0, 0, sa))
+			NoShadow().Shadow(0, 6, 18, 0, ui.RGBA(0, 0, 0, sa)).
+			HandleInput(func(ev ui.InputEvent) bool {
+				if ev.Kind == ui.InputScroll && (ev.DX != 0 || ev.DY != 0) && a.hasOpenCardMenu() {
+					a.closeFileMenus()
+					return true
+				}
+				return false
+			})
 	}
 }
 
@@ -568,6 +583,11 @@ func (a *clipApp) renderFileOpenMenuBtn(c *ui.Context, item store.ClipItem, acti
 func (a *clipApp) buildCardContextMenu(c *ui.Context, item store.ClipItem, m *ui.Menu) {
 	if a.cardMenu.closeContext {
 		return
+	}
+	a.cardMenu.contextSeenID = item.ID
+	a.cardMenu.contextOpenID = item.ID
+	if a.isWideLayout(c) {
+		a.widePreview.setActiveID(item.ID)
 	}
 	msgs := locales.In(c.Locale())
 	m.MaxWidth(min(cardMenuMaxWidth, a.panelWidth()-64))

@@ -328,3 +328,57 @@ func TestWidePreviewTextSelectableAndEditBoundary(t *testing.T) {
 		t.Fatalf("expected tag editor in right preview pane (X>=300), ok=%v rect=%+v", ok, addRect)
 	}
 }
+
+func TestWidePreviewContextMenuLockAndWheelDismiss(t *testing.T) {
+	a := newClipApp(nil, nil)
+	now := time.Now()
+	a.items = []store.ClipItem{
+		{
+			ID:        301,
+			Kind:      store.KindText,
+			Preview:   "第一张卡片",
+			Text:      "第一张卡片完整内容",
+			SourceApp: "Code.exe",
+			UpdatedAt: now,
+		},
+		{
+			ID:        302,
+			Kind:      store.KindText,
+			Preview:   "第二张卡片",
+			Text:      "第二张卡片完整内容",
+			SourceApp: "Code.exe",
+			UpdatedAt: now.Add(-time.Minute),
+		},
+	}
+
+	tt := ui.NewTester(a.view, 860, panelHeight)
+	// 右键打开第一张卡片菜单
+	if err := tt.RightClick("第一张卡片"); err != nil {
+		t.Fatalf("right click first card: %v", err)
+	}
+	if len(tt.Menu()) == 0 || a.cardMenu.contextOpenID != 301 {
+		t.Fatalf("expected context menu open for item 301, menu=%v openID=%d", tt.Menu(), a.cardMenu.contextOpenID)
+	}
+
+	// 菜单打开期间，鼠标移到第二张卡片上，右侧预览应仍锁定在第一张卡片（301）
+	rectSecond, ok := tt.Find("第二张卡片")
+	if !ok {
+		t.Fatalf("expected second card in left list")
+	}
+	tt.Move(rectSecond.X+rectSecond.W/2, rectSecond.Y+rectSecond.H/2)
+	if a.widePreview.activeID != 301 {
+		t.Fatalf("expected wide preview to remain locked on 301 while context menu is open, got %d", a.widePreview.activeID)
+	}
+
+	// 滚动滚轮时应立刻关闭右键菜单
+	tt.Wheel(150, 300, 0, 120)
+	if len(tt.Menu()) != 0 || a.cardMenu.contextOpenID != 0 {
+		t.Fatalf("expected wheel scroll to immediately dismiss context menu, menu=%v openID=%d", tt.Menu(), a.cardMenu.contextOpenID)
+	}
+
+	// 菜单关闭后，悬停第二张卡片恢复正常切换预览
+	tt.Move(rectSecond.X+rectSecond.W/2, rectSecond.Y+rectSecond.H/2)
+	if a.widePreview.activeID != 302 {
+		t.Fatalf("expected hover to switch preview to 302 after context menu dismissed, got %d", a.widePreview.activeID)
+	}
+}

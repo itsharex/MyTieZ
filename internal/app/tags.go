@@ -67,41 +67,44 @@ func tagAccentColor(tag string, dark bool) ui.Color {
 	return hslToColor(hue, 0.76, lightness)
 }
 
-func tagChipStyle(tag string, dark, hovered bool) (bg, fg, border ui.Color, shadowAlpha, shadowBlur, shadowY float32) {
-	border = tagAccentColor(tag, dark)
-	if dark {
-		bg = ui.RGBA(148, 163, 184, 0.18)
+func tagChipStyle(t *ui.Theme, tag string, hovered bool) (bg, fg, border ui.Color, shadowAlpha, shadowBlur, shadowY float32) {
+	border = tagAccentColor(tag, t.Dark)
+	fg = t.Text
+	if t.Dark {
+		base := ui.RGB(t.Surface.R, t.Surface.G, t.Surface.B)
 		if hovered {
-			bg = ui.RGBA(148, 163, 184, 0.28)
-			return bg, ui.Hex("#f1f5f9"), border, 0.28, 12, 4
+			bg = base.Mix(t.Text, 0.14).Alpha(0.75)
+			return bg, fg, border, 0.28, 12, 4
 		}
-		return bg, ui.Hex("#e2e8f0"), border, 0.20, 8, 2
+		bg = base.Mix(t.Text, 0.07).Alpha(0.65)
+		return bg, fg, border, 0.20, 8, 2
 	}
-	bg = ui.Hex("#f1f5f9")
 	if hovered {
-		bg = ui.Hex("#e2e8f0")
-		return bg, ui.Hex("#0f172a"), border, 0.14, 14, 5
+		bg = t.SurfaceHover
+		return bg, fg, border, 0.14, 14, 5
 	}
-	return bg, ui.Hex("#1e293b"), border, 0.08, 8, 2
+	bg = t.Surface.Mix(t.Border, 0.25)
+	return bg, fg, border, 0.08, 8, 2
 }
 
-func tagChipAppliedStyle(tag string, dark, hovered bool) (bg, fg, border ui.Color, shadowAlpha, shadowBlur, shadowY float32) {
-	border = tagAccentColor(tag, dark)
-	if dark {
-		base := ui.Hex("#1e293b")
+func tagChipAppliedStyle(t *ui.Theme, tag string, hovered bool) (bg, fg, border ui.Color, shadowAlpha, shadowBlur, shadowY float32) {
+	border = tagAccentColor(tag, t.Dark)
+	fg = t.Text
+	base := ui.RGB(t.Surface.R, t.Surface.G, t.Surface.B)
+	if t.Dark {
 		mixRatio := float32(0.32)
 		if hovered {
 			mixRatio = 0.42
 		}
 		bg = base.Mix(border, mixRatio)
-		return bg, ui.Hex("#f8fafc"), border, 0.26, 10, 3
+		return bg, fg, border, 0.26, 10, 3
 	}
 	mixRatio := float32(0.20)
 	if hovered {
 		mixRatio = 0.28
 	}
-	bg = ui.Hex("#ffffff").Mix(border, mixRatio)
-	return bg, ui.Hex("#0f172a"), border, 0.12, 10, 3
+	bg = base.Mix(border, mixRatio)
+	return bg, fg, border, 0.12, 10, 3
 }
 
 type tagState struct {
@@ -277,7 +280,7 @@ func (a *clipApp) renderCardTagsWithEditor(c *ui.Context, t *ui.Theme, item stor
 				tagName := tag
 				chip := ui.ButtonBase(c.Key("card-tag-"+tagName)).Padding(3, 10).Radius(radiusPill).Label("#" + tagName)
 				a.attachTruncatedTooltip(c, chip, tagName)
-				chipBg, chipFg, chipBorder, sAlpha, sBlur, sY := tagChipStyle(tagName, t.Dark, chip.Hovered())
+				chipBg, chipFg, chipBorder, sAlpha, sBlur, sY := tagChipStyle(t, tagName, chip.Hovered())
 				chip.Background(chipBg).Border(1.25, chipBorder).
 					Shadow(0, sY, sBlur, 0, ui.RGBA(15, 23, 42, sAlpha)).
 					Transition(a.themeMotion().Color).
@@ -332,7 +335,7 @@ func (a *clipApp) renderWidePreviewTags(c *ui.Context, t *ui.Theme, item store.C
 			tagName := tag
 			chip := ui.ButtonBase(c.Key("wide-tag-"+tagName)).Padding(3, 10).Radius(radiusPill).Label("#" + tagName)
 			a.attachTruncatedTooltip(c, chip, tagName)
-			chipBg, chipFg, chipBorder, sAlpha, sBlur, sY := tagChipStyle(tagName, t.Dark, chip.Hovered())
+			chipBg, chipFg, chipBorder, sAlpha, sBlur, sY := tagChipStyle(t, tagName, chip.Hovered())
 			chip.Background(chipBg).Border(1.25, chipBorder).
 				Shadow(0, sY, sBlur, 0, ui.RGBA(15, 23, 42, sAlpha)).
 				Transition(a.themeMotion().Color).
@@ -370,7 +373,7 @@ func (a *clipApp) renderTagEditorInline(c *ui.Context, t *ui.Theme, item store.C
 				for _, tag := range extraApplied {
 					tagName := tag
 					chip := ui.ButtonBase(c).Padding(3, 10).Radius(radiusPill).Label(msgs.TagsRemoveA11y(tagName))
-					chipBg, chipFg, chipBorder, sAlpha, sBlur, sY := tagChipStyle(tagName, t.Dark, chip.Hovered())
+					chipBg, chipFg, chipBorder, sAlpha, sBlur, sY := tagChipStyle(t, tagName, chip.Hovered())
 					chip.Background(chipBg).Border(1.25, chipBorder).
 						Shadow(0, sY, sBlur, 0, ui.RGBA(15, 23, 42, sAlpha)).
 						Transition(a.themeMotion().Color).
@@ -452,12 +455,12 @@ func (a *clipApp) renderTagEditorInline(c *ui.Context, t *ui.Theme, item store.C
 					fontWeight := 600
 					prefixColor := ui.Color{}
 					if applied {
-						sBg, sFg, sBorder, sAlpha, sBlur, sY = tagChipAppliedStyle(sug, t.Dark, btn.Hovered())
+						sBg, sFg, sBorder, sAlpha, sBlur, sY = tagChipAppliedStyle(t, sug, btn.Hovered())
 						borderWidth = 1.75
 						fontWeight = 700
 						prefixColor = sBorder
 					} else {
-						sBg, sFg, sBorder, sAlpha, sBlur, sY = tagChipStyle(sug, t.Dark, btn.Hovered())
+						sBg, sFg, sBorder, sAlpha, sBlur, sY = tagChipStyle(t, sug, btn.Hovered())
 						sBorder = sBorder.Alpha(0.55)
 						prefixColor = sFg.Alpha(0.75)
 					}
@@ -492,10 +495,9 @@ func (a *clipApp) renderSearchTagPopover(c *ui.Context, t *ui.Theme) {
 		tags = tags[:18]
 	}
 
-	popBg := ui.RGBA(255, 255, 255, 0.42)
+	popBg := ui.RGB(t.Surface.R, t.Surface.G, t.Surface.B).Alpha(0.88)
 	shadowAlpha := float32(0.08)
 	if t.Dark {
-		popBg = ui.RGBA(36, 36, 36, 0.48)
 		shadowAlpha = 0.24
 	}
 
@@ -511,7 +513,7 @@ func (a *clipApp) renderSearchTagPopover(c *ui.Context, t *ui.Theme) {
 					tagName := tag
 					btn := ui.ButtonBase(c).Padding(4, 10).Radius(radiusPill).Label(msgs.TagsFilterA11y(tagName))
 					a.attachTruncatedTooltip(c, btn, tagName)
-					chipBg, chipFg, chipBorder, sAlpha, sBlur, sY := tagChipStyle(tagName, t.Dark, btn.Hovered())
+					chipBg, chipFg, chipBorder, sAlpha, sBlur, sY := tagChipStyle(t, tagName, btn.Hovered())
 					btn.Background(chipBg).Border(1.25, chipBorder).
 						Shadow(0, sY, sBlur, 0, ui.RGBA(15, 23, 42, sAlpha)).
 						Transition(a.themeMotion().Color).

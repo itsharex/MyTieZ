@@ -140,6 +140,77 @@ func TestResolveThemeFontAccentAndDefaultIdentity(t *testing.T) {
 	}
 }
 
+func TestResolveThemeSurfaceBorderTextOverrides(t *testing.T) {
+	solid := Resolve(ResolveOptions{
+		ThemeID:      "default",
+		ColorMode:    "light",
+		SurfaceColor: "#f0f4f8",
+		BorderColor:  "#cbd5e1",
+		TextColor:    "#0f172a",
+	})
+	if solid.Surface != ui.Hex("#f0f4f8") {
+		t.Fatalf("expected custom surface #f0f4f8, got %+v", solid.Surface)
+	}
+	if solid.SurfaceHover == solid.Surface || solid.SurfacePressed == solid.Surface {
+		t.Fatalf("expected derived SurfaceHover/SurfacePressed to differ from Surface")
+	}
+	if solid.Border != ui.Hex("#cbd5e1") {
+		t.Fatalf("expected custom border #cbd5e1, got %+v", solid.Border)
+	}
+	if solid.Text != ui.Hex("#0f172a") {
+		t.Fatalf("expected custom text #0f172a, got %+v", solid.Text)
+	}
+	if solid.TextMuted == solid.Text || solid.TextMuted == solid.Surface {
+		t.Fatalf("expected derived TextMuted between Text and Surface, got %+v", solid.TextMuted)
+	}
+	if solid.Background != LightDefault.Background {
+		t.Fatalf("expected Background preserved from default light theme")
+	}
+
+	vib := Resolve(ResolveOptions{
+		ThemeID:      "acrylic",
+		ColorMode:    "dark",
+		Vibrancy:     true,
+		SurfaceColor: "#1e293b",
+		BorderColor:  "#38bdf8",
+		TextColor:    "#e2e8f0",
+	})
+	if vib.Surface.R != 0x1e || vib.Surface.G != 0x29 || vib.Surface.B != 0x3b || vib.Surface.A >= 255 {
+		t.Fatalf("expected vibrancy surface RGB #1e293b with translucent alpha, got %+v", vib.Surface)
+	}
+	if vib.Border.R != 0x38 || vib.Border.G != 0xbd || vib.Border.B != 0xf8 || vib.Border.A >= 255 {
+		t.Fatalf("expected vibrancy border RGB #38bdf8 with translucent alpha, got %+v", vib.Border)
+	}
+	if vib.Text != ui.Hex("#e2e8f0") || vib.TextMuted.A >= 255 {
+		t.Fatalf("expected vibrancy text #e2e8f0 and translucent TextMuted, got text=%+v muted=%+v", vib.Text, vib.TextMuted)
+	}
+
+	invalid := Resolve(ResolveOptions{
+		ThemeID:      "default",
+		ColorMode:    "light",
+		SurfaceColor: "not-a-color",
+		BorderColor:  "#123",
+		TextColor:    "xyz",
+	})
+	if invalid != LightDefault {
+		t.Fatalf("expected invalid hex overrides to be ignored and return LightDefault")
+	}
+
+	bgOpacity := Resolve(ResolveOptions{
+		ThemeID:         "default",
+		ColorMode:       "light",
+		BackgroundColor: "#e0f2fe",
+		SurfaceOpacity:  0.60,
+	})
+	if bgOpacity.Background != ui.Hex("#e0f2fe") {
+		t.Fatalf("expected custom Background #e0f2fe, got %+v", bgOpacity.Background)
+	}
+	if bgOpacity.Surface.A == 255 || bgOpacity.SurfaceHover.A == 255 || bgOpacity.SurfacePressed.A == 255 {
+		t.Fatalf("expected translucent Surface/Hover/Pressed with SurfaceOpacity=0.60, got alphas=%d,%d,%d",
+			bgOpacity.Surface.A, bgOpacity.SurfaceHover.A, bgOpacity.SurfacePressed.A)
+	}
+}
+
 func TestEffectsPaintGroundAndOverlayRenderCleanly(t *testing.T) {
 	for _, p := range All {
 		preset := p

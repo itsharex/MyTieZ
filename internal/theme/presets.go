@@ -438,15 +438,65 @@ func ApplyAccent(t *ui.Theme, accent ui.Color, dark bool) {
 	}
 }
 
+// ApplyBackground updates Background on t.
+func ApplyBackground(t *ui.Theme, bg ui.Color) {
+	t.Background = ui.RGB(bg.R, bg.G, bg.B)
+}
+
+// ApplySurface updates Surface and derives SurfaceHover/SurfacePressed on t.
+func ApplySurface(t *ui.Theme, surface ui.Color) {
+	solid := ui.RGB(surface.R, surface.G, surface.B)
+	t.Surface = solid
+	if Luminance(solid) < 0.2 {
+		t.SurfaceHover = solid.Mix(colorWhite, 0.06)
+		t.SurfacePressed = solid.Mix(colorWhite, 0.12)
+	} else {
+		t.SurfaceHover = solid.Mix(colorBlack, 0.04)
+		t.SurfacePressed = solid.Mix(colorBlack, 0.08)
+	}
+}
+
+// ApplySurfaceOpacity scales Surface, SurfaceHover, and SurfacePressed alpha on t.
+func ApplySurfaceOpacity(t *ui.Theme, opacity float32) {
+	if opacity <= 0 {
+		return
+	}
+	alpha := max(float32(0.05), min(opacity, 1))
+	t.Surface = ui.RGB(t.Surface.R, t.Surface.G, t.Surface.B).Alpha(alpha)
+	t.SurfaceHover = ui.RGB(t.SurfaceHover.R, t.SurfaceHover.G, t.SurfaceHover.B).Alpha(min(1, alpha+0.04))
+	t.SurfacePressed = ui.RGB(t.SurfacePressed.R, t.SurfacePressed.G, t.SurfacePressed.B).Alpha(min(1, alpha+0.08))
+}
+
+// ApplyBorder updates Border on t.
+func ApplyBorder(t *ui.Theme, border ui.Color) {
+	t.Border = ui.RGB(border.R, border.G, border.B)
+}
+
+// ApplyText updates Text and derives TextMuted on t.
+func ApplyText(t *ui.Theme, text ui.Color) {
+	solid := ui.RGB(text.R, text.G, text.B)
+	t.Text = solid
+	if t.Surface.A < 255 {
+		t.TextMuted = solid.Alpha(0.72)
+	} else {
+		t.TextMuted = solid.Mix(t.Surface, 0.35)
+	}
+}
+
 // ResolveOptions configures theme resolution for a window frame.
 type ResolveOptions struct {
-	ThemeID     string
-	ColorMode   string
-	AccentColor string
-	FontFamily  string
-	SystemDark  bool
-	Vibrancy    bool
-	TextScale   float32
+	ThemeID         string
+	ColorMode       string
+	AccentColor     string
+	BackgroundColor string
+	SurfaceColor    string
+	SurfaceOpacity  float32
+	BorderColor     string
+	TextColor       string
+	FontFamily      string
+	SystemDark      bool
+	Vibrancy        bool
+	TextScale       float32
 }
 
 // Resolve computes the effective *ui.Theme from user preferences and system state.
@@ -463,8 +513,12 @@ func Resolve(opts ResolveOptions) *ui.Theme {
 	vibrancy := opts.Vibrancy && preset.Backdrop != nil
 	scale := opts.TextScale
 	accentHex := store.NormalizeHexColor(opts.AccentColor)
+	bgHex := store.NormalizeHexColor(opts.BackgroundColor)
+	surfaceHex := store.NormalizeHexColor(opts.SurfaceColor)
+	borderHex := store.NormalizeHexColor(opts.BorderColor)
+	textHex := store.NormalizeHexColor(opts.TextColor)
 	fontFamily := strings.TrimSpace(opts.FontFamily)
-	if !vibrancy && (scale <= 0 || scale == 1) && accentHex == "" && fontFamily == "" {
+	if !vibrancy && (scale <= 0 || scale == 1) && accentHex == "" && bgHex == "" && surfaceHex == "" && opts.SurfaceOpacity <= 0 && borderHex == "" && textHex == "" && fontFamily == "" {
 		return base
 	}
 	cloned := *base
@@ -475,19 +529,31 @@ func Resolve(opts ResolveOptions) *ui.Theme {
 		cloned.FontSize *= scale
 		cloned.Spacing *= scale
 	}
+	if bgHex != "" {
+		ApplyBackground(&cloned, ui.Hex(bgHex))
+	}
+	if surfaceHex != "" {
+		ApplySurface(&cloned, ui.Hex(surfaceHex))
+	}
 	if vibrancy {
 		p := preset.Backdrop
 		if useDark {
-			glass := ui.RGB(255, 255, 255)
-			cloned.Surface = glass.Alpha(p.SurfaceDark)
-			cloned.SurfaceHover = glass.Alpha(p.SurfaceHoverDark)
-			cloned.SurfacePressed = glass.Alpha(p.SurfacePressDark)
-			cloned.Border = glass.Alpha(p.BorderDark)
+			baseSurface := ui.RGB(255, 255, 255)
+			hoverSurface, pressSurface := baseSurface, baseSurface
+			if surfaceHex != "" {
+				baseSurface = cloned.Surface
+				hoverSurface = cloned.SurfaceHover
+				pressSurface = cloned.SurfacePressed
+			}
+			cloned.Surface = baseSurface.Alpha(p.SurfaceDark)
+			cloned.SurfaceHover = hoverSurface.Alpha(p.SurfaceHoverDark)
+			cloned.SurfacePressed = pressSurface.Alpha(p.SurfacePressDark)
+			cloned.Border = ui.RGB(255, 255, 255).Alpha(p.BorderDark)
 			cloned.Text = ui.RGB(245, 246, 248)
 			if p.IsMica {
-				cloned.TextMuted = glass.Alpha(0.74)
+				cloned.TextMuted = ui.RGBA(255, 255, 255, 0.74)
 			} else {
-				cloned.TextMuted = glass.Alpha(0.78)
+				cloned.TextMuted = ui.RGBA(255, 255, 255, 0.78)
 			}
 		} else {
 			cloned.Surface = cloned.Surface.Alpha(p.SurfaceLight)
@@ -500,6 +566,22 @@ func Resolve(opts ResolveOptions) *ui.Theme {
 				cloned.TextMuted = cloned.Text.Alpha(0.74)
 			}
 		}
+	}
+	if opts.SurfaceOpacity > 0 {
+		ApplySurfaceOpacity(&cloned, opts.SurfaceOpacity)
+	}
+	if borderHex != "" {
+		ApplyBorder(&cloned, ui.Hex(borderHex))
+		if vibrancy {
+			if useDark {
+				cloned.Border = cloned.Border.Alpha(preset.Backdrop.BorderDark)
+			} else {
+				cloned.Border = cloned.Border.Alpha(preset.Backdrop.BorderLight)
+			}
+		}
+	}
+	if textHex != "" {
+		ApplyText(&cloned, ui.Hex(textHex))
 	}
 	if accentHex != "" {
 		ApplyAccent(&cloned, ui.Hex(accentHex), useDark)

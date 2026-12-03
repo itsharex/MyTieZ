@@ -108,7 +108,7 @@ func (a *clipApp) view(c *ui.Context) {
 	c.SetTheme(a.resolveTheme(c))
 	t := c.Theme()
 	c.Root().Background(a.rootBackground(c, t)).HandleInput(a.handleCardMenuScrollDismiss)
-	if preset.Effects.HasGround() {
+	if !a.settings.DisableEffects && preset.Effects.HasGround() {
 		c.Root().Draw(func(p *ui.Painter, r ui.Rect) {
 			theme.PaintGround(p, r, preset, t)
 		})
@@ -135,7 +135,7 @@ func (a *clipApp) view(c *ui.Context) {
 		} else {
 			a.mainView(c)
 		}
-		if preset.Effects.HasOverlay() {
+		if !a.settings.DisableEffects && preset.Effects.HasOverlay() {
 			ui.Box(c.Key("theme-overlay")).Absolute().Top(0).Right(0).Bottom(0).Left(0).PassThrough().Draw(func(p *ui.Painter, r ui.Rect) {
 				theme.PaintOverlay(p, r, preset, t)
 			})

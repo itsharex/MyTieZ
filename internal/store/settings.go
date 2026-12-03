@@ -42,10 +42,17 @@ type Settings struct {
 	CopyRulesEnabled         bool          `json:"copy_rules_enabled"`
 	CleanupRules             string        `json:"cleanup_rules"`
 	AppCopyRules             []AppCopyRule `json:"app_copy_rules"`
-	ColorMode                string   `json:"color_mode"`    // "system" | "light" | "dark"
-	Theme                    string   `json:"theme"`         // "default" | "mica" | "acrylic" | "sakura" | "walnut" | "cyberpunk" | "gold" | "mono" | "mochi" | "terminal"
-	AccentColor              string   `json:"accent_color"`  // "" (default blue) or "#rrggbb"
-	FontFamily               string   `json:"font_family"`   // "" (default Microsoft YaHei UI) or font family name
+	ColorMode                string   `json:"color_mode"`       // "system" | "light" | "dark"
+	Theme                    string   `json:"theme"`            // "default" | "mica" | "acrylic" | "sakura" | "walnut" | "cyberpunk" | "gold" | "mono" | "mochi" | "terminal"
+	AccentColor              string   `json:"accent_color"`     // "" (theme default) or "#rrggbb"
+	BackgroundColor          string   `json:"background_color"` // "" (theme default) or "#rrggbb"
+	SurfaceColor             string   `json:"surface_color"`    // "" (theme default) or "#rrggbb"
+	SurfaceOpacity           float32  `json:"surface_opacity"`  // 0 (theme default) or 0.05..1.0
+	BorderColor              string   `json:"border_color"`     // "" (theme default) or "#rrggbb"
+	TextColor                string   `json:"text_color"`       // "" (theme default) or "#rrggbb"
+	CardRadius               float32  `json:"card_radius"`      // 0 (preset default) or >0 custom radius
+	DisableEffects           bool     `json:"disable_effects"`  // disable preset canvas ground/overlay effects
+	FontFamily               string   `json:"font_family"`      // "" (default Microsoft YaHei UI) or font family name
 	CompactMode              bool     `json:"compact_mode"`
 	ShowAllCardActions       bool     `json:"show_all_card_actions"`
 	HideCardActions          bool     `json:"hide_card_actions"`
@@ -148,6 +155,20 @@ func (s *Store) LoadSettings() (Settings, error) {
 	}
 	cfg.Theme = NormalizeThemeID(cfg.Theme)
 	cfg.AccentColor = NormalizeHexColor(cfg.AccentColor)
+	cfg.BackgroundColor = NormalizeHexColor(cfg.BackgroundColor)
+	cfg.SurfaceColor = NormalizeHexColor(cfg.SurfaceColor)
+	if cfg.SurfaceOpacity > 0 {
+		cfg.SurfaceOpacity = max(0.05, min(cfg.SurfaceOpacity, 1))
+	} else {
+		cfg.SurfaceOpacity = 0
+	}
+	cfg.BorderColor = NormalizeHexColor(cfg.BorderColor)
+	cfg.TextColor = NormalizeHexColor(cfg.TextColor)
+	if cfg.CardRadius > 0 {
+		cfg.CardRadius = min(cfg.CardRadius, 32)
+	} else {
+		cfg.CardRadius = 0
+	}
 	cfg.FontFamily = strings.TrimSpace(cfg.FontFamily)
 	switch cfg.PasteMethod {
 	case "auto", "shift_insert", "ctrl_v", "game_mode":

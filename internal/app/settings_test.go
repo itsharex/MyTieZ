@@ -968,6 +968,34 @@ func TestThemePresetsResolveAndOverrideAccent(t *testing.T) {
 	if resolved.Accent != sakuraLight.Accent {
 		t.Fatalf("expected clearing accent to restore sakura accent %+v, got %+v", sakuraLight.Accent, resolved.Accent)
 	}
+
+	// Theme-level BackgroundColor / SurfaceColor / SurfaceOpacity / BorderColor / TextColor / CardRadius overrides resolve and persist.
+	a.settings.BackgroundColor = "#fef9c3"
+	a.settings.SurfaceColor = "#fef2f2"
+	a.settings.SurfaceOpacity = 0.75
+	a.settings.BorderColor = "#fca5a5"
+	a.settings.TextColor = "#450a0a"
+	a.settings.CardRadius = 10
+	a.settings.DisableEffects = true
+	a.persistSettings()
+	tt.Frame()
+	if resolved.Background != ui.Hex("#fef9c3") || resolved.Border != ui.Hex("#fca5a5") || resolved.Text != ui.Hex("#450a0a") {
+		t.Fatalf("expected resolved theme to apply bg/border/text overrides, got bg=%+v border=%+v text=%+v",
+			resolved.Background, resolved.Border, resolved.Text)
+	}
+	if resolved.Surface.R != 0xfe || resolved.Surface.G != 0xf2 || resolved.Surface.B != 0xf2 || resolved.Surface.A >= 255 {
+		t.Fatalf("expected translucent surface #fef2f2, got %+v", resolved.Surface)
+	}
+	if a.themeMetrics().RadiusCard != 10 {
+		t.Fatalf("expected CardRadius=10, got %v", a.themeMetrics().RadiusCard)
+	}
+	loaded, err := a.store.LoadSettings()
+	if err != nil {
+		t.Fatalf("LoadSettings: %v", err)
+	}
+	if loaded.BackgroundColor != "#fef9c3" || loaded.SurfaceColor != "#fef2f2" || loaded.SurfaceOpacity != 0.75 || loaded.BorderColor != "#fca5a5" || loaded.TextColor != "#450a0a" || loaded.CardRadius != 10 || !loaded.DisableEffects {
+		t.Fatalf("expected persisted theme overrides, got %+v", loaded)
+	}
 }
 
 func TestThemePickerUIAndSearch(t *testing.T) {

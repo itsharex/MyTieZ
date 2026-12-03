@@ -37,7 +37,11 @@ func (a *clipApp) activePreset() theme.Preset {
 }
 
 func (a *clipApp) themeMetrics() theme.Metrics {
-	return a.activePreset().Metrics
+	m := a.activePreset().Metrics
+	if a.settings.CardRadius > 0 {
+		m.RadiusCard = min(a.settings.CardRadius, 32)
+	}
+	return m
 }
 
 func (a *clipApp) themeMotion() theme.Motion {
@@ -97,12 +101,17 @@ func (a *clipApp) applyBackdrop() {
 
 func (a *clipApp) resolveTheme(c *ui.Context) *ui.Theme {
 	return theme.Resolve(theme.ResolveOptions{
-		ThemeID:     a.settings.Theme,
-		ColorMode:   a.settings.ColorMode,
-		AccentColor: a.settings.AccentColor,
-		FontFamily:  a.settings.FontFamily,
-		SystemDark:  c.Theme().Dark,
-		Vibrancy:    c.Vibrancy(),
-		TextScale:   c.Preferences().TextScale,
+		ThemeID:         a.settings.Theme,
+		ColorMode:       a.settings.ColorMode,
+		AccentColor:     a.settings.AccentColor,
+		BackgroundColor: a.settings.BackgroundColor,
+		SurfaceColor:    a.settings.SurfaceColor,
+		SurfaceOpacity:  a.settings.SurfaceOpacity,
+		BorderColor:     a.settings.BorderColor,
+		TextColor:       a.settings.TextColor,
+		FontFamily:      a.settings.FontFamily,
+		SystemDark:      c.Theme().Dark,
+		Vibrancy:        c.Vibrancy(),
+		TextScale:       c.Preferences().TextScale,
 	})
 }

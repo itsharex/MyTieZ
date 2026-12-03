@@ -27,9 +27,9 @@ const (
 	// without evicting warm bitmaps, preventing working set from creeping up.
 	heapReleaseDelay = 5 * time.Second
 	// idleUnloadDelay unloads hidden UI caches and item slices after the panel
-	// stays hidden for 1 minute (inspired by CopyQ's tab expiration), allowing
+	// stays hidden for 10 minutes (inspired by CopyQ's tab expiration), allowing
 	// long-running background instances to settle at minimal RAM usage.
-	idleUnloadDelay = 1 * time.Minute
+	idleUnloadDelay = 10 * time.Minute
 )
 
 type clipApp struct {

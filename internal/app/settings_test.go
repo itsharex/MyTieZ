@@ -593,7 +593,7 @@ func TestFontPickerLazyAndPersistence(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(250 * time.Millisecond)
-	tt.Wheel(panelWidth/2, panelHeight/2, 0, 260)
+	tt.Wheel(panelWidth/2, panelHeight/2, 0, 540)
 	tt.Advance(250 * time.Millisecond)
 	if a.fontPicker.loaded {
 		t.Fatalf("expected fontPicker.loaded=false before opening font picker")

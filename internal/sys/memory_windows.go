@@ -35,7 +35,7 @@ const (
 	// shared system DLLs, and GPU/font pages stay resident without page-fault thrash.
 	memoryActiveSoftMinBytes = 48 << 20
 	memoryActiveSoftMaxBytes = 80 << 20
-	// Idle-unload trim (after 1m hidden) uses a 32-64 MB soft working set target
+	// Idle-unload trim (after 10m hidden) uses a 32-64 MB soft working set target
 	// aligned with the unloaded process's natural total working set.
 	memoryIdleSoftMinBytes = 32 << 20
 	memoryIdleSoftMaxBytes = 64 << 20

@@ -210,10 +210,12 @@ func (a *clipApp) renderTextEditorDialog(c *ui.Context) {
 			a.saveTextEditor()
 			return
 		}
+		m := a.themeMetrics()
+		mo := a.themeMotion()
 		room := max(float32(280), a.panelWidth()-32)
 		panelBorder := t.Border.Mix(t.TextMuted, 0.22)
 		panel.Width(min(float32(368), room)).
-			Padding(12, 14, 12, 14).Gap(8).Radius(radiusCard).
+			Padding(12, 14, 12, 14).Gap(8).Radius(m.RadiusCard).
 			Background(a.floatingSurface(c, t)).Border(1, panelBorder).
 			Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, shadowAlpha(t, 0.14, 0.38))).
 			Children(func() {
@@ -221,7 +223,7 @@ func (a *clipApp) renderTextEditorDialog(c *ui.Context) {
 
 				area := ui.TextArea(c.Key("text-editor-area"), &a.textEditor.content).
 					Bind(&a.textEditor.handle).
-					FillWidth().Height(160).Padding(9, 10).Radius(radiusGroup).
+					FillWidth().Height(160).Padding(9, 10).Radius(m.RadiusGroup).
 					FontSize(13).LineHeight(1.45).
 					Background(t.Background).Border(1, t.Border).
 					Placeholder(msgs.TextEditorPlaceholder()).
@@ -240,12 +242,12 @@ func (a *clipApp) renderTextEditorDialog(c *ui.Context) {
 					ui.Text(c, msgs.TextEditorHint()).Grow(1).Shrink(1).
 						FontSize(11).TextColor(t.TextMuted).SingleLine()
 
-					cancelBtn := ui.ButtonBase(c.Key("text-editor-cancel")).Height(28).Padding(0, 11).Radius(radiusGroup).Label(msgs.DialogCancel())
+					cancelBtn := ui.ButtonBase(c.Key("text-editor-cancel")).Height(28).Padding(0, 11).Radius(m.ControlRadius(28)).Label(msgs.DialogCancel())
 					cancelBg := ui.Transparent
 					if cancelBtn.Hovered() {
 						cancelBg = t.SurfaceHover
 					}
-					cancelBtn.Background(cancelBg).Border(1, t.Border.Alpha(0.7)).Transition(colorTransition).
+					cancelBtn.Background(cancelBg).Border(1, t.Border.Alpha(0.7)).Transition(mo.Color).
 						OnClick(func() {
 							a.closeTextEditor()
 						}).
@@ -253,12 +255,12 @@ func (a *clipApp) renderTextEditorDialog(c *ui.Context) {
 							ui.Text(c, msgs.DialogCancel()).FontSize(12.5).FontWeight(500).TextColor(t.TextMuted)
 						})
 
-					saveBtn := ui.ButtonBase(c.Key("text-editor-save")).Height(28).Padding(0, 13).Radius(radiusGroup).Label(msgs.TextEditorSave())
+					saveBtn := ui.ButtonBase(c.Key("text-editor-save")).Height(28).Padding(0, 13).Radius(m.ControlRadius(28)).Label(msgs.TextEditorSave())
 					sBg := t.Accent
 					if saveBtn.Hovered() {
 						sBg = t.AccentHover
 					}
-					saveBtn.Background(sBg).Transition(colorTransition).
+					saveBtn.Background(sBg).Transition(mo.Color).
 						OnClick(func() {
 							a.saveTextEditor()
 						}).

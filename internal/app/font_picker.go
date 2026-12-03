@@ -85,6 +85,8 @@ func (a *clipApp) setFontFamily(family string) {
 
 func (a *clipApp) renderFontPickerSection(c *ui.Context, msgs locales.Messages) {
 	t := c.Theme()
+	m := a.themeMetrics()
+	mo := a.themeMotion()
 	curFont := strings.TrimSpace(a.settings.FontFamily)
 	displayLabel := curFont
 	if displayLabel == "" {
@@ -95,7 +97,7 @@ func (a *clipApp) renderFontPickerSection(c *ui.Context, msgs locales.Messages) 
 		// 触发行：左侧标题 + 右侧胶囊按钮
 		ui.Row(c).FillWidth().MinHeight(36).AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(12).Children(func() {
 			a.renderSettingTitle(c, msgs.SettingsFont(), "").Shrink(0)
-			trig := ui.ButtonBase(c).Height(pillHeight).MaxWidth(210).Padding(0, 12).Radius(radiusGroup).
+			trig := ui.ButtonBase(c).Height(m.PillHeight).MaxWidth(210).Padding(0, 12).Radius(m.ControlRadius(m.PillHeight)).
 				Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(8).
 				Label(msgs.SettingsFontPickerA11y())
 			bg := t.Surface
@@ -107,7 +109,7 @@ func (a *clipApp) renderFontPickerSection(c *ui.Context, msgs locales.Messages) 
 				bg = t.SurfaceHover
 				border = t.Border
 			}
-			trig.Background(bg).Border(1, border).Transition(colorTransition).
+			trig.Background(bg).Border(1, border).Transition(mo.Color).
 				OnClick(func() {
 					a.expanded.fontPicker = !a.expanded.fontPicker
 					if a.expanded.fontPicker {
@@ -131,12 +133,12 @@ func (a *clipApp) renderFontPickerSection(c *ui.Context, msgs locales.Messages) 
 		a.ensureSystemFonts()
 
 		// 展开面板：搜索框 + 可滚动字体预览列表
-		ui.Column(c).FillWidth().Padding(10).Gap(8).Radius(radiusGroup).
+		ui.Column(c).FillWidth().Padding(10).Gap(8).Radius(m.RadiusGroup).
 			Background(t.Surface).Border(1, t.Border.Alpha(0.65)).
 			Children(func() {
 				ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
 					searchWrap := ui.Row(c).Grow(1).Height(30).Padding(0, 8).Gap(6).AlignItems(ui.Center).
-						Radius(radiusMicro).Background(t.SurfaceHover).Border(1, t.Border.Alpha(0.65)).
+						Radius(m.RadiusMicro).Background(t.SurfaceHover).Border(1, t.Border.Alpha(0.65)).
 						ObserveInput(func(ev ui.InputEvent) {
 							if ev.Kind == ui.InputPointerDown {
 								a.activatePanelForInput()
@@ -164,13 +166,13 @@ func (a *clipApp) renderFontPickerSection(c *ui.Context, msgs locales.Messages) 
 					})
 
 					if curFont != "" {
-						resetBtn := ui.ButtonBase(c).Height(30).Padding(0, 8).Radius(radiusMicro).Center().
+						resetBtn := ui.ButtonBase(c).Height(30).Padding(0, 8).Radius(m.RadiusMicro).Center().
 							Label(msgs.SettingsFontReset())
 						bg := t.SurfaceHover
 						if resetBtn.Hovered() {
 							bg = t.SurfacePressed
 						}
-						resetBtn.Background(bg).Transition(colorTransition).
+						resetBtn.Background(bg).Transition(mo.Color).
 							OnClick(func() {
 								a.setFontFamily("")
 							}).
@@ -217,7 +219,9 @@ func fmtDefaultFontLabel(msgs locales.Messages) string {
 
 func (a *clipApp) renderFontOptionRow(c *ui.Context, family, label string, mono, selected bool) {
 	t := c.Theme()
-	btn := ui.ButtonBase(c).FillWidth().Height(32).Padding(0, 10).Radius(radiusMicro).
+	m := a.themeMetrics()
+	mo := a.themeMotion()
+	btn := ui.ButtonBase(c).FillWidth().Height(32).Padding(0, 10).Radius(m.RadiusMicro).
 		Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(8).Label(label)
 	bg := ui.Transparent
 	if selected {
@@ -231,7 +235,7 @@ func (a *clipApp) renderFontOptionRow(c *ui.Context, family, label string, mono,
 		fg = t.Accent
 		weight = 600
 	}
-	btn.Background(bg).Transition(colorTransition).
+	btn.Background(bg).Transition(mo.Color).
 		OnClick(func() {
 			a.setFontFamily(family)
 		}).

@@ -64,7 +64,7 @@ type clipApp struct {
 	thumbs               *bitmapCache
 	appIcons             *bitmapCache
 	richSpans            map[int64][]ui.Span
-	richSpansDark        bool
+	richSpansTheme       richSpanThemeKey
 	revealedSensitive    map[int64]bool
 	tempFiles            map[string]struct{}
 	externalEditWatches  map[string]*externalEditWatch
@@ -413,7 +413,7 @@ func (a *clipApp) ready() {
 		Frameless:       true,
 		Transparent:     true,
 		BackgroundColor: "transparent",
-		Vibrancy:        backdropVibrancy(a.settings.BackdropMode),
+		Vibrancy:        a.activePreset().Vibrancy(),
 		CornerRadius:    22,
 		Width:           winW,
 		Height:          winH,

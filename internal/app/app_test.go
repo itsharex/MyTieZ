@@ -1006,4 +1006,56 @@ func TestTruncatedTagChipTooltip(t *testing.T) {
 	}
 }
 
+func TestRichPreviewSpansInvalidateOnThemeAndAccentChange(t *testing.T) {
+	st, err := store.OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	a := newClipApp(st, nil)
+	item := store.ClipItem{
+		ID:   42,
+		HTML: `<a href="https://example.com">link</a>`,
+	}
+
+	// 1. Default dark theme caches link with default dark accent.
+	defDark := a.activeThemeBase(true)
+	spans1 := a.getRichPreviewSpans(item, defDark)
+	if len(spans1) == 0 || spans1[0].Color != defDark.Accent {
+		t.Fatalf("expected link span with default dark accent %+v, got %+v", defDark.Accent, spans1)
+	}
+
+	// 2. Switching to sakura in the same dark mode must invalidate cached spans.
+	a.setTheme("sakura")
+	if a.richSpans != nil {
+		t.Fatalf("expected setTheme to clear richSpans cache")
+	}
+	sakuraDark := a.activeThemeBase(true)
+	spans2 := a.getRichPreviewSpans(item, sakuraDark)
+	if len(spans2) == 0 || spans2[0].Color != sakuraDark.Accent || spans2[0].Color == defDark.Accent {
+		t.Fatalf("expected link span updated to sakura dark accent %+v, got %+v", sakuraDark.Accent, spans2)
+	}
+
+	// 3. Changing accent color in the same dark mode without clearing manually also invalidates via theme key.
+	customDark := *sakuraDark
+	applyAccentColor(&customDark, ui.Hex("#10b981"), true)
+	spans3 := a.getRichPreviewSpans(item, &customDark)
+	if len(spans3) == 0 || spans3[0].Color != customDark.Accent {
+		t.Fatalf("expected link span updated to custom accent %+v, got %+v", customDark.Accent, spans3)
+	}
+
+	// 4. setAccentColor and resetSettings proactively drop cached richSpans.
+	a.setAccentColor("#10b981")
+	if a.richSpans != nil {
+		t.Fatalf("expected setAccentColor to clear richSpans cache")
+	}
+	a.getRichPreviewSpans(item, &customDark)
+	a.resetSettings()
+	if a.richSpans != nil {
+		t.Fatalf("expected resetSettings to clear richSpans cache")
+	}
+}
+
+
 

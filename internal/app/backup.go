@@ -200,16 +200,18 @@ func (a *clipApp) renderBackupDialog(c *ui.Context) {
 			a.backup.password = ""
 			return
 		}
+		m := a.themeMetrics()
+		mo := a.themeMotion()
 		room := max(float32(260), a.panelWidth()-48)
 		panel.Width(min(float32(320), room)).
-			Padding(18).Gap(10).Radius(radiusCard).
+			Padding(18).Gap(10).Radius(m.RadiusCard).
 			Background(a.floatingSurface(c, t)).Border(1, t.Border).
 			Shadow(0, 10, 30, 0, ui.RGBA(0, 0, 0, shadowAlpha(t, 0.16, 0.4))).
 			Children(func() {
 				ui.Text(c, title).FontSize(15).FontWeight(600).TextColor(t.Text)
 				ui.Text(c, desc).FontSize(12.5).TextColor(t.TextMuted).Wrap()
 
-				ui.Row(c).FillWidth().Height(36).Padding(0, 10).Radius(radiusGroup).
+				ui.Row(c).FillWidth().Height(36).Padding(0, 10).Radius(m.RadiusGroup).
 					Background(t.Surface).Border(1, t.Border).AlignItems(ui.Center).
 					Children(func() {
 						inp := ui.TextInputBase(c, &a.backup.password).Bind(&a.backup.passHandle).
@@ -226,12 +228,12 @@ func (a *clipApp) renderBackupDialog(c *ui.Context) {
 					})
 
 				ui.Row(c).FillWidth().Justify(ui.End).Gap(8).Margin(4, 0, 0, 0).Children(func() {
-					cancelBtn := ui.ButtonBase(c).Height(pillHeight).Padding(0, 14).Radius(radiusGroup).Label(msgs.DialogCancel())
+					cancelBtn := ui.ButtonBase(c).Height(m.PillHeight).Padding(0, 14).Radius(m.ControlRadius(m.PillHeight)).Label(msgs.DialogCancel())
 					cBg := t.Surface
 					if cancelBtn.Hovered() {
 						cBg = t.SurfaceHover
 					}
-					cancelBtn.Background(cBg).Border(1, t.Border.Alpha(0.7)).Transition(colorTransition).
+					cancelBtn.Background(cBg).Border(1, t.Border.Alpha(0.7)).Transition(mo.Color).
 						OnClick(func() {
 							a.backup.open = false
 							a.backup.password = ""
@@ -240,12 +242,12 @@ func (a *clipApp) renderBackupDialog(c *ui.Context) {
 							ui.Text(c, msgs.DialogCancel()).FontSize(13).FontWeight(500).TextColor(t.Text)
 						})
 
-					okBtn := ui.ButtonBase(c).Height(pillHeight).Padding(0, 14).Radius(radiusGroup).Label(confirmLabel)
+					okBtn := ui.ButtonBase(c).Height(m.PillHeight).Padding(0, 14).Radius(m.ControlRadius(m.PillHeight)).Label(confirmLabel)
 					oBg := t.Accent
 					if okBtn.Hovered() {
 						oBg = t.AccentHover
 					}
-					okBtn.Background(oBg).Transition(colorTransition).
+					okBtn.Background(oBg).Transition(mo.Color).
 						OnClick(func() {
 							a.confirmBackupDialog()
 						}).

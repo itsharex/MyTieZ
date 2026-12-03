@@ -3,6 +3,7 @@ package store
 import (
 	"database/sql"
 	"encoding/json"
+	"slices"
 	"strings"
 )
 
@@ -42,7 +43,7 @@ type Settings struct {
 	CleanupRules             string        `json:"cleanup_rules"`
 	AppCopyRules             []AppCopyRule `json:"app_copy_rules"`
 	ColorMode                string   `json:"color_mode"`    // "system" | "light" | "dark"
-	BackdropMode             string   `json:"backdrop_mode"` // "solid" | "mica" | "mica_alt" | "acrylic_base" | "acrylic"
+	Theme                    string   `json:"theme"`         // "default" | "mica" | "acrylic" | "sakura" | "walnut" | "cyberpunk" | "gold" | "mono" | "mochi" | "terminal"
 	AccentColor              string   `json:"accent_color"`  // "" (default blue) or "#rrggbb"
 	FontFamily               string   `json:"font_family"`   // "" (default Microsoft YaHei UI) or font family name
 	CompactMode              bool     `json:"compact_mode"`
@@ -83,7 +84,7 @@ func DefaultSettings() Settings {
 		SensitiveMaskPrefix: 3,
 		SensitiveMaskSuffix: 3,
 		ColorMode:           "system",
-		BackdropMode:        "solid",
+		Theme:               "default",
 		CompactMode:         false,
 		ShowAllCardActions:  true,
 		HideCardActions:     false,
@@ -127,11 +128,25 @@ func (s *Store) LoadSettings() (Settings, error) {
 	if cfg.ColorMode != "system" && cfg.ColorMode != "light" && cfg.ColorMode != "dark" {
 		cfg.ColorMode = "system"
 	}
-	switch cfg.BackdropMode {
-	case "solid", "mica", "mica_alt", "acrylic_base", "acrylic":
-	default:
-		cfg.BackdropMode = DefaultSettings().BackdropMode
+	if strings.TrimSpace(cfg.Theme) == "" || cfg.Theme == "default" {
+		var rawMap map[string]json.RawMessage
+		if json.Unmarshal([]byte(raw), &rawMap) == nil {
+			if _, hasTheme := rawMap["theme"]; !hasTheme {
+				var legacy struct {
+					BackdropMode string `json:"backdrop_mode"`
+				}
+				if json.Unmarshal([]byte(raw), &legacy) == nil {
+					switch legacy.BackdropMode {
+					case "mica", "mica_alt":
+						cfg.Theme = "mica"
+					case "acrylic", "acrylic_base":
+						cfg.Theme = "acrylic"
+					}
+				}
+			}
+		}
 	}
+	cfg.Theme = NormalizeThemeID(cfg.Theme)
 	cfg.AccentColor = NormalizeHexColor(cfg.AccentColor)
 	cfg.FontFamily = strings.TrimSpace(cfg.FontFamily)
 	switch cfg.PasteMethod {
@@ -185,6 +200,21 @@ func (s *Store) ResetSettings() (Settings, error) {
 		return cfg, err
 	}
 	return cfg, nil
+}
+
+// BuiltinThemeIDs lists all supported built-in theme IDs in canonical order.
+var BuiltinThemeIDs = []string{
+	"default", "mica", "acrylic", "sakura", "walnut",
+	"cyberpunk", "gold", "mono", "mochi", "terminal",
+}
+
+// NormalizeThemeID 校验并规范化内置主题 ID，未知或空值返回 "default"。
+func NormalizeThemeID(raw string) string {
+	norm := strings.ToLower(strings.TrimSpace(raw))
+	if slices.Contains(BuiltinThemeIDs, norm) {
+		return norm
+	}
+	return "default"
 }
 
 // NormalizeHexColor 校验并规范化 #RRGGBB 格式颜色，不合法时返回空字符串。

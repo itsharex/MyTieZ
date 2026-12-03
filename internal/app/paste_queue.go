@@ -401,7 +401,7 @@ func (a *clipApp) renderFloatingBarActionBtn(c *ui.Context, key string, icon *ui
 	} else if btn.Hovered() {
 		bg = t.SurfaceHover
 	}
-	btn.Background(bg).Transition(colorTransition).
+	btn.Background(bg).Transition(a.themeMotion().Color).
 		OnClick(onClick).
 		Children(func() {
 			ui.Icon(c, icon).FontSize(12.5).TextColor(fg)
@@ -424,7 +424,7 @@ func (a *clipApp) renderFloatingBarIconBtn(c *ui.Context, key string, icon *ui.S
 			fg = t.Text
 		}
 	}
-	btn.Background(bg).Transition(colorTransition).
+	btn.Background(bg).Transition(a.themeMotion().Color).
 		OnClick(onClick).
 		Children(func() {
 			ui.Icon(c, icon).FontSize(14).TextColor(fg)

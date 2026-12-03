@@ -23,9 +23,8 @@ const (
 	cardMenuMinWidth      float32 = 104
 	cardMenuMaxWidth      float32 = 148
 	fileMenuMultiMaxWidth float32 = 236
-	fileMenuTitleFontSize  float32 = 12
-	fileMenuSubFontSize    float32 = 10.5
-	fileMenuPanelRadius    float32 = 10
+	fileMenuTitleFontSize float32 = 12
+	fileMenuSubFontSize   float32 = 10.5
 )
 
 type cardMenuState struct {
@@ -386,14 +385,14 @@ func (a *clipApp) cardPopoverPanelStyle(c *ui.Context, t *ui.Theme, maxW float32
 		}
 		panelIdx++
 		panel.MinWidth(minW).MaxWidth(curMaxW).
-			Padding(4).Radius(fileMenuPanelRadius).
+			Padding(4).Radius(a.themeMetrics().RadiusGroup).
 			Background(bg).Border(1, t.Border).
 			NoShadow().Shadow(0, 6, 18, 0, ui.RGBA(0, 0, 0, sa))
 	}
 }
 
-func cardPopoverItemStyle(item ui.Element) {
-	item.Padding(4, 8).Radius(radiusMicro)
+func (a *clipApp) cardPopoverItemStyle(item ui.Element) {
+	item.Padding(4, 8).Radius(a.themeMetrics().RadiusMicro)
 }
 
 func styleCardMenuItem(it *ui.MenuItem, title, subtitle string) *ui.MenuItem {
@@ -531,10 +530,12 @@ func (a *clipApp) buildSingleFileMenuItems(c *ui.Context, item store.ClipItem, m
 
 func (a *clipApp) renderFileOpenMenuBtn(c *ui.Context, item store.ClipItem, active bool) {
 	t := c.Theme()
+	m := a.themeMetrics()
+	mo := a.themeMotion()
 	msgs := locales.In(c.Locale())
 	label := msgs.CardActionOpenFiles()
 	btn := ui.ButtonBase(c.Key("file-open-menu")).
-		Size(cardActionSize, cardActionSize).Center().Radius(cardActionSize / 2).
+		Size(m.CardActionSize, m.CardActionSize).Center().Radius(m.CardActionSize / 2).
 		Label(label)
 	a.attachTooltip(c, btn, label)
 	bg := t.Surface
@@ -549,7 +550,7 @@ func (a *clipApp) renderFileOpenMenuBtn(c *ui.Context, item store.ClipItem, acti
 		border = t.Border.Mix(t.TextMuted, 0.35)
 		fg = t.Text
 	}
-	btn.Background(bg).Border(1, border).Transition(colorTransition).
+	btn.Background(bg).Border(1, border).Transition(mo.Color).
 		Children(func() {
 			ui.Icon(c, iconOpen).FontSize(13).TextColor(fg)
 		}).
@@ -560,7 +561,7 @@ func (a *clipApp) renderFileOpenMenuBtn(c *ui.Context, item store.ClipItem, acti
 			Self:  ui.AnchorTopEnd,
 			Open:  a.fileMenuOpenPtr(item.ID),
 			Panel: a.cardPopoverPanelStyle(c, t, min(fileMenuMultiMaxWidth, a.panelWidth()-64)),
-			Item:  cardPopoverItemStyle,
+			Item:  a.cardPopoverItemStyle,
 		})
 }
 
@@ -590,6 +591,6 @@ func (a *clipApp) attachCardContextMenu(c *ui.Context, card ui.Element, item sto
 		a.buildCardContextMenu(c, item, m)
 	}, ui.PopoverMenuOptions{
 		Panel: a.cardPopoverPanelStyle(c, t, min(cardMenuMaxWidth, a.panelWidth()-64)),
-		Item:  cardPopoverItemStyle,
+		Item:  a.cardPopoverItemStyle,
 	})
 }

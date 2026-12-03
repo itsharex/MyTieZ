@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"mytiez/internal/store"
+	"mytiez/internal/theme"
 	"mytiez/locales"
 
 	"github.com/egoist/mygo"
@@ -25,7 +26,9 @@ const (
 
 func (a *clipApp) renderHeaderIconBtn(c *ui.Context, icon *ui.SVG, label string, active, danger bool, onClick func()) ui.Element {
 	t := c.Theme()
-	btn := ui.ButtonBase(c).Size(headerBtnSize, headerBtnSize).Center().Radius(headerBtnRadius).Label(label)
+	m := a.themeMetrics()
+	mo := a.themeMotion()
+	btn := ui.ButtonBase(c).Size(m.HeaderBtnSize, m.HeaderBtnSize).Center().Radius(m.HeaderBtnRadius).Label(label)
 	a.attachTooltip(c, btn, label)
 	bg := t.Surface
 	border := t.Border
@@ -57,7 +60,7 @@ func (a *clipApp) renderHeaderIconBtn(c *ui.Context, icon *ui.SVG, label string,
 	sa := shadowAlpha(t, 0.06, 0.22)
 	btn.Background(bg).Border(1, border).
 		Shadow(0, 1, 3, 0, ui.RGBA(0, 0, 0, sa)).
-		Transition(colorTransition).
+		Transition(mo.Color).
 		OnClick(onClick).
 		Children(func() { ui.Icon(c, icon).FontSize(16).TextColor(fg) })
 	return btn
@@ -97,9 +100,15 @@ func (a *clipApp) view(c *ui.Context) {
 		c.DisableAnimations()
 		a.snapNextFrame = false
 	}
+	preset := a.activePreset()
 	c.SetTheme(a.resolveTheme(c))
 	t := c.Theme()
 	c.Root().Background(a.rootBackground(c, t))
+	if preset.Effects.HasGround() {
+		c.Root().Draw(func(p *ui.Painter, r ui.Rect) {
+			theme.PaintGround(p, r, preset, t)
+		})
+	}
 
 	ui.Box(c.Key("app-pages")).Fill().Clip().Children(func() {
 		if a.showSettings {
@@ -116,12 +125,17 @@ func (a *clipApp) view(c *ui.Context) {
 					}
 				}
 			}
-			if a.showSettings {
-				a.settingsView(c)
-				return
-			}
 		}
-		a.mainView(c)
+		if a.showSettings {
+			a.settingsView(c)
+		} else {
+			a.mainView(c)
+		}
+		if preset.Effects.HasOverlay() {
+			ui.Box(c.Key("theme-overlay")).Absolute().Top(0).Right(0).Bottom(0).Left(0).PassThrough().Draw(func(p *ui.Painter, r ui.Rect) {
+				theme.PaintOverlay(p, r, preset, t)
+			})
+		}
 	})
 
 	msgs := locales.In(c.Locale())
@@ -152,6 +166,8 @@ func (a *clipApp) view(c *ui.Context) {
 
 func (a *clipApp) mainView(c *ui.Context) {
 	t := c.Theme()
+	m := a.themeMetrics()
+	mo := a.themeMotion()
 	var enterPressed bool
 	if !a.hasBlockingModal() && !a.hasOpenFileMenu() {
 		if a.tags.editingID != 0 && c.Shortcut(0, ui.KeyEscape) {
@@ -195,7 +211,7 @@ func (a *clipApp) mainView(c *ui.Context) {
 	page.Children(func() {
 		// 顶部标题栏（常驻固定；搜索栏展开时收紧下边距，收起时保持 10px 平衡高度）
 		ui.Column(c).Padding(8, 16, 10-5*p, 16).Children(func() {
-			ui.Row(c).Height(headerBtnSize).AlignItems(ui.Center).Gap(5).DragWindow().Children(func() {
+			ui.Row(c).Height(m.HeaderBtnSize).AlignItems(ui.Center).Gap(5).DragWindow().Children(func() {
 				ui.Text(c, "MyTieZ").FontSize(18).Bold().TextColor(t.Text)
 				ui.Box(c).Grow(1)
 
@@ -224,7 +240,7 @@ func (a *clipApp) mainView(c *ui.Context) {
 		// 搜索框与分类筛选栏（离开顶部时收起，滚回最顶部再向上滚展开）
 		ctrlWrap := ui.Column(c.Key("header-controls")).FillWidth()
 		if p < 1 {
-			const controlsFullHeight float32 = 92 // 2(top pad) + 46(search) + 8(gap) + 28(tabs) + 8(bottom pad)
+			controlsFullHeight := 2 + (m.SearchBoxHeight + 2) + 8 + m.FilterPillHeight + 8
 			ctrlWrap.ClipY().Height(p * controlsFullHeight).Opacity(p)
 		}
 		if p > 0 {
@@ -233,8 +249,8 @@ func (a *clipApp) mainView(c *ui.Context) {
 				if (!a.panelNoActivate && a.searchHandle.Focused(c)) || (a.panelNoActivate && a.routedSearchActive) {
 					searchBorder = t.Accent
 				}
-				ui.Row(c).Height(searchBoxHeight).Padding(0, 12).Gap(8).AlignItems(ui.Center).Radius(radiusControl).
-					Background(t.Surface).Border(1, searchBorder).Transition(colorTransition).
+				ui.Row(c).Height(m.SearchBoxHeight).Padding(0, 12).Gap(8).AlignItems(ui.Center).Radius(m.SearchRadius()).
+					Background(t.Surface).Border(1, searchBorder).Transition(mo.Color).
 					ObserveInput(func(ev ui.InputEvent) {
 						if ev.Kind == ui.InputPointerDown {
 							a.onSearchBoxPointerDown()
@@ -254,7 +270,7 @@ func (a *clipApp) mainView(c *ui.Context) {
 							a.scheduleSearchReload()
 						}
 						if a.query != "" {
-							ui.ButtonBase(c).Size(24, 24).Center().Radius(radiusMicro).Label(msgs.SearchClear()).OnClick(func() {
+							ui.ButtonBase(c).Size(24, 24).Center().Radius(m.RadiusMicro).Label(msgs.SearchClear()).OnClick(func() {
 								a.clearSearch(c)
 							}).Children(func() {
 								ui.Icon(c, iconClear).FontSize(16).TextColor(t.TextMuted)
@@ -275,7 +291,7 @@ func (a *clipApp) mainView(c *ui.Context) {
 						for i, label := range tabLabels {
 							tabIdx := i + 1
 							active := a.filterIdx == tabIdx
-							tab := ui.ButtonBase(c).Height(filterPillHeight).Padding(0, 9).Radius(radiusMicro).Label(label)
+							tab := ui.ButtonBase(c).Height(m.FilterPillHeight).Padding(0, 9).Radius(m.FilterRadius()).Label(label)
 							tabBg, tabBorder, tabText := t.Surface, t.Border, t.TextMuted
 							tabWeight := 400
 							if active {
@@ -288,7 +304,7 @@ func (a *clipApp) mainView(c *ui.Context) {
 								tabBorder = t.Border.Mix(t.TextMuted, 0.35)
 								tabText = t.Text
 							}
-							tab.Background(tabBg).Border(1, tabBorder).Transition(colorTransition).
+							tab.Background(tabBg).Border(1, tabBorder).Transition(mo.Color).
 								OnClick(func() {
 									if a.filterIdx == tabIdx {
 										a.filterIdx = 0
@@ -319,7 +335,7 @@ func (a *clipApp) mainView(c *ui.Context) {
 		}
 		a.list.Selected = nil
 		a.list.KeepOffset = true
-		a.list.MoveAnimation = &ui.Snappy
+		a.list.MoveAnimation = mo.ListMove
 		a.list.Reorder = nil
 		a.list.Key = func(i int) any { return items[i].ID }
 		a.list.Label = func(i int) string {
@@ -379,7 +395,7 @@ func (a *clipApp) flushPendingToast(c *ui.Context) {
 			op := p.Root.Animate("toast-opacity", 1, 150*time.Millisecond)
 			p.Root.Row().Justify(ui.Center).AlignItems(ui.Center).Gap(8).
 				MinWidth(140).MaxWidth(maxW).
-				Padding(11, 20).Radius(radiusCard).
+				Padding(11, 20).Radius(a.themeMetrics().RadiusCard).
 				Background(a.floatingSurface(c, t)).Border(1, t.Border).
 				Shadow(0, 6, 18, 0, ui.RGBA(0, 0, 0, sa)).
 				Opacity(op).
@@ -437,6 +453,8 @@ func (a *clipApp) renderCard(row ui.ListRow, item store.ClipItem, items []store.
 	t := c.Theme()
 	msgs := locales.In(c.Locale())
 
+	m := a.themeMetrics()
+	mo := a.themeMotion()
 	hovered := row.Hovered()
 	pressed := row.Pressed()
 	multiPos := a.multiSelectPositionOf(item.ID)
@@ -463,29 +481,30 @@ func (a *clipApp) renderCard(row ui.ListRow, item store.ClipItem, items []store.
 		}
 	case hovered:
 		borderColor = t.Border.Mix(t.TextMuted, 0.28)
-		translateY = -2
+		translateY = mo.CardHoverLift
 		shadowAlpha = 0.08
 		if t.Dark {
 			shadowAlpha = 0.28
 		}
 	}
 
-	var padTop, padX, padBottom, gap float32 = 10, 12, 11, 0
+	padTop, padX, padBottom := m.CardPadTop, m.CardPadX, m.CardPadBottom
+	var gap float32
 	maxLines := 4
 	bodySize := float32(14)
 	if a.settings.CompactMode {
-		padTop, padX, padBottom, gap = 6, 10, 6, 2
+		padTop, padX, padBottom, gap = 6, max(8, m.CardPadX-2), 6, 2
 		maxLines = 1
 		bodySize = 13
 	}
 
 	canDragPinned := item.Pinned && pinnedCount >= 2 && !a.multiSelectMode
 	canDragOut := !a.multiSelectMode && canDragOutItem(item)
-	card := ui.Column(c).Padding(padTop, padX, padBottom, padX).Gap(gap).Radius(radiusCard).
+	card := ui.Column(c).Padding(padTop, padX, padBottom, padX).Gap(gap).Radius(m.RadiusCard).
 		Background(bg).Border(1, borderColor).
 		Shadow(0, 4, 12, 0, ui.RGBA(0, 0, 0, shadowAlpha)).
-		AnimatePose(ui.Pose{Y: translateY}, ui.Animation{Duration: 240 * time.Millisecond, Ease: ui.EaseOut}).
-		Transition(cardTransition)
+		AnimatePose(ui.Pose{Y: translateY}, mo.CardPose).
+		Transition(mo.Card)
 	if canDragPinned {
 		card.Drag(pinnedCardDrag{index: row.Index})
 		if over, ok := ui.DragOver[pinnedCardDrag](card); ok && over.index != row.Index {
@@ -508,7 +527,7 @@ func (a *clipApp) renderCard(row ui.ListRow, item store.ClipItem, items []store.
 	}
 	card.
 		Children(func() {
-			ui.Row(c).MinHeight(cardActionSize).AlignItems(ui.Center).Gap(4).Children(func() {
+			ui.Row(c).MinHeight(m.CardActionSize).AlignItems(ui.Center).Gap(4).Children(func() {
 				if a.multiSelectMode {
 					a.renderCardOrderBadge(c, t, multiPos, multiPos > 0)
 				} else if queuePos > 0 {
@@ -782,7 +801,7 @@ func (a *clipApp) renderScrollTopButton(c *ui.Context, t *ui.Theme) {
 	}
 	btn.Background(bg).Border(1, t.Border).
 		Shadow(0, 4, 12, 0, ui.RGBA(0, 0, 0, sa)).
-		Transition(colorTransition).
+		Transition(a.themeMotion().Color).
 		OnClick(func() {
 			a.listScroll.Y = 0
 			a.atTop = true
@@ -873,7 +892,9 @@ func (a *clipApp) handleListWheel(ev ui.InputEvent) bool {
 
 func (a *clipApp) renderCardActionBtn(c *ui.Context, icon *ui.SVG, label string, active bool, onClick func()) {
 	t := c.Theme()
-	btn := ui.ButtonBase(c).Size(cardActionSize, cardActionSize).Center().Radius(cardActionSize / 2).Label(label)
+	m := a.themeMetrics()
+	mo := a.themeMotion()
+	btn := ui.ButtonBase(c).Size(m.CardActionSize, m.CardActionSize).Center().Radius(m.CardActionSize / 2).Label(label)
 	a.attachTooltip(c, btn, label)
 	bg := t.Surface
 	border := t.Border
@@ -887,7 +908,7 @@ func (a *clipApp) renderCardActionBtn(c *ui.Context, icon *ui.SVG, label string,
 		border = t.Border.Mix(t.TextMuted, 0.35)
 		fg = t.Text
 	}
-	btn.Background(bg).Border(1, border).Transition(colorTransition).
+	btn.Background(bg).Border(1, border).Transition(mo.Color).
 		OnClick(onClick).
 		Children(func() {
 			ui.Icon(c, icon).FontSize(13).TextColor(fg)
@@ -906,11 +927,12 @@ func (a *clipApp) toggleSensitiveReveal(id int64) {
 }
 
 func (a *clipApp) renderSensitiveImageMask(c *ui.Context, t *ui.Theme, msgs locales.Messages) {
+	m := a.themeMetrics()
 	h := float32(72)
 	if a.settings.CompactMode {
 		h = 34
 	}
-	ui.Row(c).FillWidth().Height(h).Padding(0, 12).Radius(radiusControl).
+	ui.Row(c).FillWidth().Height(h).Padding(0, 12).Radius(m.RadiusControl).
 		Background(t.SurfaceHover).Border(1, t.Border).
 		AlignItems(ui.Center).Justify(ui.Center).Gap(6).Children(func() {
 		ui.Icon(c, iconEyeOff).FontSize(15).TextColor(t.TextMuted)
@@ -919,12 +941,13 @@ func (a *clipApp) renderSensitiveImageMask(c *ui.Context, t *ui.Theme, msgs loca
 }
 
 func (a *clipApp) cardContentWidth() float32 {
-	// 扣除列表左右 padding(32) + 卡片左右 padding(24) + 卡片与图片边框(4)
-	return max(120, a.panelWidth()-60)
+	// 扣除列表左右 padding(32) + 卡片左右 padding + 卡片与图片边框(4)
+	return max(120, a.panelWidth()-36-2*a.themeMetrics().CardPadX)
 }
 
 func (a *clipApp) renderImagePreview(c *ui.Context, item store.ClipItem) {
 	t := c.Theme()
+	m := a.themeMetrics()
 	maxW, maxH := a.cardContentWidth(), float32(100)
 	if a.settings.CompactMode {
 		maxW, maxH = min(120, maxW), 38
@@ -935,23 +958,23 @@ func (a *clipApp) renderImagePreview(c *ui.Context, item store.ClipItem) {
 		if !a.settings.CompactMode && iw > 0 && ih > 0 && float32(iw) >= maxW && float32(iw)*maxH/float32(ih) >= maxW {
 			estH := max(float32(28), maxW*float32(ih)/float32(iw))
 			ui.Image(c, bmp).FillWidth().MinHeight(28).MaxHeight(maxH).Fit(ui.Cover).
-				Radius(imagePreviewRadius(estH)).Border(1, t.Border)
+				Radius(imagePreviewRadius(m, estH)).Border(1, t.Border)
 			return
 		}
 		w, h := fitImageSize(bmp, maxW, maxH)
-		ui.Image(c, bmp).Size(w, h).Fit(ui.Cover).Radius(imagePreviewRadius(min(w, h))).
+		ui.Image(c, bmp).Size(w, h).Fit(ui.Cover).Radius(imagePreviewRadius(m, min(w, h))).
 			Border(1, t.Border)
 		return
 	}
 	// 异步加载完成前保持占位高度，防止列表发生跳动
-	ui.Box(c).Size(min(100, maxW), maxH).Radius(radiusControl).Background(t.SurfaceHover)
+	ui.Box(c).Size(min(100, maxW), maxH).Radius(m.RadiusControl).Background(t.SurfaceHover)
 }
 
-func imagePreviewRadius(shortSide float32) float32 {
+func imagePreviewRadius(m theme.Metrics, shortSide float32) float32 {
 	if shortSide >= 56 {
-		return radiusControl
+		return m.RadiusControl
 	}
-	return max(radiusMicro, min(radiusControl, shortSide*0.25))
+	return max(m.RadiusMicro, min(m.RadiusControl, shortSide*0.25))
 }
 
 func fitImageSize(bmp *ui.Bitmap, maxW, maxH float32) (float32, float32) {
@@ -991,13 +1014,26 @@ func (a *clipApp) renderFilesPreview(c *ui.Context, item store.ClipItem) {
 	})
 }
 
+type richSpanThemeKey struct {
+	dark      bool
+	text      ui.Color
+	textMuted ui.Color
+	accent    ui.Color
+}
+
 func (a *clipApp) getRichPreviewSpans(item store.ClipItem, t *ui.Theme) []ui.Span {
 	if item.HTML == "" {
 		return nil
 	}
-	if a.richSpans == nil || a.richSpansDark != t.Dark || len(a.richSpans) >= maxRichSpanCacheEntries {
+	key := richSpanThemeKey{
+		dark:      t.Dark,
+		text:      t.Text,
+		textMuted: t.TextMuted,
+		accent:    t.Accent,
+	}
+	if a.richSpans == nil || a.richSpansTheme != key || len(a.richSpans) >= maxRichSpanCacheEntries {
 		a.richSpans = make(map[int64][]ui.Span)
-		a.richSpansDark = t.Dark
+		a.richSpansTheme = key
 	}
 	if spans, ok := a.richSpans[item.ID]; ok {
 		return spans

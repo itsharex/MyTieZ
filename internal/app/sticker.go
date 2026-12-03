@@ -16,6 +16,7 @@ import (
 
 	"mytiez/internal/store"
 	"mytiez/internal/sys"
+	"mytiez/internal/theme"
 	"mytiez/locales"
 
 	"github.com/egoist/mygo"
@@ -795,7 +796,11 @@ func (st *stickerWindow) renderToolbarBtn(c *ui.Context, pal stickerPalette, key
 			fg = pal.fgHover
 		}
 	}
-	btn.Background(bg).Transition(colorTransition).
+	trans := theme.ByID("default").Motion.Color
+	if st.app != nil {
+		trans = st.app.themeMotion().Color
+	}
+	btn.Background(bg).Transition(trans).
 		OnClick(onClick).
 		Children(func() {
 			ui.Icon(c, icon).FontSize(15).TextColor(fg)

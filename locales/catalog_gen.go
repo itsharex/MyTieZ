@@ -1712,118 +1712,6 @@ func (msgs Messages) SettingsLangEn() string {
 	return Catalog.Format(msgs.locale, "settingsLangEn", nil)
 }
 
-// SettingsBackdrop says "窗口材质"
-// in the language the app shows.
-func SettingsBackdrop() string { return In(i18n.Locale()).SettingsBackdrop() }
-
-// SettingsBackdrop says "窗口材质"
-// in the language of msgs.
-func (msgs Messages) SettingsBackdrop() string {
-	return Catalog.Format(msgs.locale, "settingsBackdrop", nil)
-}
-
-// SettingsBackdropMica says "Mica"
-// in the language the app shows.
-func SettingsBackdropMica() string { return In(i18n.Locale()).SettingsBackdropMica() }
-
-// SettingsBackdropMica says "Mica"
-// in the language of msgs.
-func (msgs Messages) SettingsBackdropMica() string {
-	return Catalog.Format(msgs.locale, "settingsBackdropMica", nil)
-}
-
-// SettingsBackdropMicaA11y says "材质 Mica"
-// in the language the app shows.
-func SettingsBackdropMicaA11y() string { return In(i18n.Locale()).SettingsBackdropMicaA11y() }
-
-// SettingsBackdropMicaA11y says "材质 Mica"
-// in the language of msgs.
-func (msgs Messages) SettingsBackdropMicaA11y() string {
-	return Catalog.Format(msgs.locale, "settingsBackdropMicaA11y", nil)
-}
-
-// SettingsBackdropMicaAlt says "Mica Alt"
-// in the language the app shows.
-func SettingsBackdropMicaAlt() string { return In(i18n.Locale()).SettingsBackdropMicaAlt() }
-
-// SettingsBackdropMicaAlt says "Mica Alt"
-// in the language of msgs.
-func (msgs Messages) SettingsBackdropMicaAlt() string {
-	return Catalog.Format(msgs.locale, "settingsBackdropMicaAlt", nil)
-}
-
-// SettingsBackdropMicaAltA11y says "材质 Mica Alt"
-// in the language the app shows.
-func SettingsBackdropMicaAltA11y() string { return In(i18n.Locale()).SettingsBackdropMicaAltA11y() }
-
-// SettingsBackdropMicaAltA11y says "材质 Mica Alt"
-// in the language of msgs.
-func (msgs Messages) SettingsBackdropMicaAltA11y() string {
-	return Catalog.Format(msgs.locale, "settingsBackdropMicaAltA11y", nil)
-}
-
-// SettingsBackdropAcrylicBase says "Acrylic"
-// in the language the app shows.
-func SettingsBackdropAcrylicBase() string { return In(i18n.Locale()).SettingsBackdropAcrylicBase() }
-
-// SettingsBackdropAcrylicBase says "Acrylic"
-// in the language of msgs.
-func (msgs Messages) SettingsBackdropAcrylicBase() string {
-	return Catalog.Format(msgs.locale, "settingsBackdropAcrylicBase", nil)
-}
-
-// SettingsBackdropAcrylicBaseA11y says "材质 Acrylic"
-// in the language the app shows.
-func SettingsBackdropAcrylicBaseA11y() string {
-	return In(i18n.Locale()).SettingsBackdropAcrylicBaseA11y()
-}
-
-// SettingsBackdropAcrylicBaseA11y says "材质 Acrylic"
-// in the language of msgs.
-func (msgs Messages) SettingsBackdropAcrylicBaseA11y() string {
-	return Catalog.Format(msgs.locale, "settingsBackdropAcrylicBaseA11y", nil)
-}
-
-// SettingsBackdropAcrylic says "Acrylic Thin"
-// in the language the app shows.
-func SettingsBackdropAcrylic() string { return In(i18n.Locale()).SettingsBackdropAcrylic() }
-
-// SettingsBackdropAcrylic says "Acrylic Thin"
-// in the language of msgs.
-func (msgs Messages) SettingsBackdropAcrylic() string {
-	return Catalog.Format(msgs.locale, "settingsBackdropAcrylic", nil)
-}
-
-// SettingsBackdropAcrylicA11y says "材质 Acrylic Thin"
-// in the language the app shows.
-func SettingsBackdropAcrylicA11y() string { return In(i18n.Locale()).SettingsBackdropAcrylicA11y() }
-
-// SettingsBackdropAcrylicA11y says "材质 Acrylic Thin"
-// in the language of msgs.
-func (msgs Messages) SettingsBackdropAcrylicA11y() string {
-	return Catalog.Format(msgs.locale, "settingsBackdropAcrylicA11y", nil)
-}
-
-// SettingsBackdropSolid says "纯色"
-// in the language the app shows.
-func SettingsBackdropSolid() string { return In(i18n.Locale()).SettingsBackdropSolid() }
-
-// SettingsBackdropSolid says "纯色"
-// in the language of msgs.
-func (msgs Messages) SettingsBackdropSolid() string {
-	return Catalog.Format(msgs.locale, "settingsBackdropSolid", nil)
-}
-
-// SettingsBackdropSolidA11y says "材质纯色"
-// in the language the app shows.
-func SettingsBackdropSolidA11y() string { return In(i18n.Locale()).SettingsBackdropSolidA11y() }
-
-// SettingsBackdropSolidA11y says "材质纯色"
-// in the language of msgs.
-func (msgs Messages) SettingsBackdropSolidA11y() string {
-	return Catalog.Format(msgs.locale, "settingsBackdropSolidA11y", nil)
-}
-
 // SettingsColorMode says "颜色模式"
 // in the language the app shows.
 func SettingsColorMode() string { return In(i18n.Locale()).SettingsColorMode() }
@@ -1894,6 +1782,126 @@ func (msgs Messages) SettingsColorDarkA11y() string {
 	return Catalog.Format(msgs.locale, "settingsColorDarkA11y", nil)
 }
 
+// SettingsTheme says "主题风格"
+// in the language the app shows.
+func SettingsTheme() string { return In(i18n.Locale()).SettingsTheme() }
+
+// SettingsTheme says "主题风格"
+// in the language of msgs.
+func (msgs Messages) SettingsTheme() string {
+	return Catalog.Format(msgs.locale, "settingsTheme", nil)
+}
+
+// SettingsThemeCardA11y says "选择主题 {name}"
+// in the language the app shows.
+func SettingsThemeCardA11y(name string) string { return In(i18n.Locale()).SettingsThemeCardA11y(name) }
+
+// SettingsThemeCardA11y says "选择主题 {name}"
+// in the language of msgs.
+func (msgs Messages) SettingsThemeCardA11y(name string) string {
+	return Catalog.Format(msgs.locale, "settingsThemeCardA11y", map[string]any{"name": name})
+}
+
+// ThemeDefault says "默认"
+// in the language the app shows.
+func ThemeDefault() string { return In(i18n.Locale()).ThemeDefault() }
+
+// ThemeDefault says "默认"
+// in the language of msgs.
+func (msgs Messages) ThemeDefault() string {
+	return Catalog.Format(msgs.locale, "themeDefault", nil)
+}
+
+// ThemeMica says "云母"
+// in the language the app shows.
+func ThemeMica() string { return In(i18n.Locale()).ThemeMica() }
+
+// ThemeMica says "云母"
+// in the language of msgs.
+func (msgs Messages) ThemeMica() string {
+	return Catalog.Format(msgs.locale, "themeMica", nil)
+}
+
+// ThemeAcrylic says "亚克力"
+// in the language the app shows.
+func ThemeAcrylic() string { return In(i18n.Locale()).ThemeAcrylic() }
+
+// ThemeAcrylic says "亚克力"
+// in the language of msgs.
+func (msgs Messages) ThemeAcrylic() string {
+	return Catalog.Format(msgs.locale, "themeAcrylic", nil)
+}
+
+// ThemeSakura says "樱花"
+// in the language the app shows.
+func ThemeSakura() string { return In(i18n.Locale()).ThemeSakura() }
+
+// ThemeSakura says "樱花"
+// in the language of msgs.
+func (msgs Messages) ThemeSakura() string {
+	return Catalog.Format(msgs.locale, "themeSakura", nil)
+}
+
+// ThemeWalnut says "胡桃"
+// in the language the app shows.
+func ThemeWalnut() string { return In(i18n.Locale()).ThemeWalnut() }
+
+// ThemeWalnut says "胡桃"
+// in the language of msgs.
+func (msgs Messages) ThemeWalnut() string {
+	return Catalog.Format(msgs.locale, "themeWalnut", nil)
+}
+
+// ThemeCyberpunk says "赛博朋克"
+// in the language the app shows.
+func ThemeCyberpunk() string { return In(i18n.Locale()).ThemeCyberpunk() }
+
+// ThemeCyberpunk says "赛博朋克"
+// in the language of msgs.
+func (msgs Messages) ThemeCyberpunk() string {
+	return Catalog.Format(msgs.locale, "themeCyberpunk", nil)
+}
+
+// ThemeGold says "曜金"
+// in the language the app shows.
+func ThemeGold() string { return In(i18n.Locale()).ThemeGold() }
+
+// ThemeGold says "曜金"
+// in the language of msgs.
+func (msgs Messages) ThemeGold() string {
+	return Catalog.Format(msgs.locale, "themeGold", nil)
+}
+
+// ThemeMono says "极简黑白"
+// in the language the app shows.
+func ThemeMono() string { return In(i18n.Locale()).ThemeMono() }
+
+// ThemeMono says "极简黑白"
+// in the language of msgs.
+func (msgs Messages) ThemeMono() string {
+	return Catalog.Format(msgs.locale, "themeMono", nil)
+}
+
+// ThemeMochi says "麻薯"
+// in the language the app shows.
+func ThemeMochi() string { return In(i18n.Locale()).ThemeMochi() }
+
+// ThemeMochi says "麻薯"
+// in the language of msgs.
+func (msgs Messages) ThemeMochi() string {
+	return Catalog.Format(msgs.locale, "themeMochi", nil)
+}
+
+// ThemeTerminal says "终端"
+// in the language the app shows.
+func ThemeTerminal() string { return In(i18n.Locale()).ThemeTerminal() }
+
+// ThemeTerminal says "终端"
+// in the language of msgs.
+func (msgs Messages) ThemeTerminal() string {
+	return Catalog.Format(msgs.locale, "themeTerminal", nil)
+}
+
 // SettingsAccentColor says "强调色"
 // in the language the app shows.
 func SettingsAccentColor() string { return In(i18n.Locale()).SettingsAccentColor() }
@@ -1904,11 +1912,11 @@ func (msgs Messages) SettingsAccentColor() string {
 	return Catalog.Format(msgs.locale, "settingsAccentColor", nil)
 }
 
-// SettingsAccentDefault says "默认蓝"
+// SettingsAccentDefault says "主题默认"
 // in the language the app shows.
 func SettingsAccentDefault() string { return In(i18n.Locale()).SettingsAccentDefault() }
 
-// SettingsAccentDefault says "默认蓝"
+// SettingsAccentDefault says "主题默认"
 // in the language of msgs.
 func (msgs Messages) SettingsAccentDefault() string {
 	return Catalog.Format(msgs.locale, "settingsAccentDefault", nil)

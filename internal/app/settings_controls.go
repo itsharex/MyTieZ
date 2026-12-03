@@ -2,7 +2,6 @@ package app
 
 import (
 	"strconv"
-	"time"
 
 	"mytiez/locales"
 
@@ -41,6 +40,8 @@ func (a *clipApp) renderSettingsGroupIcon(c *ui.Context, icon *ui.SVG, active bo
 		return
 	}
 	t := c.Theme()
+	m := a.themeMetrics()
+	mo := a.themeMotion()
 	bg := t.Text.Alpha(0.05)
 	if t.Dark {
 		bg = t.Text.Alpha(0.07)
@@ -53,8 +54,8 @@ func (a *clipApp) renderSettingsGroupIcon(c *ui.Context, icon *ui.SVG, active bo
 		}
 		fg = t.Accent
 	}
-	ui.Box(c).Size(26, 26).Shrink(0).Center().Radius(8).
-		Background(bg).Transition(colorTransition).
+	ui.Box(c).Size(26, 26).Shrink(0).Center().Radius(m.RadiusMicro + 2).
+		Background(bg).Transition(mo.Color).
 		Children(func() {
 			ui.Icon(c, icon).FontSize(14.5).TextColor(fg)
 		})
@@ -62,13 +63,14 @@ func (a *clipApp) renderSettingsGroupIcon(c *ui.Context, icon *ui.SVG, active bo
 
 func (a *clipApp) renderSettingsGroup(c *ui.Context, key, title string, icon *ui.SVG, expanded *bool, body func()) {
 	t := c.Theme()
+	m := a.themeMetrics()
 	sa := shadowAlpha(t, 0.05, 0.22)
-	ui.Column(c.Key("group-"+key)).FillWidth().Radius(radiusControl).
+	ui.Column(c.Key("group-"+key)).FillWidth().Radius(m.RadiusControl).
 		Background(t.Surface).Border(1, t.Border.Alpha(0.38)).
 		Shadow(0, 2, 8, 0, ui.RGBA(0, 0, 0, sa)).
 		Children(func() {
 			p := ui.CollapsibleBase(c, expanded)
-			tr := p.Trigger.FillWidth().MinHeight(44).Padding(0, 14, 0, 12).Radius(radiusControl).
+			tr := p.Trigger.FillWidth().MinHeight(44).Padding(0, 14, 0, 12).Radius(m.RadiusControl).
 				Justify(ui.SpaceBetween).AlignItems(ui.Center).Label(title)
 			if tr.Hovered() {
 				tr.Background(t.SurfaceHover)
@@ -92,8 +94,9 @@ func (a *clipApp) renderSettingsGroup(c *ui.Context, key, title string, icon *ui
 
 func (a *clipApp) renderSettingsSearchGroup(c *ui.Context, key, title string, icon *ui.SVG, body func()) {
 	t := c.Theme()
+	m := a.themeMetrics()
 	sa := shadowAlpha(t, 0.05, 0.22)
-	ui.Column(c.Key("search-group-"+key)).FillWidth().Radius(radiusControl).
+	ui.Column(c.Key("search-group-"+key)).FillWidth().Radius(m.RadiusControl).
 		Background(t.Surface).Border(1, t.Border.Alpha(0.38)).
 		Shadow(0, 2, 8, 0, ui.RGBA(0, 0, 0, sa)).
 		Children(func() {
@@ -187,16 +190,18 @@ func (a *clipApp) renderSettingRow(c *ui.Context, title, desc string, control fu
 
 func (a *clipApp) renderSettingActionBtn(c *ui.Context, text, a11y string, onClick func()) {
 	t := c.Theme()
+	m := a.themeMetrics()
+	mo := a.themeMotion()
 	if a11y == "" {
 		a11y = text
 	}
-	btn := ui.ButtonBase(c).Height(pillHeight).Padding(0, 12).Radius(radiusGroup).Label(a11y)
+	btn := ui.ButtonBase(c).Height(m.PillHeight).Padding(0, 12).Radius(m.ControlRadius(m.PillHeight)).Label(a11y)
 	bg, border := t.Surface, t.Border.Alpha(0.7)
 	if btn.Hovered() {
 		bg = t.SurfaceHover
 		border = t.Border
 	}
-	btn.Background(bg).Border(1, border).Transition(colorTransition).
+	btn.Background(bg).Border(1, border).Transition(mo.Color).
 		OnClick(onClick).
 		Children(func() {
 			ui.Text(c, text).FontSize(13).FontWeight(500).TextColor(t.Text)
@@ -205,7 +210,9 @@ func (a *clipApp) renderSettingActionBtn(c *ui.Context, text, a11y string, onCli
 
 func (a *clipApp) renderSettingIconBtn(c *ui.Context, icon *ui.SVG, a11y, tooltip string, onClick func()) {
 	t := c.Theme()
-	btn := ui.ButtonBase(c).Size(pillHeight, pillHeight).Radius(radiusGroup).Center().Label(a11y)
+	m := a.themeMetrics()
+	mo := a.themeMotion()
+	btn := ui.ButtonBase(c).Size(m.PillHeight, m.PillHeight).Radius(m.ControlRadius(m.PillHeight)).Center().Label(a11y)
 	if tooltip != "" {
 		if tooltip != a11y {
 			btn.Description(tooltip)
@@ -216,7 +223,7 @@ func (a *clipApp) renderSettingIconBtn(c *ui.Context, icon *ui.SVG, a11y, toolti
 	if btn.Hovered() {
 		fg = t.Text
 	}
-	btn.Background(surfaceBg(t, btn.Hovered())).Border(1, t.Border.Alpha(0.7)).Transition(colorTransition).
+	btn.Background(surfaceBg(t, btn.Hovered())).Border(1, t.Border.Alpha(0.7)).Transition(mo.Color).
 		OnClick(onClick).
 		Children(func() {
 			ui.Icon(c, icon).FontSize(14.5).TextColor(fg)
@@ -279,8 +286,9 @@ func (a *clipApp) renderSwitchRow(c *ui.Context, title, desc string, val *bool, 
 
 func (a *clipApp) renderSwitch(c *ui.Context, val *bool, label string) bool {
 	t := c.Theme()
+	mo := a.themeMotion()
 	sw := ui.SwitchBase(c, val).Size(46, 25).Radius(12.5).Label(label)
-	pos := sw.Animate("knob", b2f(*val), 140*time.Millisecond)
+	pos := sw.Animate("knob", b2f(*val), mo.SwitchMs)
 
 	offBg := t.Border.Mix(t.Accent, 0.08)
 	if t.Dark {
@@ -314,7 +322,10 @@ func b2f(b bool) float32 {
 
 func (a *clipApp) renderChoicePill(c *ui.Context, text, a11yLabel, tooltip string, active bool, onClick func()) ui.Element {
 	t := c.Theme()
-	pill := ui.ButtonBase(c).Grow(1).Shrink(0).Padding(0, 12).Height(32).Center().Radius(radiusGroup).Label(a11yLabel)
+	m := a.themeMetrics()
+	mo := a.themeMotion()
+	const h float32 = 32
+	pill := ui.ButtonBase(c).Grow(1).Shrink(0).Padding(0, 12).Height(h).Center().Radius(m.ControlRadius(h)).Label(a11yLabel)
 	if tooltip != "" {
 		pill.Description(tooltip)
 		a.attachTooltip(c, pill, tooltip)
@@ -328,7 +339,7 @@ func (a *clipApp) renderChoicePill(c *ui.Context, text, a11yLabel, tooltip strin
 		bg = t.SurfaceHover
 		border = t.Border
 	}
-	pill.Background(bg).Border(1, border).Transition(colorTransition).
+	pill.Background(bg).Border(1, border).Transition(mo.Color).
 		OnClick(func() {
 			onClick()
 		}).
@@ -344,9 +355,10 @@ func (a *clipApp) renderChoicePill(c *ui.Context, text, a11yLabel, tooltip strin
 
 func (a *clipApp) renderNumberStepperRow(c *ui.Context, label string, val *int, minVal, maxVal int, onChange func()) {
 	t := c.Theme()
+	m := a.themeMetrics()
 	ui.Row(c).FillWidth().MinHeight(30).AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(8).Children(func() {
 		ui.Text(c, label).FontSize(12.5).TextColor(t.Text).SingleLine()
-		ui.Row(c).Height(28).Radius(radiusControl).Background(t.Background).Border(1, t.Border).
+		ui.Row(c).Height(28).Radius(m.ControlRadius(28)).Background(t.Background).Border(1, t.Border).
 			AlignItems(ui.Center).Children(func() {
 			ui.ButtonBase(c).Size(24, 26).Center().Label("-").OnClick(func() {
 				if *val > minVal {
@@ -372,6 +384,8 @@ func (a *clipApp) renderNumberStepperRow(c *ui.Context, label string, val *int, 
 
 func (a *clipApp) renderHotkeyRecorderRow(c *ui.Context, spec hotkeyRecorderSpec) {
 	t := c.Theme()
+	m := a.themeMetrics()
+	mo := a.themeMotion()
 	msgs := locales.In(c.Locale())
 	recording := a.hotkeyRec.recording && a.hotkeyRec.target == spec.target
 
@@ -407,7 +421,7 @@ func (a *clipApp) renderHotkeyRecorderRow(c *ui.Context, spec hotkeyRecorderSpec
 			}
 
 			recBtn := ui.ButtonBase(c.Key(spec.key)).Bind(spec.handle).
-				Height(pillHeight).MinWidth(108).Padding(0, 12).Radius(radiusGroup).
+				Height(m.PillHeight).MinWidth(108).Padding(0, 12).Radius(m.ControlRadius(m.PillHeight)).
 				Center().Label(spec.recA11y).
 				HandleInput(a.handleHotkeyInput)
 
@@ -429,7 +443,7 @@ func (a *clipApp) renderHotkeyRecorderRow(c *ui.Context, spec hotkeyRecorderSpec
 				border = t.Border
 			}
 
-			recBtn.Background(bg).Border(borderW, border).Transition(colorTransition).
+			recBtn.Background(bg).Border(borderW, border).Transition(mo.Color).
 				OnClick(spec.onStart).
 				Children(func() {
 					ui.Text(c, labelText).FontSize(14).FontWeight(500).TextColor(fg)

@@ -171,6 +171,8 @@ func settingsMatchQuery(query string, fields ...string) bool {
 
 func (a *clipApp) settingsView(c *ui.Context) {
 	t := c.Theme()
+	m := a.themeMetrics()
+	mo := a.themeMotion()
 	msgs := locales.In(c.Locale())
 
 	a.syncHotkeyRecordingFocus(c)
@@ -183,10 +185,10 @@ func (a *clipApp) settingsView(c *ui.Context) {
 		a.closeSettingsSearch()
 	}
 
-	ui.Column(c.Key("settings-page")).Fill().Transition(settingsEnterTransition).Children(func() {
+	ui.Column(c.Key("settings-page")).Fill().Transition(mo.SettingsEnter).Children(func() {
 		// 设置页顶部导航栏（与主页同高的单行紧凑顶栏，右侧集成搜索按钮）
 		ui.Column(c).FillWidth().Padding(10, 16, 8, 16).Children(func() {
-			ui.Row(c).Height(headerBtnSize).AlignItems(ui.Center).Gap(8).DragWindow().Children(func() {
+			ui.Row(c).Height(m.HeaderBtnSize).AlignItems(ui.Center).Gap(8).DragWindow().Children(func() {
 				a.renderHeaderIconBtn(c, iconBack, msgs.HeaderBack(), false, false, a.closeSettings)
 
 				ui.Text(c, msgs.SettingsTitle()).FontSize(17).FontWeight(600).TextColor(t.Text)
@@ -228,7 +230,7 @@ func (a *clipApp) settingsView(c *ui.Context) {
 			topPad := float32(12)
 			if searching && a.settingsSearch.open {
 				// 仅在展示搜索结果时为顶部悬浮栏预留空间；刚打开搜索栏时不挤压下方卡片
-				topPad = 12 + searchBoxHeight + 10
+				topPad = 12 + m.SearchBoxHeight + 10
 			}
 			scroll.Children(func() {
 				ui.Column(c).FillWidth().Padding(topPad, 16, 10, 16).Gap(7).Children(func() {
@@ -299,6 +301,8 @@ func (a *clipApp) settingsView(c *ui.Context) {
 
 func (a *clipApp) renderSettingsFloatingSearch(c *ui.Context, msgs locales.Messages) {
 	t := c.Theme()
+	m := a.themeMetrics()
+	mo := a.themeMotion()
 	if a.settingsSearch.focusPending {
 		a.settingsSearch.focusPending = false
 		a.settingsSearch.inputHandle.Focus(c)
@@ -314,8 +318,8 @@ func (a *clipApp) renderSettingsFloatingSearch(c *ui.Context, msgs locales.Messa
 	ui.Row(c.Key("settings-floating-search")).
 		Bind(&a.settingsSearch.boxHandle).
 		Absolute().Top(12).Left(16).Right(16).ZIndex(25).
-		Height(searchBoxHeight).Padding(0, 12).Gap(8).
-		AlignItems(ui.Center).Radius(radiusControl).
+		Height(m.SearchBoxHeight).Padding(0, 12).Gap(8).
+		AlignItems(ui.Center).Radius(m.SearchRadius()).
 		Background(a.floatingSurface(c, t)).Border(1, searchBorder).
 		Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, shadowAlpha(t, 0.16, 0.48))).
 		Transition(settingsFloatingSearchTransition).
@@ -336,11 +340,11 @@ func (a *clipApp) renderSettingsFloatingSearch(c *ui.Context, msgs locales.Messa
 			}
 			if a.settingsSearch.query != "" {
 				clr := ui.ButtonBase(c.Key("settings-search-clear")).Size(24, 24).Center().
-					Radius(radiusMicro).Label(msgs.SettingsSearchClear())
+					Radius(m.RadiusMicro).Label(msgs.SettingsSearchClear())
 				if clr.Hovered() {
 					clr.Background(t.SurfaceHover)
 				}
-				clr.Transition(colorTransition).OnClick(a.clearSettingsSearch).Children(func() {
+				clr.Transition(mo.Color).OnClick(a.clearSettingsSearch).Children(func() {
 					ui.Icon(c, iconClear).FontSize(16).TextColor(t.TextMuted)
 				})
 			}
@@ -368,13 +372,15 @@ func (a *clipApp) renderSettingEntries(c *ui.Context, entries []settingEntry) {
 
 func (a *clipApp) renderSettingsSearchEmpty(c *ui.Context, msgs locales.Messages) {
 	t := c.Theme()
+	m := a.themeMetrics()
+	mo := a.themeMotion()
 	ui.Column(c.Key("settings-search-empty")).FillWidth().AlignItems(ui.Center).Padding(36, 16, 28, 16).Gap(10).Children(func() {
 		ui.Box(c).Size(40, 40).Center().Radius(20).Background(t.Text.Alpha(0.05)).Children(func() {
 			ui.Icon(c, iconSearch).FontSize(18).TextColor(t.TextMuted)
 		})
 		ui.Text(c, msgs.SettingsSearchEmpty()).FontSize(13.5).TextColor(t.TextMuted)
-		clr := ui.ButtonBase(c).Height(pillHeight).Padding(0, 14).Radius(radiusGroup).Label(msgs.SettingsSearchClear())
-		clr.Background(surfaceBg(t, clr.Hovered())).Border(1, t.Border.Alpha(0.7)).Transition(colorTransition).
+		clr := ui.ButtonBase(c).Height(m.PillHeight).Padding(0, 14).Radius(m.ControlRadius(m.PillHeight)).Label(msgs.SettingsSearchClear())
+		clr.Background(surfaceBg(t, clr.Hovered())).Border(1, t.Border.Alpha(0.7)).Transition(mo.Color).
 			OnClick(a.clearSettingsSearch).
 			Children(func() {
 				ui.Text(c, msgs.SettingsSearchClear()).FontSize(12.5).FontWeight(500).TextColor(t.Text)
@@ -384,10 +390,16 @@ func (a *clipApp) renderSettingsSearchEmpty(c *ui.Context, msgs locales.Messages
 
 func (a *clipApp) renderSettingsFooter(c *ui.Context, msgs locales.Messages) {
 	t := c.Theme()
+	m := a.themeMetrics()
+	mo := a.themeMotion()
+	footerRadius := m.RadiusCard
+	if m.PillControls {
+		footerRadius = m.ControlRadius(36)
+	}
 	ui.Column(c).FillWidth().AlignItems(ui.Center).Padding(7, 0, 0, 0).Gap(10).Children(func() {
 		ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
 			resetBg, resetBorder, resetText := t.Surface, t.Border, t.Text
-			resetBtn := ui.ButtonBase(c).Height(36).Padding(0, 18).Radius(radiusCard).Label(msgs.SettingsResetAll())
+			resetBtn := ui.ButtonBase(c).Height(36).Padding(0, 18).Radius(footerRadius).Label(msgs.SettingsResetAll())
 			if resetBtn.Hovered() {
 				resetBg = t.SurfaceHover
 				resetBorder = t.Border.Mix(t.TextMuted, 0.35)
@@ -397,7 +409,7 @@ func (a *clipApp) renderSettingsFooter(c *ui.Context, msgs locales.Messages) {
 			} else {
 				resetBtn.AnimatePose(ui.Pose{}, ui.Snappy)
 			}
-			resetBtn.Background(resetBg).Border(1, resetBorder).Transition(colorTransition).
+			resetBtn.Background(resetBg).Border(1, resetBorder).Transition(mo.Color).
 				OnClick(func() { a.confirm.resetSettings = true }).
 				Children(func() {
 					ui.Row(c).AlignItems(ui.Center).Gap(7).Children(func() {
@@ -408,7 +420,7 @@ func (a *clipApp) renderSettingsFooter(c *ui.Context, msgs locales.Messages) {
 
 			if a.settings.HideTrayIcon {
 				quitBg, quitBorder, quitText := t.Surface, t.Border, t.Danger
-				quitBtn := ui.ButtonBase(c.Key("settings-quit-app")).Height(36).Padding(0, 16).Radius(radiusCard).Label(msgs.SettingsQuitApp())
+				quitBtn := ui.ButtonBase(c.Key("settings-quit-app")).Height(36).Padding(0, 16).Radius(footerRadius).Label(msgs.SettingsQuitApp())
 				if quitBtn.Hovered() {
 					quitBg = t.Surface.Mix(t.Danger, 0.12)
 					quitBorder = t.Danger.Alpha(0.75)
@@ -418,7 +430,7 @@ func (a *clipApp) renderSettingsFooter(c *ui.Context, msgs locales.Messages) {
 				} else {
 					quitBtn.AnimatePose(ui.Pose{}, ui.Snappy)
 				}
-				quitBtn.Background(quitBg).Border(1, quitBorder).Transition(colorTransition).
+				quitBtn.Background(quitBg).Border(1, quitBorder).Transition(mo.Color).
 					OnClick(a.quitApp).
 					Children(func() {
 						ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
@@ -438,6 +450,8 @@ func (a *clipApp) renderSettingsFooter(c *ui.Context, msgs locales.Messages) {
 
 func (a *clipApp) renderUpdateControls(c *ui.Context, msgs locales.Messages) {
 	t := c.Theme()
+	m := a.themeMetrics()
+	mo := a.themeMotion()
 	btnLabel := msgs.SettingsCheckUpdate()
 	accent := false
 	switch {
@@ -453,7 +467,7 @@ func (a *clipApp) renderUpdateControls(c *ui.Context, msgs locales.Messages) {
 		accent = true
 	}
 
-	btn := ui.ButtonBase(c).Height(pillHeight).Padding(0, 14).Radius(radiusControl).Label(btnLabel)
+	btn := ui.ButtonBase(c).Height(m.PillHeight).Padding(0, 14).Radius(m.ControlRadius(m.PillHeight)).Label(btnLabel)
 	bg, border, fg := t.Surface, t.Border.Alpha(0.7), t.Text
 	if accent {
 		bg, border, fg = t.Accent, t.Accent, t.AccentText
@@ -463,7 +477,7 @@ func (a *clipApp) renderUpdateControls(c *ui.Context, msgs locales.Messages) {
 	} else if btn.Hovered() {
 		bg, border = t.SurfaceHover, t.Border
 	}
-	btn.Background(bg).Border(1, border).Transition(colorTransition).
+	btn.Background(bg).Border(1, border).Transition(mo.Color).
 		OnClick(func() {
 			switch {
 			case a.updater.ready:

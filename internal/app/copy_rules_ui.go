@@ -31,6 +31,8 @@ func (a *clipApp) renderCopyRulesSettings(c *ui.Context, msgs locales.Messages, 
 		return
 	}
 
+	m := a.themeMetrics()
+	mo := a.themeMotion()
 	ui.Column(c).FillWidth().Padding(0, 14, 6, 18).Children(func() {
 		a.renderPrivacySubgroup(c, "copy-apps", msgs.SettingsCopyAppRules(), msgs.SettingsCopyAppRulesDesc(), &a.expanded.copyRulesApps, forceExpand, func() {
 			ui.Column(c).FillWidth().Padding(2, 8, 8, 28).Gap(8).Children(func() {
@@ -38,7 +40,7 @@ func (a *clipApp) renderCopyRulesSettings(c *ui.Context, msgs locales.Messages, 
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(6).Children(func() {
 					inp := ui.TextInput(c.Key("copy-rule-app-input"), &a.copyRulesUI.appInput).
 						Bind(&a.copyRulesUI.appHandle).
-						Grow(1).Height(pillHeight).Padding(0, 10).Radius(radiusControl).
+						Grow(1).Height(m.PillHeight).Padding(0, 10).Radius(m.RadiusControl).
 						FontSize(12.5).Background(t.Background).Border(1, t.Border).
 						Placeholder(msgs.SettingsCopyAppInputPlaceholder()).
 						Label(msgs.SettingsCopyAppInputLabel()).
@@ -51,10 +53,10 @@ func (a *clipApp) renderCopyRulesSettings(c *ui.Context, msgs locales.Messages, 
 						a.addAppCopyRuleByName(a.copyRulesUI.appInput)
 					}
 
-					addBtn := ui.ButtonBase(c.Key("copy-rule-add-btn")).Height(pillHeight).Padding(0, 10).
-						Radius(radiusControl).Center().Label(msgs.SettingsCopyAppAddBtn())
+					addBtn := ui.ButtonBase(c.Key("copy-rule-add-btn")).Height(m.PillHeight).Padding(0, 10).
+						Radius(m.ControlRadius(m.PillHeight)).Center().Label(msgs.SettingsCopyAppAddBtn())
 					addBtn.Background(surfaceBg(t, addBtn.Hovered())).Border(1, t.Border.Alpha(0.7)).
-						Transition(colorTransition).
+						Transition(mo.Color).
 						OnClick(func() {
 							a.addAppCopyRuleByName(a.copyRulesUI.appInput)
 						}).
@@ -66,9 +68,9 @@ func (a *clipApp) renderCopyRulesSettings(c *ui.Context, msgs locales.Messages, 
 				// 快捷操作行：选择程序 + 添加常见密码管理器
 				ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(6).Children(func() {
 					pickBtn := ui.ButtonBase(c.Key("copy-rule-pick-exe")).Height(26).Padding(0, 10).
-						Radius(radiusControl).Center().Label(msgs.SettingsCopyAppPickBtn())
+						Radius(m.ControlRadius(26)).Center().Label(msgs.SettingsCopyAppPickBtn())
 					pickBtn.Background(surfaceBg(t, pickBtn.Hovered())).Border(1, t.Border.Alpha(0.7)).
-						Transition(colorTransition).
+						Transition(mo.Color).
 						OnClick(func() {
 							a.pickAppCopyRuleExe()
 						}).
@@ -77,9 +79,9 @@ func (a *clipApp) renderCopyRulesSettings(c *ui.Context, msgs locales.Messages, 
 						})
 
 					presetBtn := ui.ButtonBase(c.Key("copy-rule-add-pwdmgrs")).Height(26).Padding(0, 10).
-						Radius(radiusControl).Center().Label(msgs.SettingsCopyAppPresetPwdMgr())
+						Radius(m.ControlRadius(26)).Center().Label(msgs.SettingsCopyAppPresetPwdMgr())
 					presetBtn.Background(surfaceBg(t, presetBtn.Hovered())).Border(1, t.Border.Alpha(0.7)).
-						Transition(colorTransition).
+						Transition(mo.Color).
 						OnClick(func() {
 							a.addCommonPasswordManagerRules()
 						}).
@@ -104,7 +106,7 @@ func (a *clipApp) renderCopyRulesSettings(c *ui.Context, msgs locales.Messages, 
 		a.renderPrivacySubgroup(c, "copy-cleanup", msgs.SettingsCopyCleanupRules(), msgs.SettingsCopyCleanupRulesDesc(), &a.expanded.copyRulesCleanup, forceExpand, func() {
 			ui.Column(c).FillWidth().Padding(2, 8, 8, 28).Gap(6).Children(func() {
 				rulesBox := ui.TextArea(c.Key("copy-cleanup-global"), &a.settings.CleanupRules).
-					FillWidth().Height(84).Padding(8, 10).Radius(radiusControl).
+					FillWidth().Height(84).Padding(8, 10).Radius(m.RadiusControl).
 					FontSize(12.5).Background(t.Background).Border(1, t.Border).
 					NoWrap().
 					Placeholder(msgs.SettingsCopyCleanupPlaceholder()).
@@ -125,13 +127,15 @@ func (a *clipApp) renderCopyRulesSettings(c *ui.Context, msgs locales.Messages, 
 
 func (a *clipApp) renderAppCopyRuleCard(c *ui.Context, msgs locales.Messages, idx int, ruleID string) {
 	t := c.Theme()
+	m := a.themeMetrics()
+	mo := a.themeMotion()
 	r := &a.settings.AppCopyRules[idx]
 	displayName := r.AppName
 	if displayName == "" && r.AppPath != "" {
 		displayName = filepath.Base(r.AppPath)
 	}
 
-	ui.Column(c.Key("copy-rule-"+ruleID)).FillWidth().Padding(8, 10).Gap(6).Radius(radiusControl).
+	ui.Column(c.Key("copy-rule-"+ruleID)).FillWidth().Padding(8, 10).Gap(6).Radius(m.RadiusControl).
 		Background(t.Background.Alpha(0.7)).Border(1, t.Border.Alpha(0.5)).
 		Children(func() {
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(6).Children(func() {
@@ -153,7 +157,7 @@ func (a *clipApp) renderAppCopyRuleCard(c *ui.Context, msgs locales.Messages, id
 				if !isIgnore {
 					actionLabel = msgs.SettingsCopyActionClean()
 				}
-				actBtn := ui.ButtonBase(c.Key("act")).Height(24).Padding(0, 8).Radius(radiusMicro).Center().
+				actBtn := ui.ButtonBase(c.Key("act")).Height(24).Padding(0, 8).Radius(m.RadiusMicro).Center().
 					Label(msgs.SettingsCopyActionToggleA11y(displayName))
 				actBg, actBorder, actFg := t.Surface, t.Border.Alpha(0.7), t.Text
 				if isIgnore {
@@ -168,7 +172,7 @@ func (a *clipApp) renderAppCopyRuleCard(c *ui.Context, msgs locales.Messages, id
 				if actBtn.Hovered() {
 					actBg = actBg.Mix(t.SurfaceHover, 0.25)
 				}
-				actBtn.Background(actBg).Border(1, actBorder).Transition(colorTransition).
+				actBtn.Background(actBg).Border(1, actBorder).Transition(mo.Color).
 					OnClick(func() {
 						a.toggleAppCopyRuleAction(ruleID)
 					}).
@@ -176,7 +180,7 @@ func (a *clipApp) renderAppCopyRuleCard(c *ui.Context, msgs locales.Messages, id
 						ui.Text(c, actionLabel).FontSize(11.5).FontWeight(500).TextColor(actFg).SingleLine()
 					})
 
-				delBtn := ui.ButtonBase(c.Key("del")).Size(24, 24).Radius(radiusMicro).Center().
+				delBtn := ui.ButtonBase(c.Key("del")).Size(24, 24).Radius(m.RadiusMicro).Center().
 					Label(msgs.SettingsCopyAppDeleteA11y(displayName))
 				a.attachTooltip(c, delBtn, msgs.CardActionDelete())
 				delFg := t.TextMuted
@@ -184,7 +188,7 @@ func (a *clipApp) renderAppCopyRuleCard(c *ui.Context, msgs locales.Messages, id
 					delFg = t.Danger
 					delBtn.Background(t.Danger.Alpha(0.1))
 				}
-				delBtn.Transition(colorTransition).
+				delBtn.Transition(mo.Color).
 					OnClick(func() {
 						a.deleteAppCopyRule(ruleID)
 					}).
@@ -195,7 +199,7 @@ func (a *clipApp) renderAppCopyRuleCard(c *ui.Context, msgs locales.Messages, id
 
 			if r.Action == store.AppCopyActionClean {
 				area := ui.TextArea(c.Key("rules"), &r.CleanupRules).
-					FillWidth().Height(62).Padding(6, 8).Radius(radiusMicro).
+					FillWidth().Height(62).Padding(6, 8).Radius(m.RadiusMicro).
 					FontSize(12).Background(t.Surface).Border(1, t.Border.Alpha(0.7)).
 					NoWrap().
 					Placeholder(msgs.SettingsCopyCleanupPlaceholder()).

@@ -150,25 +150,6 @@ func TestStoreSettingsAndLimits(t *testing.T) {
 	cfg.CompactMode = true
 	cfg.NoFocusMode = true
 	cfg.ColorMode = "dark"
-	for _, mode := range []string{"mica", "mica_alt", "acrylic_base", "acrylic"} {
-		cfg.BackdropMode = mode
-		if err := st.SaveSettings(cfg); err != nil {
-			t.Fatal(err)
-		}
-		loadedMode, err := st.LoadSettings()
-		if err != nil || loadedMode.BackdropMode != mode {
-			t.Fatalf("expected BackdropMode=%q, got %q err=%v", mode, loadedMode.BackdropMode, err)
-		}
-	}
-	cfg.BackdropMode = "invalid_mode"
-	if err := st.SaveSettings(cfg); err != nil {
-		t.Fatal(err)
-	}
-	fallbackCfg, err := st.LoadSettings()
-	if err != nil || fallbackCfg.BackdropMode != "solid" {
-		t.Fatalf("expected invalid BackdropMode fallback to solid, got %q err=%v", fallbackCfg.BackdropMode, err)
-	}
-	cfg.BackdropMode = "solid"
 	if err := st.SaveSettings(cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -1062,5 +1043,95 @@ func TestStoreUpdateText(t *testing.T) {
 	}
 	if _, err := st.UpdateText(fileIt.ID, "edited", opts); err == nil {
 		t.Fatalf("expected error editing file item")
+	}
+}
+
+func TestThemeSettingNormalizationAndPersistence(t *testing.T) {
+	st, err := OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	def, err := st.LoadSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if def.Theme != "default" {
+		t.Fatalf("expected default theme %q, got %q", "default", def.Theme)
+	}
+
+	cases := []struct {
+		raw  string
+		want string
+	}{
+		{"default", "default"},
+		{"  MICA ", "mica"},
+		{"acrylic", "acrylic"},
+		{"  SAKURA ", "sakura"},
+		{"walnut", "walnut"},
+		{"cyberpunk", "cyberpunk"},
+		{"gold", "gold"},
+		{"mono", "mono"},
+		{"mochi", "mochi"},
+		{"terminal", "terminal"},
+		{"", "default"},
+		{"unknown-theme", "default"},
+	}
+	for _, tc := range cases {
+		if got := NormalizeThemeID(tc.raw); got != tc.want {
+			t.Fatalf("NormalizeThemeID(%q) = %q, want %q", tc.raw, got, tc.want)
+		}
+	}
+
+	for _, id := range []string{"mica", "acrylic", "sakura"} {
+		cfg := def
+		cfg.Theme = id
+		if err := st.SaveSettings(cfg); err != nil {
+			t.Fatal(err)
+		}
+		loaded, err := st.LoadSettings()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if loaded.Theme != id {
+			t.Fatalf("expected persisted theme %q, got %q", id, loaded.Theme)
+		}
+	}
+
+	// Legacy backdrop_mode without theme migrates to mica/acrylic automatically.
+	for _, tc := range []struct {
+		rawJSON string
+		want    string
+	}{
+		{`{"backdrop_mode":"mica"}`, "mica"},
+		{`{"backdrop_mode":"mica_alt"}`, "mica"},
+		{`{"backdrop_mode":"acrylic"}`, "acrylic"},
+		{`{"backdrop_mode":"acrylic_base"}`, "acrylic"},
+		{`{"backdrop_mode":"solid"}`, "default"},
+		{`{"theme":"sakura","backdrop_mode":"mica"}`, "sakura"},
+	} {
+		if _, err := st.db.Exec(`UPDATE app_settings SET value = ? WHERE key = 'config'`, tc.rawJSON); err != nil {
+			t.Fatal(err)
+		}
+		migrated, err := st.LoadSettings()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if migrated.Theme != tc.want {
+			t.Fatalf("legacy %s: expected Theme=%q, got %q", tc.rawJSON, tc.want, migrated.Theme)
+		}
+	}
+
+	// Unknown theme persisted in JSON normalizes back to "default" on LoadSettings.
+	if _, err := st.db.Exec(`UPDATE app_settings SET value = ? WHERE key = 'config'`, `{"theme":"nonexistent"}`); err != nil {
+		t.Fatal(err)
+	}
+	loadedUnknown, err := st.LoadSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loadedUnknown.Theme != "default" {
+		t.Fatalf("expected unknown stored theme normalized to %q, got %q", "default", loadedUnknown.Theme)
 	}
 }

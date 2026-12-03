@@ -273,7 +273,7 @@ func (a *clipApp) renderCardTags(c *ui.Context, t *ui.Theme, item store.ClipItem
 				chipBg, chipFg, chipBorder, sAlpha, sBlur, sY := tagChipStyle(tagName, t.Dark, chip.Hovered())
 				chip.Background(chipBg).Border(1.25, chipBorder).
 					Shadow(0, sY, sBlur, 0, ui.RGBA(15, 23, 42, sAlpha)).
-					Transition(colorTransition).
+					Transition(a.themeMotion().Color).
 					OnClick(func() {
 						a.filterByTag(tagName)
 					}).
@@ -328,7 +328,7 @@ func (a *clipApp) renderCardTags(c *ui.Context, t *ui.Theme, item store.ClipItem
 					chipBg, chipFg, chipBorder, sAlpha, sBlur, sY := tagChipStyle(tagName, t.Dark, chip.Hovered())
 					chip.Background(chipBg).Border(1.25, chipBorder).
 						Shadow(0, sY, sBlur, 0, ui.RGBA(15, 23, 42, sAlpha)).
-						Transition(colorTransition).
+						Transition(a.themeMotion().Color).
 						OnClick(func() {
 							a.removeTagFromItem(item, tagName)
 						}).
@@ -349,9 +349,10 @@ func (a *clipApp) renderCardTags(c *ui.Context, t *ui.Theme, item store.ClipItem
 				}
 			}).
 			Children(func() {
+			m := a.themeMetrics()
 			inp := ui.TextInput(c, &a.tags.input).Bind(&a.tags.inputHandle).
 				Placeholder(msgs.TagsInputPlaceholder()).
-				Grow(1).Height(26).Padding(0, 8).Radius(radiusMicro).
+				Grow(1).Height(26).Padding(0, 8).Radius(m.RadiusMicro).
 				FontSize(12).Background(t.Background).Border(1, t.Border).Label(msgs.TagsInputLabel())
 			if a.tags.focusPending {
 				a.tags.focusPending = false
@@ -361,7 +362,7 @@ func (a *clipApp) renderCardTags(c *ui.Context, t *ui.Theme, item store.ClipItem
 				a.addTagToItem(item, a.tags.input)
 			}
 
-			addBtn := ui.ButtonBase(c).Height(26).Padding(0, 9).Radius(radiusMicro).Label(msgs.TagsAddA11y())
+			addBtn := ui.ButtonBase(c).Height(26).Padding(0, 9).Radius(m.RadiusMicro).Label(msgs.TagsAddA11y())
 			addBg := t.Accent
 			if addBtn.Hovered() {
 				addBg = t.AccentHover
@@ -374,7 +375,7 @@ func (a *clipApp) renderCardTags(c *ui.Context, t *ui.Theme, item store.ClipItem
 					ui.Text(c, msgs.TagsAddBtn()).FontSize(11.5).FontWeight(600).TextColor(t.AccentText)
 				})
 
-			doneBtn := ui.ButtonBase(c).Height(26).Padding(0, 9).Radius(radiusMicro).Label(msgs.TagsDoneA11y())
+			doneBtn := ui.ButtonBase(c).Height(26).Padding(0, 9).Radius(m.RadiusMicro).Label(msgs.TagsDoneA11y())
 			doneBg := t.Surface
 			if doneBtn.Hovered() {
 				doneBg = t.SurfaceHover
@@ -417,7 +418,7 @@ func (a *clipApp) renderCardTags(c *ui.Context, t *ui.Theme, item store.ClipItem
 					}
 					btn.Background(sBg).Border(borderWidth, sBorder).
 						Shadow(0, sY, sBlur, 0, ui.RGBA(15, 23, 42, sAlpha)).
-						Transition(colorTransition).
+						Transition(a.themeMotion().Color).
 						OnClick(func() {
 							if applied {
 								a.removeTagFromItem(item, sug)
@@ -468,7 +469,7 @@ func (a *clipApp) renderSearchTagPopover(c *ui.Context, t *ui.Theme) {
 					chipBg, chipFg, chipBorder, sAlpha, sBlur, sY := tagChipStyle(tagName, t.Dark, btn.Hovered())
 					btn.Background(chipBg).Border(1.25, chipBorder).
 						Shadow(0, sY, sBlur, 0, ui.RGBA(15, 23, 42, sAlpha)).
-						Transition(colorTransition).
+						Transition(a.themeMotion().Color).
 						OnClick(func() {
 							a.filterByTag(tagName)
 						}).

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"mytiez/internal/store"
+	"mytiez/internal/theme"
 	"mytiez/locales"
 
 	"github.com/egoist/mygo"
@@ -133,36 +134,42 @@ func TestSettingsAndQuickPaste(t *testing.T) {
 	}
 	tt.Advance(250 * time.Millisecond)
 
-	// 外观与主题：窗口材质与 Vibrancy 映射
+	// 外观与主题：云母与亚克力主题及 Vibrancy 映射
 	tt.SetVibrancy(true)
 	if err := tt.Click("外观与主题"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(250 * time.Millisecond)
-	tt.Wheel(panelWidth/2, panelHeight/2, 0, 240)
+	tt.Wheel(panelWidth/2, panelHeight/2, 0, 180)
 	tt.Advance(250 * time.Millisecond)
 	for _, tc := range []struct {
 		itemLabel string
 		want      string
+		vibrancy  mygo.Vibrancy
 	}{
-		{"材质 Mica Alt", "mica_alt"},
-		{"材质 Acrylic", "acrylic_base"},
-		{"材质 Acrylic Thin", "acrylic"},
+		{"选择主题 云母", "mica", mygo.VibrancyMica},
+		{"选择主题 亚克力", "acrylic", mygo.VibrancyAcrylic},
 	} {
 		if err := tt.Click(tc.itemLabel); err != nil {
 			t.Fatal(err)
 		}
-		if a.settings.BackdropMode != tc.want {
-			t.Fatalf("expected BackdropMode=%s, got %q", tc.want, a.settings.BackdropMode)
+		if a.settings.Theme != tc.want {
+			t.Fatalf("expected Theme=%s, got %q", tc.want, a.settings.Theme)
 		}
-		if loaded, err := a.store.LoadSettings(); err != nil || loaded.BackdropMode != tc.want {
-			t.Fatalf("expected persisted BackdropMode=%s, got %q err=%v", tc.want, loaded.BackdropMode, err)
+		if loaded, err := a.store.LoadSettings(); err != nil || loaded.Theme != tc.want {
+			t.Fatalf("expected persisted Theme=%s, got %q err=%v", tc.want, loaded.Theme, err)
+		}
+		if a.activePreset().Vibrancy() != tc.vibrancy {
+			t.Fatalf("expected vibrancy %v for %s, got %v", tc.vibrancy, tc.want, a.activePreset().Vibrancy())
 		}
 	}
-	if backdropVibrancy("mica_alt") != mygo.VibrancyTabbed || backdropVibrancy("acrylic") != mygo.VibrancyAcrylic {
-		t.Fatalf("unexpected vibrancy mapping")
+	if err := tt.Click("选择主题 默认"); err != nil {
+		t.Fatal(err)
 	}
-	tt.Wheel(panelWidth/2, panelHeight/2, 0, -240)
+	if a.activePreset().Vibrancy() != mygo.VibrancyNone {
+		t.Fatalf("expected VibrancyNone for default solid theme")
+	}
+	tt.Wheel(panelWidth/2, panelHeight/2, 0, -180)
 	tt.Advance(250 * time.Millisecond)
 	if err := tt.Click("外观与主题"); err != nil {
 		t.Fatal(err)
@@ -436,31 +443,26 @@ func TestPrivacyProtectionUI(t *testing.T) {
 }
 
 func TestMicaPresets(t *testing.T) {
-	mica, ok := backdropPresetFor("mica")
-	if !ok || !mica.isMica || mica.vibrancy != mygo.VibrancyMica {
-		t.Fatalf("unexpected mica preset: %+v ok=%v", mica, ok)
+	mica := theme.ByID("mica").Backdrop
+	if mica == nil || !mica.IsMica || mica.Vibrancy != mygo.VibrancyMica {
+		t.Fatalf("unexpected mica preset: %+v", mica)
 	}
-	micaAlt, ok := backdropPresetFor("mica_alt")
-	if !ok || !micaAlt.isMica || micaAlt.vibrancy != mygo.VibrancyTabbed {
-		t.Fatalf("unexpected mica_alt preset: %+v ok=%v", micaAlt, ok)
+	acrylic := theme.ByID("acrylic").Backdrop
+	if acrylic == nil || acrylic.IsMica || acrylic.Vibrancy != mygo.VibrancyAcrylic {
+		t.Fatalf("unexpected acrylic preset: %+v", acrylic)
 	}
-	acrylicBase, ok := backdropPresetFor("acrylic_base")
-	if !ok || acrylicBase.isMica || acrylicBase.vibrancy != mygo.VibrancyAcrylic {
-		t.Fatalf("unexpected acrylic_base preset: %+v ok=%v", acrylicBase, ok)
-	}
-	acrylic, ok := backdropPresetFor("acrylic")
-	if !ok || acrylic.isMica || acrylic.vibrancy != mygo.VibrancyAcrylic {
-		t.Fatalf("unexpected acrylic preset: %+v ok=%v", acrylic, ok)
+	if def := theme.ByID("default"); def.Backdrop != nil || def.Vibrancy() != mygo.VibrancyNone {
+		t.Fatalf("expected default theme to be solid, got %+v", def.Backdrop)
 	}
 
-	// WinUI 3 标准：Mica/Mica Alt 根背景透明由 DWM 原生绘制；Acrylic 叠加高白度/深灰面纱且标准 > 轻薄。
-	if mica.rootOverlayDark != 0 || mica.rootOverlayLight != 0 || micaAlt.rootOverlayDark != 0 || micaAlt.rootOverlayLight != 0 {
-		t.Fatalf("expected mica/mica_alt transparent root overlays, got mica=(%.2f,%.2f) mica_alt=(%.2f,%.2f)",
-			mica.rootOverlayDark, mica.rootOverlayLight, micaAlt.rootOverlayDark, micaAlt.rootOverlayLight)
+	// WinUI 3 标准：Mica 根背景透明由 DWM 原生绘制；Acrylic 叠加冷灰/纯白半透明面纱。
+	if mica.RootOverlayDark != 0 || mica.RootOverlayLight != 0 {
+		t.Fatalf("expected mica transparent root overlays, got mica=(%.2f,%.2f)",
+			mica.RootOverlayDark, mica.RootOverlayLight)
 	}
-	if acrylicBase.rootOverlayLight <= acrylic.rootOverlayLight || acrylicBase.rootOverlayDark <= acrylic.rootOverlayDark {
-		t.Fatalf("expected acrylic_base tint opacity > acrylic, got light=%.2f/%.2f dark=%.2f/%.2f",
-			acrylicBase.rootOverlayLight, acrylic.rootOverlayLight, acrylicBase.rootOverlayDark, acrylic.rootOverlayDark)
+	if acrylic.RootOverlayLight <= 0 || acrylic.RootOverlayDark <= 0 {
+		t.Fatalf("expected acrylic positive root overlay tint, got light=%.2f dark=%.2f",
+			acrylic.RootOverlayLight, acrylic.RootOverlayDark)
 	}
 }
 
@@ -494,7 +496,7 @@ func TestAccentColorSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(250 * time.Millisecond)
-	tt.Wheel(panelWidth/2, panelHeight/2, 0, 160)
+	tt.Wheel(panelWidth/2, panelHeight/2, 0, 480)
 	tt.Advance(250 * time.Millisecond)
 
 	if err := tt.Click("选择强调色 #8b5cf6"); err != nil {
@@ -610,7 +612,7 @@ func TestFontPickerLazyAndPersistence(t *testing.T) {
 		{Name: "Consolas", Monospaced: true},
 	}
 	tt.Advance(20 * time.Millisecond)
-	tt.Wheel(panelWidth/2, panelHeight/2, 0, 240)
+	tt.Wheel(panelWidth/2, panelHeight/2, 0, 500)
 	tt.Advance(250 * time.Millisecond)
 
 	if err := tt.Click("HarmonyOS Sans SC"); err != nil {
@@ -722,11 +724,11 @@ func TestSettingsSearchAndEscape(t *testing.T) {
 		t.Fatalf("expected search expansion not to mutate persisted expanded.privacy")
 	}
 
-	// 2. Keyword search for English option name matches backdrop setting.
+	// 2. Keyword search for English option name matches theme style (Mica).
 	a.settingsSearch.query = "Mica"
 	tt.Frame()
-	if !tt.HasText("外观与主题") || !tt.HasText("窗口材质") || tt.HasText("快捷键") {
-		t.Fatalf("expected Mica search to match backdrop setting, texts=%q", tt.Texts())
+	if !tt.HasText("外观与主题") || !tt.HasText("主题风格") || !tt.HasText("云母") || tt.HasText("快捷键") {
+		t.Fatalf("expected Mica search to match theme setting, texts=%q", tt.Texts())
 	}
 
 	// 3. Unmatched query shows empty state.
@@ -881,5 +883,128 @@ func TestSettingsSearchExpandsPrivacyAndCopyRuleSubgroups(t *testing.T) {
 		t.Fatalf("expected terminal keyword to match paste method, texts=%q", tt.Texts())
 	}
 }
+
+func TestThemePresetsResolveAndOverrideAccent(t *testing.T) {
+	_, a := newTestAppWithStore(t)
+	var resolved *ui.Theme
+	tt := ui.NewTester(func(c *ui.Context) {
+		resolved = a.resolveTheme(c)
+	}, 200, 200)
+
+	if len(theme.All) != 10 {
+		t.Fatalf("expected 10 builtin theme presets, got %d", len(theme.All))
+	}
+
+	for _, preset := range theme.All {
+		a.setTheme(preset.ID)
+		a.setAccentColor("")
+		for _, tc := range []struct {
+			mode string
+			want *ui.Theme
+		}{
+			{"light", preset.Light},
+			{"dark", preset.Dark},
+		} {
+			a.setColorMode(tc.mode)
+			tt.Frame()
+			if tc.want == nil {
+				t.Fatalf("preset %q mode %q has nil theme", preset.ID, tc.mode)
+			}
+			if resolved == nil || resolved.Background != tc.want.Background || resolved.Surface != tc.want.Surface || resolved.Accent != tc.want.Accent {
+				t.Fatalf("preset %q mode %q mismatch: resolved=%+v want=%+v", preset.ID, tc.mode, resolved, tc.want)
+			}
+			switch preset.ID {
+			case "default":
+				expected := myTiezLightTheme
+				if tc.mode == "dark" {
+					expected = myTiezDarkTheme
+				}
+				if resolved != expected {
+					t.Fatalf("expected default theme %q to resolve directly to %+v", tc.mode, expected)
+				}
+			case "mica":
+				// Mica shares default solid colors when vibrancy is inactive on the test context, with its own radius.
+			default:
+				if resolved.Background == myTiezLightTheme.Background || resolved.Background == myTiezDarkTheme.Background {
+					t.Fatalf("expected theme %q mode %q to have distinct background, got %+v", preset.ID, tc.mode, resolved.Background)
+				}
+			}
+		}
+	}
+
+	// Switching themes updates Metrics, Motion, and list.MoveAnimation dynamically.
+	mainTT := ui.NewTester(a.view, panelWidth, panelHeight)
+	a.setTheme("mochi")
+	mainTT.Frame()
+	if a.themeMetrics().RadiusCard != theme.ByID("mochi").Metrics.RadiusCard || !a.themeMetrics().PillControls {
+		t.Fatalf("expected mochi metrics active, got %+v", a.themeMetrics())
+	}
+	if a.themeMotion().CardHoverLift != theme.ByID("mochi").Motion.CardHoverLift || a.list.MoveAnimation != theme.ByID("mochi").Motion.ListMove {
+		t.Fatalf("expected mochi motion & MoveAnimation active, got motion=%+v listMove=%+v", a.themeMotion(), a.list.MoveAnimation)
+	}
+	a.setTheme("terminal")
+	mainTT.Frame()
+	if a.themeMetrics().RadiusCard != theme.ByID("terminal").Metrics.RadiusCard || a.themeMotion().CardHoverLift != 0 {
+		t.Fatalf("expected terminal sharp metrics & zero hover lift, got metrics=%+v motion=%+v", a.themeMetrics(), a.themeMotion())
+	}
+	if a.list.MoveAnimation != theme.ByID("terminal").Motion.ListMove {
+		t.Fatalf("expected terminal MoveAnimation active")
+	}
+
+	// Custom AccentColor overrides the active preset's accent, and clearing restores it.
+	a.setTheme("sakura")
+	a.setColorMode("light")
+	a.setAccentColor("#10b981")
+	tt.Frame()
+	if resolved.Accent != ui.Hex("#10b981") {
+		t.Fatalf("expected custom accent #10b981, got %+v", resolved.Accent)
+	}
+	sakuraLight := theme.ByID("sakura").ThemeFor(false)
+	if resolved.Background != sakuraLight.Background {
+		t.Fatalf("expected custom accent to preserve sakura background, got %+v", resolved.Background)
+	}
+	a.setAccentColor("")
+	tt.Frame()
+	if resolved.Accent != sakuraLight.Accent {
+		t.Fatalf("expected clearing accent to restore sakura accent %+v, got %+v", sakuraLight.Accent, resolved.Accent)
+	}
+}
+
+func TestThemePickerUIAndSearch(t *testing.T) {
+	_, a := newTestAppWithStore(t)
+	a.showSettings = true
+	tt := ui.NewTester(a.view, panelWidth, panelHeight)
+	tt.SetLocale("zh-Hans")
+
+	if err := tt.Click("外观与主题"); err != nil {
+		t.Fatalf("expand appearance: %v", err)
+	}
+	tt.Advance(250 * time.Millisecond)
+
+	if err := tt.Click("选择主题 樱花"); err != nil {
+		t.Fatalf("click sakura theme card: %v", err)
+	}
+	if a.settings.Theme != "sakura" {
+		t.Fatalf("expected Theme=sakura after click, got %q", a.settings.Theme)
+	}
+	if loaded, err := a.store.LoadSettings(); err != nil || loaded.Theme != "sakura" {
+		t.Fatalf("expected persisted Theme=sakura, got %q err=%v", loaded.Theme, err)
+	}
+
+	// Searching "胡桃" surfaces the Walnut theme card.
+	a.settingsSearch.open = true
+	a.settingsSearch.query = "胡桃"
+	tt.Frame()
+	if !tt.HasText("胡桃") {
+		t.Fatalf("expected Walnut theme card in search results, texts=%q", tt.Texts())
+	}
+
+	// Resetting all settings restores Theme to "default".
+	a.resetSettings()
+	if a.settings.Theme != "default" {
+		t.Fatalf("expected Theme=default after resetSettings, got %q", a.settings.Theme)
+	}
+}
+
 
 

@@ -320,6 +320,7 @@ func (a *clipApp) resetSettings() {
 	a.applyNoFocusMode(a.settings.NoFocusMode)
 	a.syncTray()
 	a.controlsCollapsed = a.defaultControlsCollapsed()
+	a.richSpans = nil
 	a.applyBackdrop()
 	a.applyColorMode()
 	if mygo.App.IsReady() {

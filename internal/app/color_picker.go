@@ -63,7 +63,8 @@ func (a *clipApp) renderCompactAccentPicker(c *ui.Context) {
 		padRadius float32 = 8
 	)
 
-	ui.Box(c).FillWidth().Padding(10).Radius(radiusGroup).
+	m := a.themeMetrics()
+	ui.Box(c).FillWidth().Padding(10).Radius(m.RadiusGroup).
 		Background(t.Surface).Border(1, t.Border.Alpha(0.65)).
 		Children(func() {
 			ui.Row(c).FillWidth().Height(panelH).Gap(10).AlignItems(ui.Stretch).Children(func() {
@@ -153,7 +154,7 @@ func (a *clipApp) renderCompactAccentPicker(c *ui.Context) {
 					ui.Column(c).FillWidth().Gap(4).Children(func() {
 						ui.Text(c, "HEX").FontSize(10.5).FontWeight(500).TextColor(t.TextMuted).SingleLine()
 						hexBox := ui.TextInputBase(c.Key("accent-hex-input"), &st.hexInput).
-							FillWidth().Height(28).Padding(0, 8).Radius(radiusMicro).
+							FillWidth().Height(28).Padding(0, 8).Radius(m.RadiusMicro).
 							FontSize(12).FontFeatures("tnum").TextColor(t.Text).
 							Background(t.SurfaceHover).Border(1, t.Border.Alpha(0.75)).
 							Label("Hex").

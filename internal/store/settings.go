@@ -3,6 +3,7 @@ package store
 import (
 	"database/sql"
 	"encoding/json"
+	"runtime"
 	"slices"
 	"strings"
 )
@@ -29,7 +30,7 @@ type Settings struct {
 	MoveToTopOnPaste         bool     `json:"move_to_top_on_paste"`
 	DeleteAfterPaste         bool     `json:"delete_after_paste"`
 	PasteMethod              string        `json:"paste_method"`              // "auto" | "shift_insert" | "ctrl_v" | "game_mode"
-	QuickPasteModifier       string        `json:"quick_paste_modifier"`      // "none" | "alt" | "ctrl"
+	QuickPasteModifier       string        `json:"quick_paste_modifier"`      // "none" | "alt" | "ctrl" | "cmd"
 	GlobalPlainPasteHotkey   string        `json:"global_plain_paste_hotkey"` // e.g. "Ctrl+Shift+V" (global, ""=disabled)
 	SequentialPasteEnabled   bool          `json:"sequential_paste_enabled"`  // auto-enqueue newly copied items
 	SequentialPasteHotkey    string        `json:"sequential_paste_hotkey"`   // e.g. "Alt+Shift+V" (global when active)
@@ -66,25 +67,53 @@ type Settings struct {
 	LastUpdateCheck          int64    `json:"last_update_check"`
 }
 
+func defaultHotkeyForOS(goos string) string {
+	if goos == "darwin" {
+		return "Cmd+Shift+V"
+	}
+	return "Alt+V"
+}
+
+func defaultPasteMethodForOS(goos string) string {
+	if goos == "darwin" {
+		return "ctrl_v"
+	}
+	return "auto"
+}
+
+func normalizeQuickPasteModifier(mod, goos string) string {
+	switch mod {
+	case "none", "alt", "ctrl":
+		return mod
+	case "cmd":
+		if goos == "darwin" {
+			return mod
+		}
+		return "none"
+	default:
+		return "none"
+	}
+}
+
 func DefaultSettings() Settings {
 	return Settings{
-		AutoStart:           false,
-		FollowMouse:         true,
-		FollowMouseAnchor:   "top_left",
-		NoFocusMode:         false,
-		AutoHideOnBlur:      true,
-		EdgeDocking:         false,
-		PinSearchBox:        true,
-		ScrollTopButton:     true,
-		Hotkey:              "Alt+V",
-		Deduplicate:         true,
-		MaxHistory:          500,
-		CaptureFiles:        true,
-		CaptureRichText:     true,
-		ClickCopyOnly:       false,
-		MoveToTopOnPaste:    true,
-		DeleteAfterPaste:    false,
-		PasteMethod:           "auto",
+		AutoStart:             false,
+		FollowMouse:           true,
+		FollowMouseAnchor:     "top_left",
+		NoFocusMode:           false,
+		AutoHideOnBlur:        true,
+		EdgeDocking:           false,
+		PinSearchBox:          true,
+		ScrollTopButton:       true,
+		Hotkey:                defaultHotkeyForOS(runtime.GOOS),
+		Deduplicate:           true,
+		MaxHistory:            500,
+		CaptureFiles:          true,
+		CaptureRichText:       true,
+		ClickCopyOnly:         false,
+		MoveToTopOnPaste:      true,
+		DeleteAfterPaste:      false,
+		PasteMethod:           defaultPasteMethodForOS(runtime.GOOS),
 		QuickPasteModifier:    "none",
 		SequentialPasteHotkey: "Alt+Shift+V",
 		PrivacyProtection:   true,
@@ -176,13 +205,11 @@ func (s *Store) LoadSettings() (Settings, error) {
 	switch cfg.PasteMethod {
 	case "auto", "shift_insert", "ctrl_v", "game_mode":
 	default:
-		cfg.PasteMethod = "auto"
+		cfg.PasteMethod = defaultPasteMethodForOS(runtime.GOOS)
 	}
 	cfg.GlobalPlainPasteHotkey = strings.TrimSpace(cfg.GlobalPlainPasteHotkey)
 	cfg.SequentialPasteHotkey = strings.TrimSpace(cfg.SequentialPasteHotkey)
-	if cfg.QuickPasteModifier != "none" && cfg.QuickPasteModifier != "alt" && cfg.QuickPasteModifier != "ctrl" {
-		cfg.QuickPasteModifier = "none"
-	}
+	cfg.QuickPasteModifier = normalizeQuickPasteModifier(cfg.QuickPasteModifier, runtime.GOOS)
 	if cfg.PrivacyKinds == nil {
 		cfg.PrivacyKinds = DefaultPrivacyKinds()
 	}

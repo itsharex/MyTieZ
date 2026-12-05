@@ -310,11 +310,20 @@ func launchTarget(appPath, target string) error {
 	return shellOpenPath(target)
 }
 
+func buildLaunchCommand(goos, appPath, target string, isDir bool) (string, []string) {
+	if goos == "darwin" && (isDir || strings.HasSuffix(strings.ToLower(appPath), ".app")) {
+		return "open", []string{"-a", appPath, target}
+	}
+	return appPath, []string{target}
+}
+
 func launchWithApp(appPath, target string) error {
-	if _, err := os.Stat(appPath); err != nil {
+	fi, err := os.Stat(appPath)
+	if err != nil {
 		return fmt.Errorf("%s", locales.ErrAppNotFound(filepath.Base(appPath)))
 	}
-	return exec.Command(appPath, target).Start()
+	cmdName, cmdArgs := buildLaunchCommand(runtime.GOOS, appPath, target, fi.IsDir())
+	return exec.Command(cmdName, cmdArgs...).Start()
 }
 
 func openAppDisplayName(msgs locales.Messages, path string) string {
@@ -336,17 +345,23 @@ func (a *clipApp) pickOpenApp(title string, dst *string) {
 		return
 	}
 	var filters []mygo.FileFilter
-	if runtime.GOOS == "windows" {
+	var defaultPath string
+	switch runtime.GOOS {
+	case "windows":
 		filters = []mygo.FileFilter{{Name: locales.OpenAppFilterExe(), Extensions: []string{"exe"}}}
+	case "darwin":
+		filters = []mygo.FileFilter{{Name: locales.OpenAppFilterExe(), Extensions: []string{"app"}}}
+		defaultPath = "/Applications"
 	}
 	a.pickingApp = true
 	defer func() {
 		a.pickingApp = false
 	}()
 	paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
-		Parent:  a.panel,
-		Title:   locales.OpenAppDialogTitle(title),
-		Filters: filters,
+		Parent:      a.panel,
+		Title:       locales.OpenAppDialogTitle(title),
+		DefaultPath: defaultPath,
+		Filters:     filters,
 	})
 	if err != nil {
 		a.setStatus(locales.OpenAppPickErr(err.Error()))

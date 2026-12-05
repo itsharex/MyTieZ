@@ -1303,3 +1303,23 @@ VALUES ('text', 'h1', 'legacy item', 'legacy item', 1000, 2000);
 		t.Fatalf("unexpected legacy item after column upgrade: %+v", items)
 	}
 }
+
+func TestNormalizeQuickPasteModifierForOS(t *testing.T) {
+	if got := normalizeQuickPasteModifier("cmd", "darwin"); got != "cmd" {
+		t.Fatalf("expected cmd preserved on darwin, got %q", got)
+	}
+	if got := normalizeQuickPasteModifier("cmd", "windows"); got != "none" {
+		t.Fatalf("expected cmd cleared on windows, got %q", got)
+	}
+	for _, valid := range []string{"none", "alt", "ctrl"} {
+		if got := normalizeQuickPasteModifier(valid, "windows"); got != valid {
+			t.Fatalf("expected %q preserved on windows, got %q", valid, got)
+		}
+		if got := normalizeQuickPasteModifier(valid, "darwin"); got != valid {
+			t.Fatalf("expected %q preserved on darwin, got %q", valid, got)
+		}
+	}
+	if got := normalizeQuickPasteModifier("invalid", "darwin"); got != "none" {
+		t.Fatalf("expected invalid modifier reset to none, got %q", got)
+	}
+}

@@ -35,6 +35,7 @@ type settingsGroupExpanded struct {
 type settingEntry struct {
 	section  string
 	keywords []string
+	hidden   bool
 	render   func()
 }
 
@@ -180,6 +181,7 @@ func (a *clipApp) closeSettings() {
 	a.settingsScroll = ui.ScrollState{}
 	a.settingsWide.navScroll = ui.ScrollState{}
 	a.fontPicker.query = ""
+	a.fontPicker.list = ui.ListState{}
 	a.confirm.clearAll = false
 	a.confirm.resetSettings = false
 }
@@ -327,10 +329,12 @@ func (a *clipApp) renderSettingsSingleBody(c *ui.Context, msgs locales.Messages,
 
 			footerFields := []string{
 				msgs.SettingsResetAll(),
-				msgs.SettingsCheckUpdate(),
-				"reset update version 重置 恢复 更新 版本",
+				"reset version 重置 恢复 版本",
 			}
-			if a.settings.HideTrayIcon {
+			if supportsAutoUpdater() {
+				footerFields = append(footerFields, msgs.SettingsCheckUpdate(), "update 更新")
+			}
+			if supportsHideTrayIcon() && a.settings.HideTrayIcon {
 				footerFields = append(footerFields, msgs.SettingsQuitApp(), "quit exit 退出")
 			}
 			footerMatched := !searching || settingsMatchQuery(query, footerFields...)
@@ -586,7 +590,7 @@ func (a *clipApp) renderSettingsFooter(c *ui.Context, msgs locales.Messages) {
 					})
 				})
 
-			if a.settings.HideTrayIcon {
+			if supportsHideTrayIcon() && a.settings.HideTrayIcon {
 				quitBg, quitBorder, quitText := t.Surface, t.Border, t.Danger
 				quitBtn := ui.ButtonBase(c.Key("settings-quit-app")).Height(36).Padding(0, 16).Radius(footerRadius).Label(msgs.SettingsQuitApp())
 				if quitBtn.Hovered() {
@@ -611,7 +615,9 @@ func (a *clipApp) renderSettingsFooter(c *ui.Context, msgs locales.Messages) {
 
 		ui.Column(c).AlignItems(ui.Center).Gap(5).Children(func() {
 			ui.Text(c, "MyTieZ v"+appVersion()).FontSize(13).TextColor(t.TextMuted)
-			a.renderUpdateControls(c, msgs)
+			if supportsAutoUpdater() {
+				a.renderUpdateControls(c, msgs)
+			}
 		})
 	})
 }

@@ -34,7 +34,8 @@ func (a *clipApp) consumePendingListReset() {
 }
 
 func (a *clipApp) showPanel() {
-	a.showPanelWithFocus(!a.settings.NoFocusMode)
+	noFocus := supportsNoFocusMode() && a.settings.NoFocusMode
+	a.showPanelWithFocus(!noFocus)
 }
 
 func (a *clipApp) showPanelWithFocus(focus bool) {
@@ -82,8 +83,9 @@ func (a *clipApp) showPanelWithFocus(focus bool) {
 	}
 	a.scrollListToTop()
 	a.setPanelNoActivate(!focus)
-	// 不抢焦点呼出时必须置顶，否则非置顶窗口执行 ShowInactive 会被压在当前前台窗口后面
-	a.panel.SetAlwaysOnTop(a.winPinned || !focus)
+	// 不抢焦点呼出时必须置顶，否则非置顶窗口执行 ShowInactive 会被压在当前前台窗口后面；
+	// macOS 的 Panel 也不激活应用，同样需要保持在浮层级别之上。
+	a.panel.SetAlwaysOnTop(a.shouldPanelAlwaysOnTop(focus))
 	a.lastShowAt = time.Now()
 	hwnd := a.panel.NativeHandle()
 	cloaked := !wasVisible && a.hasShownOnce && hwnd != 0 && sys.SetWindowCloaked(hwnd, true)
@@ -118,7 +120,7 @@ func (a *clipApp) hidePanel() {
 	if a.panel != nil {
 		a.panel.Hide()
 	}
-	if a.settings.NoFocusMode {
+	if supportsNoFocusMode() && a.settings.NoFocusMode {
 		a.setPanelNoActivate(true)
 	}
 	a.settleHiddenState()
@@ -128,7 +130,8 @@ func (a *clipApp) hidePanel() {
 }
 
 func (a *clipApp) togglePanel() {
-	a.togglePanelWithFocus(!a.settings.NoFocusMode)
+	noFocus := supportsNoFocusMode() && a.settings.NoFocusMode
+	a.togglePanelWithFocus(!noFocus)
 }
 
 func (a *clipApp) togglePanelWithFocus(focus bool) {

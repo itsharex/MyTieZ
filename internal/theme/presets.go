@@ -1,6 +1,7 @@
 package theme
 
 import (
+	"runtime"
 	"strings"
 
 	"mytiez/internal/store"
@@ -9,6 +10,20 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
+
+func defaultThemeFontForOS(goos string) string {
+	if goos == "windows" {
+		return "Microsoft YaHei UI"
+	}
+	return ""
+}
+
+func defaultTerminalFontForOS(goos string) string {
+	if goos == "darwin" {
+		return "Menlo"
+	}
+	return "Consolas"
+}
 
 type palette struct {
 	bg             string
@@ -47,7 +62,9 @@ func buildDefaultTheme(dark bool) *ui.Theme {
 		t.Radius = DefaultMetrics.RadiusControl
 		t.Spacing = 4.8
 		t.FontSize = 13.5
-		t.Font = "Microsoft YaHei UI"
+		if f := defaultThemeFontForOS(runtime.GOOS); f != "" {
+			t.Font = f
+		}
 		return t
 	}
 	t := ui.LightTheme()
@@ -63,7 +80,9 @@ func buildDefaultTheme(dark bool) *ui.Theme {
 	t.Radius = DefaultMetrics.RadiusControl
 	t.Spacing = 4.8
 	t.FontSize = 13.5
-	t.Font = "Microsoft YaHei UI"
+	if f := defaultThemeFontForOS(runtime.GOOS); f != "" {
+		t.Font = f
+	}
 	return t
 }
 
@@ -103,8 +122,8 @@ func buildThemeFromPalette(dark bool, p palette, m Metrics, font string) *ui.The
 	t.FontSize = 13.5
 	if font != "" {
 		t.Font = font
-	} else {
-		t.Font = "Microsoft YaHei UI"
+	} else if f := defaultThemeFontForOS(runtime.GOOS); f != "" {
+		t.Font = f
 	}
 	return t
 }
@@ -384,7 +403,7 @@ var All = []Preset{
 		withHoverLift(snappyMotion, 0),
 		Effects{Scanlines: true},
 		0,
-		"Consolas",
+		defaultTerminalFontForOS(runtime.GOOS),
 		func(m locales.Messages) string { return m.ThemeTerminal() },
 		"terminal phosphor matrix green 终端 終端 极客",
 	),

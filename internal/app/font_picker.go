@@ -4,20 +4,29 @@ import (
 	"slices"
 	"strings"
 
+	"mytiez/internal/store"
+	"mytiez/internal/sys"
 	"mytiez/locales"
 
 	"github.com/egoist/mygo/ui"
 )
 
 type fontPickerState struct {
-	query  string
-	fonts  []ui.FontFamily
-	loaded bool
+	query     string
+	fonts     []ui.FontFamily
+	localized map[string]string
+	loaded    bool
+	list      ui.ListState
 }
+
+var (
+	fontFamiliesFn       = ui.FontFamilies
+	localizedFontNamesFn = sys.LocalizedFontNames
+)
 
 const defaultUIFont = "Microsoft YaHei UI"
 
-var preferredFontOrder = []string{
+var preferredFontOrderWindows = []string{
 	"HarmonyOS Sans SC",
 	"PingFang SC",
 	"MiSans",
@@ -34,30 +43,65 @@ var preferredFontOrder = []string{
 	"JetBrains Mono",
 }
 
+var preferredFontOrderDarwin = []string{
+	"PingFang SC",
+	"PingFang TC",
+	"PingFang HK",
+	"Hiragino Sans GB",
+	"Hiragino Sans",
+	"Heiti SC",
+	"Songti SC",
+	"Kaiti SC",
+	"Yuanti SC",
+	"SF Pro",
+	"SF Pro Text",
+	"SF Pro Display",
+	"Helvetica Neue",
+	"Avenir Next",
+	"SF Mono",
+	"Menlo",
+	"Monaco",
+	"HarmonyOS Sans SC",
+	"MiSans",
+	"Noto Sans SC",
+	"Source Han Sans SC",
+	"JetBrains Mono",
+}
+
+func preferredFontOrderForOS(goos string) []string {
+	if goos == "darwin" {
+		return preferredFontOrderDarwin
+	}
+	return preferredFontOrderWindows
+}
+
 // ensureSystemFonts 仅在字体选择器首次展开时按需枚举并缓存系统字体，避免启动耗时。
 func (a *clipApp) ensureSystemFonts() {
 	if a.fontPicker.loaded {
 		return
 	}
 	a.fontPicker.loaded = true
-	raw := ui.FontFamilies()
+	raw := fontFamiliesFn()
 	if len(raw) == 0 {
 		return
 	}
 
-	rank := make(map[string]int, len(preferredFontOrder))
-	for i, name := range preferredFontOrder {
+	preferred := preferredFontOrderForOS(currentOS)
+	rank := make(map[string]int, len(preferred))
+	for i, name := range preferred {
 		rank[strings.ToLower(name)] = i
 	}
 
 	filtered := make([]ui.FontFamily, 0, len(raw))
+	names := make([]string, 0, len(raw))
 	for _, f := range raw {
 		name := strings.TrimSpace(f.Name)
-		if name == "" || strings.HasPrefix(name, "@") {
+		if name == "" || strings.HasPrefix(name, "@") || strings.HasPrefix(name, ".") {
 			continue
 		}
 		f.Name = name
 		filtered = append(filtered, f)
+		names = append(names, name)
 	}
 
 	slices.SortStableFunc(filtered, func(x, y ui.FontFamily) int {
@@ -75,6 +119,46 @@ func (a *clipApp) ensureSystemFonts() {
 		return strings.Compare(strings.ToLower(x.Name), strings.ToLower(y.Name))
 	})
 	a.fontPicker.fonts = filtered
+	if isDarwin() && len(names) > 0 {
+		a.cacheLocalizedFontNames(names)
+	}
+}
+
+func (a *clipApp) cacheLocalizedFontNames(families []string) {
+	if len(families) == 0 {
+		return
+	}
+	if a.fontPicker.localized == nil {
+		a.fontPicker.localized = make(map[string]string, len(families))
+	}
+	resolved := localizedFontNamesFn(families)
+	for _, fam := range families {
+		key := strings.ToLower(fam)
+		if loc, ok := resolved[fam]; ok && !strings.EqualFold(loc, fam) {
+			a.fontPicker.localized[key] = loc
+		} else if _, cached := a.fontPicker.localized[key]; !cached {
+			// Cache empty misses too so unlocalized fonts are not re-queried every frame.
+			a.fontPicker.localized[key] = ""
+		}
+	}
+}
+
+func (a *clipApp) localizedFontAlias(family string) string {
+	family = strings.TrimSpace(family)
+	if !isDarwin() || family == "" {
+		return ""
+	}
+	key := strings.ToLower(family)
+	if a.fontPicker.localized != nil {
+		if loc, ok := a.fontPicker.localized[key]; ok {
+			return loc
+		}
+	}
+	if a.fontPicker.loaded {
+		return ""
+	}
+	a.cacheLocalizedFontNames([]string{family})
+	return a.fontPicker.localized[key]
 }
 
 func (a *clipApp) setFontFamily(family string) {
@@ -88,7 +172,7 @@ func (a *clipApp) renderFontPickerSection(c *ui.Context, msgs locales.Messages) 
 	m := a.themeMetrics()
 	mo := a.themeMotion()
 	curFont := strings.TrimSpace(a.settings.FontFamily)
-	displayLabel := curFont
+	displayLabel := a.fontDisplayLabel(c.Locale(), curFont)
 	if displayLabel == "" {
 		displayLabel = fmtDefaultFontLabel(msgs)
 	}
@@ -149,6 +233,9 @@ func (a *clipApp) renderFontPickerSection(c *ui.Context, msgs locales.Messages) 
 						inp := ui.TextInputBase(c.Key("font-search"), &a.fontPicker.query).
 							Grow(1).FontSize(12.5).TextColor(t.Text).
 							Placeholder(msgs.SettingsFontSearch()).Label(msgs.SettingsFontSearch())
+						if inp.Changed() {
+							a.fontPicker.list = ui.ListState{}
+						}
 						if inp.Focused() {
 							searchWrap.Border(1.5, t.Accent)
 						}
@@ -159,6 +246,7 @@ func (a *clipApp) renderFontPickerSection(c *ui.Context, msgs locales.Messages) 
 							}
 							clr.OnClick(func() {
 								a.fontPicker.query = ""
+								a.fontPicker.list = ui.ListState{}
 							}).Children(func() {
 								ui.Icon(c, iconClear).FontSize(11).TextColor(t.TextMuted)
 							})
@@ -182,39 +270,94 @@ func (a *clipApp) renderFontPickerSection(c *ui.Context, msgs locales.Messages) 
 					}
 				})
 
-				q := strings.ToLower(strings.TrimSpace(a.fontPicker.query))
-				showDefault := q == "" ||
-					strings.Contains(strings.ToLower(msgs.SettingsFontDefault()), q) ||
-					strings.Contains(strings.ToLower(defaultUIFont), q)
+				q := strings.TrimSpace(a.fontPicker.query)
+				defaultLabel := fmtDefaultFontLabel(msgs)
+				showDefault := q == "" || store.MatchText(defaultLabel+" "+defaultFontSearchAliases(msgs), q)
 
-				matches := make([]ui.FontFamily, 0, len(a.fontPicker.fonts))
+				type fontPickerRow struct {
+					family   string
+					label    string
+					mono     bool
+					selected bool
+				}
+				rows := make([]fontPickerRow, 0, len(a.fontPicker.fonts)+1)
+				if showDefault {
+					rows = append(rows, fontPickerRow{
+						family:   "",
+						label:    defaultLabel,
+						selected: curFont == "",
+					})
+				}
+				locale := c.Locale()
 				for _, f := range a.fontPicker.fonts {
-					if q == "" || strings.Contains(strings.ToLower(f.Name), q) {
-						matches = append(matches, f)
+					if q == "" || store.MatchText(a.fontSearchText(f.Name), q) {
+						rows = append(rows, fontPickerRow{
+							family:   f.Name,
+							label:    a.fontDisplayLabel(locale, f.Name),
+							mono:     f.Monospaced,
+							selected: strings.EqualFold(curFont, f.Name),
+						})
 					}
 				}
 
-				ui.Scroll(c.Key("font-picker-scroll")).FillWidth().Height(184).Children(func() {
-					ui.Column(c).FillWidth().Gap(2).Children(func() {
-						if showDefault {
-							a.renderFontOptionRow(c, "", fmtDefaultFontLabel(msgs), false, curFont == "")
-						}
-						for _, f := range matches {
-							a.renderFontOptionRow(c, f.Name, f.Name, f.Monospaced, strings.EqualFold(curFont, f.Name))
-						}
-						if !showDefault && len(matches) == 0 {
-							ui.Column(c).FillWidth().Height(120).Center().Children(func() {
-								ui.Text(c, msgs.SettingsFontEmpty()).FontSize(12.5).TextColor(t.TextMuted)
-							})
-						}
+				if len(rows) == 0 {
+					ui.Column(c).FillWidth().Height(120).Center().Children(func() {
+						ui.Text(c, msgs.SettingsFontEmpty()).FontSize(12.5).TextColor(t.TextMuted)
 					})
-				})
+				} else {
+					ui.List(c.Key("font-picker-list"), &a.fontPicker.list, len(rows)).
+						FillWidth().Height(184).Gap(2).
+						ItemKey(func(i int) any { return rows[i].family }).
+						Rows(func(row ui.ListRow) {
+							r := rows[row.Index]
+							a.renderFontOptionRow(row.Context, r.family, r.label, r.mono, r.selected)
+						})
+				}
 			})
 	})
 }
 
+func defaultUIFontForOS(goos string) string {
+	if goos == "windows" {
+		return defaultUIFont
+	}
+	return ""
+}
+
 func fmtDefaultFontLabel(msgs locales.Messages) string {
-	return msgs.SettingsFontDefault() + " (" + defaultUIFont + ")"
+	if f := defaultUIFontForOS(currentOS); f != "" {
+		return msgs.SettingsFontDefault() + " (" + f + ")"
+	}
+	if isDarwin() {
+		return msgs.SettingsFontDefault() + " (" + msgs.SettingsFontSystem() + ")"
+	}
+	return msgs.SettingsFontDefault()
+}
+
+func defaultFontSearchAliases(msgs locales.Messages) string {
+	if isDarwin() {
+		return msgs.SettingsFontSystem() + " system 系统 預設 默認"
+	}
+	return ""
+}
+
+func (a *clipApp) fontDisplayLabel(locale, family string) string {
+	if !isDarwin() || family == "" || locale == "en" {
+		return family
+	}
+	alias := a.localizedFontAlias(family)
+	if alias == "" {
+		return family
+	}
+	return alias + " (" + family + ")"
+}
+
+func (a *clipApp) fontSearchText(family string) string {
+	alias := a.localizedFontAlias(family)
+	if alias == "" {
+		return family
+	}
+	return family + " " + alias
 }
 
 func (a *clipApp) renderFontOptionRow(c *ui.Context, family, label string, mono, selected bool) {

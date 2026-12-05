@@ -518,6 +518,16 @@ func (msgs Messages) StatusCopied() string {
 	return Catalog.Format(msgs.locale, "statusCopied", nil)
 }
 
+// StatusAccessibilityRequired says "需要授予「辅助功能」权限才能自动粘贴（已复制到剪贴板）"
+// in the language the app shows.
+func StatusAccessibilityRequired() string { return In(i18n.Locale()).StatusAccessibilityRequired() }
+
+// StatusAccessibilityRequired says "需要授予「辅助功能」权限才能自动粘贴（已复制到剪贴板）"
+// in the language of msgs.
+func (msgs Messages) StatusAccessibilityRequired() string {
+	return Catalog.Format(msgs.locale, "statusAccessibilityRequired", nil)
+}
+
 // StatusOpenUrlErr says "打开链接失败: {err}"
 // in the language the app shows.
 func StatusOpenUrlErr(err string) string { return In(i18n.Locale()).StatusOpenUrlErr(err) }
@@ -1020,6 +1030,16 @@ func (msgs Messages) SettingsAutostartDesc() string {
 	return Catalog.Format(msgs.locale, "settingsAutostartDesc", nil)
 }
 
+// SettingsAutostartMacDesc says "开启后在登录 macOS 时自动启动"
+// in the language the app shows.
+func SettingsAutostartMacDesc() string { return In(i18n.Locale()).SettingsAutostartMacDesc() }
+
+// SettingsAutostartMacDesc says "开启后在登录 macOS 时自动启动"
+// in the language of msgs.
+func (msgs Messages) SettingsAutostartMacDesc() string {
+	return Catalog.Format(msgs.locale, "settingsAutostartMacDesc", nil)
+}
+
 // SettingsAutostartModeDesc says "…"
 // in the language the app shows.
 func SettingsAutostartModeDesc() string { return In(i18n.Locale()).SettingsAutostartModeDesc() }
@@ -1446,6 +1466,16 @@ func (msgs Messages) SettingsHotkeyNeedMod() string {
 	return Catalog.Format(msgs.locale, "settingsHotkeyNeedMod", nil)
 }
 
+// SettingsHotkeyNeedModMac says "全局快捷键需搭配 Cmd、Option 或 Ctrl 键（或使用 F1-F12）"
+// in the language the app shows.
+func SettingsHotkeyNeedModMac() string { return In(i18n.Locale()).SettingsHotkeyNeedModMac() }
+
+// SettingsHotkeyNeedModMac says "全局快捷键需搭配 Cmd、Option 或 Ctrl 键（或使用 F1-F12）"
+// in the language of msgs.
+func (msgs Messages) SettingsHotkeyNeedModMac() string {
+	return Catalog.Format(msgs.locale, "settingsHotkeyNeedModMac", nil)
+}
+
 // SettingsOverrideWinV says "使用 Win+V 呼出"
 // in the language the app shows.
 func SettingsOverrideWinV() string { return In(i18n.Locale()).SettingsOverrideWinV() }
@@ -1634,6 +1664,26 @@ func SettingsQuickPasteAltA11y() string { return In(i18n.Locale()).SettingsQuick
 // in the language of msgs.
 func (msgs Messages) SettingsQuickPasteAltA11y() string {
 	return Catalog.Format(msgs.locale, "settingsQuickPasteAltA11y", nil)
+}
+
+// SettingsQuickPasteOptionA11y says "快捷粘贴Option"
+// in the language the app shows.
+func SettingsQuickPasteOptionA11y() string { return In(i18n.Locale()).SettingsQuickPasteOptionA11y() }
+
+// SettingsQuickPasteOptionA11y says "快捷粘贴Option"
+// in the language of msgs.
+func (msgs Messages) SettingsQuickPasteOptionA11y() string {
+	return Catalog.Format(msgs.locale, "settingsQuickPasteOptionA11y", nil)
+}
+
+// SettingsQuickPasteCmdA11y says "快捷粘贴Cmd"
+// in the language the app shows.
+func SettingsQuickPasteCmdA11y() string { return In(i18n.Locale()).SettingsQuickPasteCmdA11y() }
+
+// SettingsQuickPasteCmdA11y says "快捷粘贴Cmd"
+// in the language of msgs.
+func (msgs Messages) SettingsQuickPasteCmdA11y() string {
+	return Catalog.Format(msgs.locale, "settingsQuickPasteCmdA11y", nil)
 }
 
 // SettingsQuickPasteCtrlA11y says "快捷粘贴Ctrl"
@@ -2042,6 +2092,16 @@ func SettingsFontDefault() string { return In(i18n.Locale()).SettingsFontDefault
 // in the language of msgs.
 func (msgs Messages) SettingsFontDefault() string {
 	return Catalog.Format(msgs.locale, "settingsFontDefault", nil)
+}
+
+// SettingsFontSystem says "系统字体"
+// in the language the app shows.
+func SettingsFontSystem() string { return In(i18n.Locale()).SettingsFontSystem() }
+
+// SettingsFontSystem says "系统字体"
+// in the language of msgs.
+func (msgs Messages) SettingsFontSystem() string {
+	return Catalog.Format(msgs.locale, "settingsFontSystem", nil)
 }
 
 // SettingsFontSearch says "搜索字体..."
@@ -2950,6 +3010,18 @@ func SettingsCopyAppInputPlaceholder() string {
 // in the language of msgs.
 func (msgs Messages) SettingsCopyAppInputPlaceholder() string {
 	return Catalog.Format(msgs.locale, "settingsCopyAppInputPlaceholder", nil)
+}
+
+// SettingsCopyAppInputPlaceholderMac says "输入应用名称，如 1Password"
+// in the language the app shows.
+func SettingsCopyAppInputPlaceholderMac() string {
+	return In(i18n.Locale()).SettingsCopyAppInputPlaceholderMac()
+}
+
+// SettingsCopyAppInputPlaceholderMac says "输入应用名称，如 1Password"
+// in the language of msgs.
+func (msgs Messages) SettingsCopyAppInputPlaceholderMac() string {
+	return Catalog.Format(msgs.locale, "settingsCopyAppInputPlaceholderMac", nil)
 }
 
 // SettingsCopyAppInputLabel says "来源应用名称"

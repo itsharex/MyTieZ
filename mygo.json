@@ -5,6 +5,7 @@
   "out": "build",
   "resourcesExclude": [
     "icon.png",
+    "AppIcon.icns",
     "installer.nsh"
   ],
   "i18n": {
@@ -17,5 +18,11 @@
   },
   "windows": {
     "installerInclude": "resources/installer.nsh"
+  },
+  "macos": {
+    "icon": "resources/AppIcon.icns",
+    "infoPlist": {
+      "LSUIElement": true
+    }
   }
 }

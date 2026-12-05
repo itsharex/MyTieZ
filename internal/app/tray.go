@@ -12,6 +12,10 @@ import (
 
 func (a *clipApp) applyWinVOverride() {
 	if a.settings.OverrideWinV {
+		if !supportsWinVOverride() {
+			a.settings.OverrideWinV = false
+			return
+		}
 		if !mygo.App.IsReady() {
 			return
 		}
@@ -46,7 +50,7 @@ func (a *clipApp) applyWinVOverride() {
 }
 
 func (a *clipApp) registerFallbackHotkey() {
-	candidates := append([]string{a.settings.Hotkey}, globalShortcuts...)
+	candidates := append([]string{a.settings.Hotkey}, defaultGlobalShortcutsForOS(currentOS)...)
 	for _, s := range candidates {
 		if s == "" {
 			continue
@@ -70,7 +74,7 @@ func (a *clipApp) switchHotkey(newKey string) error {
 	if newKey == "" {
 		return nil
 	}
-	if !mygo.App.IsReady() || a.settings.OverrideWinV {
+	if !mygo.App.IsReady() || (supportsWinVOverride() && a.settings.OverrideWinV) {
 		a.shortcut = newKey
 		return nil
 	}
@@ -177,7 +181,7 @@ func (a *clipApp) setupAppLifecycle() {
 }
 
 func (a *clipApp) syncTray() {
-	if a.settings.HideTrayIcon && !isDevFn() {
+	if supportsHideTrayIcon() && a.settings.HideTrayIcon && !isDevFn() {
 		a.destroyTray()
 		return
 	}
@@ -227,7 +231,7 @@ func (a *clipApp) updateTrayMenu() {
 		return
 	}
 	accel := a.shortcut
-	if a.settings.OverrideWinV {
+	if supportsWinVOverride() && a.settings.OverrideWinV {
 		accel = "Win+V"
 	}
 	a.tray.openItem = &mygo.MenuItem{

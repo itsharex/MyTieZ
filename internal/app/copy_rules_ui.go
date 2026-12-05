@@ -3,7 +3,6 @@ package app
 import (
 	"fmt"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -42,7 +41,7 @@ func (a *clipApp) renderCopyRulesSettings(c *ui.Context, msgs locales.Messages, 
 						Bind(&a.copyRulesUI.appHandle).
 						Grow(1).Height(m.PillHeight).Padding(0, 10).Radius(m.RadiusControl).
 						FontSize(12.5).Background(t.Background).Border(1, t.Border).
-						Placeholder(msgs.SettingsCopyAppInputPlaceholder()).
+						Placeholder(copyAppInputPlaceholder(msgs)).
 						Label(msgs.SettingsCopyAppInputLabel()).
 						ObserveInput(func(ev ui.InputEvent) {
 							if ev.Kind == ui.InputPointerDown {
@@ -268,9 +267,23 @@ func (a *clipApp) addAppCopyRule(appName, appPath string) {
 	a.persistSettings()
 }
 
+func copyAppInputPlaceholder(msgs locales.Messages) string {
+	if isDarwin() {
+		return msgs.SettingsCopyAppInputPlaceholderMac()
+	}
+	return msgs.SettingsCopyAppInputPlaceholder()
+}
+
+func commonPasswordManagerAppsForOS(goos string) []string {
+	if goos == "darwin" {
+		return []string{"KeePassXC", "1Password", "Bitwarden", "Passwords"}
+	}
+	return store.CommonPasswordManagerApps
+}
+
 func (a *clipApp) addCommonPasswordManagerRules() {
 	changed := false
-	for _, name := range store.CommonPasswordManagerApps {
+	for _, name := range commonPasswordManagerAppsForOS(currentOS) {
 		exists := false
 		for _, existing := range a.settings.AppCopyRules {
 			if existing.AppPath == "" && store.SameAppCopyRuleName(existing.AppName, name) {
@@ -324,7 +337,7 @@ func (a *clipApp) pickAppCopyRuleExe() {
 		return
 	}
 	var filters []mygo.FileFilter
-	if runtime.GOOS == "windows" {
+	if currentOS == "windows" {
 		filters = []mygo.FileFilter{{Name: locales.OpenAppFilterExe(), Extensions: []string{"exe"}}}
 	}
 	panel := a.panel

@@ -60,7 +60,10 @@ func (a *clipApp) setAutoStartMode(mode string) {
 		a.settings.AutoStart = true
 		a.setStandardAutoStart(true)
 	case "admin":
-		if !elevatedAutoStartSupportedFn() || a.settings.ElevatedAutoStart {
+		if !elevatedAutoStartSupportedFn() {
+			return
+		}
+		if a.settings.ElevatedAutoStart {
 			return
 		}
 		a.settings.ElevatedAutoStart = true

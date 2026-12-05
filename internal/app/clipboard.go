@@ -517,6 +517,11 @@ func (a *clipApp) pasteItemWithOptions(raw store.ClipItem, opts pasteOptions) {
 			}
 			if err != nil {
 				log.Printf("send paste: %v", err)
+				if errors.Is(err, sys.ErrAccessibilityPermission) && a.panel != nil {
+					a.panel.Update(func() {
+						a.setStatus(locales.StatusAccessibilityRequired())
+					})
+				}
 			}
 		}()
 	}

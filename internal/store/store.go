@@ -3,8 +3,10 @@ package store
 import (
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -125,12 +127,23 @@ func defaultDataDir() (string, error) {
 }
 
 func standardDataDir() (string, error) {
-	base, err := os.UserCacheDir()
+	return standardDataDirForOS(runtime.GOOS, os.UserConfigDir, os.UserCacheDir)
+}
+
+func standardDataDirForOS(goos string, userConfigDir, userCacheDir func() (string, error)) (string, error) {
+	primary, fallback := userCacheDir, userConfigDir
+	if goos == "darwin" {
+		primary, fallback = userConfigDir, userCacheDir
+	}
+	base, err := primary()
 	if err != nil || base == "" {
-		base, err = os.UserConfigDir()
+		base, err = fallback()
 		if err != nil {
 			return "", err
 		}
+	}
+	if base == "" {
+		return "", fmt.Errorf("empty user data directory")
 	}
 	return filepath.Join(base, "MyTieZ"), nil
 }

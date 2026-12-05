@@ -63,7 +63,7 @@ func (a *clipApp) cancelHotkeyRecording() {
 	a.hotkeyRec.target = ""
 	a.hotkeyRec.focusPending = false
 	a.hotkeyRec.mods = 0
-	if target == recordTargetGlobal && !a.settings.OverrideWinV && mygo.App.IsReady() && a.shortcut != "" && !mygo.GlobalShortcut.IsRegistered(a.shortcut) {
+	if target == recordTargetGlobal && !(supportsWinVOverride() && a.settings.OverrideWinV) && mygo.App.IsReady() && a.shortcut != "" && !mygo.GlobalShortcut.IsRegistered(a.shortcut) {
 		_ = mygo.GlobalShortcut.Register(a.shortcut, a.togglePanel)
 	}
 	if target == recordTargetGlobalPlain && mygo.App.IsReady() && a.globalPlainShortcut != "" && !mygo.GlobalShortcut.IsRegistered(a.globalPlainShortcut) {
@@ -91,7 +91,7 @@ func (a *clipApp) finishHotkeyRecording(combo string) {
 }
 
 func (a *clipApp) activeMainHotkey() string {
-	if a.settings.OverrideWinV {
+	if supportsWinVOverride() && a.settings.OverrideWinV {
 		return "Win+V"
 	}
 	if a.shortcut != "" {
@@ -118,7 +118,7 @@ func (a *clipApp) conflictsWithGlobalHotkey(target, combo string) bool {
 
 func (a *clipApp) applyHotkey(combo string) {
 	if a.conflictsWithGlobalHotkey(recordTargetGlobal, combo) {
-		if a.shortcut != "" && !a.settings.OverrideWinV && mygo.App.IsReady() && !mygo.GlobalShortcut.IsRegistered(a.shortcut) {
+		if a.shortcut != "" && !(supportsWinVOverride() && a.settings.OverrideWinV) && mygo.App.IsReady() && !mygo.GlobalShortcut.IsRegistered(a.shortcut) {
 			_ = mygo.GlobalShortcut.Register(a.shortcut, a.togglePanel)
 		}
 		a.setStatus(locales.SettingsHotkeyOccupied(combo))
@@ -292,7 +292,7 @@ func (a *clipApp) handleHotkeyInput(ev ui.InputEvent) bool {
 		}
 		hasPrimaryMod := ev.Mods&(ui.Ctrl|ui.Alt|ui.Super) != 0
 		if !hasPrimaryMod && !isFunctionKey(ev.Key) {
-			a.setStatus(locales.SettingsHotkeyNeedMod())
+			a.setStatus(hotkeyNeedModMessage())
 			return true
 		}
 		combo := formatHotkey(ev.Mods, keyName)
@@ -317,6 +317,10 @@ func formatHotkey(mods ui.Modifiers, keyName string) string {
 }
 
 func modifierParts(mods ui.Modifiers) []string {
+	return modifierPartsForOS(currentOS, mods)
+}
+
+func modifierPartsForOS(goos string, mods ui.Modifiers) []string {
 	var parts []string
 	if mods&ui.Ctrl != 0 {
 		parts = append(parts, "Ctrl")
@@ -328,7 +332,11 @@ func modifierParts(mods ui.Modifiers) []string {
 		parts = append(parts, "Shift")
 	}
 	if mods&ui.Super != 0 {
-		parts = append(parts, "Win")
+		if goos == "darwin" {
+			parts = append(parts, "Cmd")
+		} else {
+			parts = append(parts, "Win")
+		}
 	}
 	return parts
 }

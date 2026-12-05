@@ -20,7 +20,7 @@ func (a *clipApp) buildSettingsGroups(c *ui.Context, msgs locales.Messages, sear
 		dataDir = a.store.BaseDir()
 	}
 
-	return []settingGroupDef{
+	groups := []settingGroupDef{
 		a.buildGeneralSettingsGroup(c, msgs),
 		a.buildWindowSettingsGroup(c, msgs),
 		a.buildShortcutsSettingsGroup(c, msgs),
@@ -31,9 +31,31 @@ func (a *clipApp) buildSettingsGroups(c *ui.Context, msgs locales.Messages, sear
 		a.buildOpenAppsSettingsGroup(c, msgs),
 		a.buildDataSettingsGroup(c, msgs, dataDir),
 	}
+	return filterSettingsGroups(groups)
+}
+
+func filterSettingsGroups(groups []settingGroupDef) []settingGroupDef {
+	visible := make([]settingGroupDef, 0, len(groups))
+	for _, g := range groups {
+		entries := make([]settingEntry, 0, len(g.entries))
+		for _, e := range g.entries {
+			if !e.hidden {
+				entries = append(entries, e)
+			}
+		}
+		if len(entries) == 0 {
+			continue
+		}
+		g.entries = entries
+		visible = append(visible, g)
+	}
+	return visible
 }
 
 func (a *clipApp) restartAsAdmin(msgs locales.Messages) {
+	if !supportsRestartAdmin() {
+		return
+	}
 	if a.quitting || a.restartingAdmin {
 		return
 	}
@@ -55,6 +77,7 @@ func (a *clipApp) buildGeneralSettingsGroup(c *ui.Context, msgs locales.Messages
 		expanded: &a.expanded.general,
 		entries: []settingEntry{
 			{
+				hidden: isDarwin(),
 				keywords: []string{
 					msgs.SettingsAutostart(),
 					msgs.SettingsAutostartDesc(),
@@ -67,6 +90,20 @@ func (a *clipApp) buildGeneralSettingsGroup(c *ui.Context, msgs locales.Messages
 				render: func() { a.renderAutoStartSetting(c, msgs) },
 			},
 			{
+				hidden: !isDarwin(),
+				keywords: []string{
+					msgs.SettingsAutostart(),
+					msgs.SettingsAutostartMacDesc(),
+					"startup autostart login 登录 自启",
+				},
+				render: func() {
+					a.renderSwitchRow(c, msgs.SettingsAutostart(), msgs.SettingsAutostartMacDesc(), &a.settings.AutoStart, func(on bool) {
+						a.setStandardAutoStart(on)
+					})
+				},
+			},
+			{
+				hidden:   !supportsHideTrayIcon(),
 				keywords: []string{msgs.SettingsHideTrayIcon(), msgs.SettingsHideTrayIconDesc(), "tray 托盘"},
 				render: func() {
 					a.renderSwitchRow(c, msgs.SettingsHideTrayIcon(), msgs.SettingsHideTrayIconDesc(), &a.settings.HideTrayIcon, func(bool) {
@@ -76,6 +113,7 @@ func (a *clipApp) buildGeneralSettingsGroup(c *ui.Context, msgs locales.Messages
 				},
 			},
 			{
+				hidden:   !supportsRestartAdmin(),
 				keywords: []string{msgs.SettingsRestartAdmin(), msgs.SettingsRestartAdminDesc(), msgs.SettingsRestartBtn(), "uac admin 提权 重启"},
 				render: func() {
 					a.renderSettingRow(c, msgs.SettingsRestartAdmin(), msgs.SettingsRestartAdminDesc(), func() {
@@ -118,6 +156,7 @@ func (a *clipApp) buildWindowSettingsGroup(c *ui.Context, msgs locales.Messages)
 				},
 			},
 			{
+				hidden:   !supportsEdgeDocking(),
 				keywords: []string{msgs.SettingsEdgeDocking(), msgs.SettingsEdgeDockingDesc(), "dock edge 贴边 收纳"},
 				render: func() {
 					a.renderSwitchRow(c, msgs.SettingsEdgeDocking(), msgs.SettingsEdgeDockingDesc(), &a.settings.EdgeDocking, func(bool) {
@@ -127,6 +166,7 @@ func (a *clipApp) buildWindowSettingsGroup(c *ui.Context, msgs locales.Messages)
 				},
 			},
 			{
+				hidden:   !supportsNoFocusMode(),
 				keywords: []string{msgs.SettingsNoFocusMode(), msgs.SettingsNoFocusModeDesc(), "focus noactivate 焦点"},
 				render: func() {
 					a.renderSwitchRow(c, msgs.SettingsNoFocusMode(), msgs.SettingsNoFocusModeDesc(), &a.settings.NoFocusMode, func(on bool) {
@@ -149,6 +189,7 @@ func (a *clipApp) buildShortcutsSettingsGroup(c *ui.Context, msgs locales.Messag
 		entries: []settingEntry{
 			{
 				section:  msgs.SettingsSectionPanelHotkey(),
+				hidden:   !supportsWinVOverride(),
 				keywords: []string{msgs.SettingsOverrideWinV(), msgs.SettingsOverrideWinVDesc(), "win+v winv"},
 				render: func() {
 					a.renderSwitchRow(c, msgs.SettingsOverrideWinV(), msgs.SettingsOverrideWinVDesc(), &a.settings.OverrideWinV, func(on bool) {
@@ -167,13 +208,9 @@ func (a *clipApp) buildShortcutsSettingsGroup(c *ui.Context, msgs locales.Messag
 			},
 			{
 				section:  msgs.SettingsSectionPasteHotkey(),
-				keywords: []string{msgs.SettingsQuickPaste(), "Alt+1~9", "Ctrl+1~9", "number quick paste 数字"},
+				keywords: quickPasteKeywords(msgs),
 				render: func() {
-					a.renderChoiceGroup(c, msgs.SettingsQuickPaste(), []choiceOption{
-						{label: msgs.SettingsQuickPasteOff(), a11y: msgs.SettingsQuickPasteOffA11y(), active: a.settings.QuickPasteModifier == "none", onClick: func() { a.setQuickPasteModifier("none") }},
-						{label: "Alt+1~9", a11y: msgs.SettingsQuickPasteAltA11y(), active: a.settings.QuickPasteModifier == "alt", onClick: func() { a.setQuickPasteModifier("alt") }},
-						{label: "Ctrl+1~9", a11y: msgs.SettingsQuickPasteCtrlA11y(), active: a.settings.QuickPasteModifier == "ctrl", onClick: func() { a.setQuickPasteModifier("ctrl") }},
-					})
+					a.renderChoiceGroup(c, msgs.SettingsQuickPaste(), a.quickPasteOptions(msgs))
 				},
 			},
 			{
@@ -266,6 +303,7 @@ func (a *clipApp) buildClipboardSettingsGroup(c *ui.Context, msgs locales.Messag
 			},
 			{
 				section: msgs.SettingsSectionPasteBehavior(),
+				hidden:  !supportsPasteMethodChoice(),
 				keywords: []string{
 					msgs.SettingsPasteMethod(),
 					msgs.SettingsPasteMethodAuto(),
@@ -383,7 +421,7 @@ func (a *clipApp) buildAppearanceSettingsGroup(c *ui.Context, msgs locales.Messa
 				render:   func() { a.renderAccentColorSection(c, msgs) },
 			},
 			{
-				keywords: []string{msgs.SettingsFont(), a.settings.FontFamily, "font typography 字体"},
+				keywords: []string{msgs.SettingsFont(), a.settings.FontFamily, a.fontSearchText(a.settings.FontFamily), "font typography 字体"},
 				render:   func() { a.renderFontPickerSection(c, msgs) },
 			},
 		},
@@ -577,12 +615,38 @@ func (a *clipApp) renderFollowMouseGroup(c *ui.Context, msgs locales.Messages) {
 	})
 }
 
+func quickPasteKeywords(msgs locales.Messages) []string {
+	if isDarwin() {
+		return []string{msgs.SettingsQuickPaste(), "Option+1~9", "Cmd+1~9", "Ctrl+1~9", "number quick paste 数字"}
+	}
+	return []string{msgs.SettingsQuickPaste(), "Alt+1~9", "Ctrl+1~9", "number quick paste 数字"}
+}
+
+func (a *clipApp) quickPasteOptions(msgs locales.Messages) []choiceOption {
+	if isDarwin() {
+		return []choiceOption{
+			{label: msgs.SettingsQuickPasteOff(), a11y: msgs.SettingsQuickPasteOffA11y(), active: a.settings.QuickPasteModifier == "none", onClick: func() { a.setQuickPasteModifier("none") }},
+			{label: "Option+1~9", a11y: msgs.SettingsQuickPasteOptionA11y(), active: a.settings.QuickPasteModifier == "alt", onClick: func() { a.setQuickPasteModifier("alt") }},
+			{label: "Cmd+1~9", a11y: msgs.SettingsQuickPasteCmdA11y(), active: a.settings.QuickPasteModifier == "cmd", onClick: func() { a.setQuickPasteModifier("cmd") }},
+			{label: "Ctrl+1~9", a11y: msgs.SettingsQuickPasteCtrlA11y(), active: a.settings.QuickPasteModifier == "ctrl", onClick: func() { a.setQuickPasteModifier("ctrl") }},
+		}
+	}
+	return []choiceOption{
+		{label: msgs.SettingsQuickPasteOff(), a11y: msgs.SettingsQuickPasteOffA11y(), active: a.settings.QuickPasteModifier == "none", onClick: func() { a.setQuickPasteModifier("none") }},
+		{label: "Alt+1~9", a11y: msgs.SettingsQuickPasteAltA11y(), active: a.settings.QuickPasteModifier == "alt", onClick: func() { a.setQuickPasteModifier("alt") }},
+		{label: "Ctrl+1~9", a11y: msgs.SettingsQuickPasteCtrlA11y(), active: a.settings.QuickPasteModifier == "ctrl", onClick: func() { a.setQuickPasteModifier("ctrl") }},
+	}
+}
+
 func (a *clipApp) setQuickPasteModifier(mod string) {
 	a.settings.QuickPasteModifier = mod
 	a.persistSettings()
 }
 
 func (a *clipApp) setPasteMethod(method string) {
+	if !supportsPasteMethodChoice() && method != "ctrl_v" {
+		return
+	}
 	a.settings.PasteMethod = method
 	a.persistSettings()
 }
@@ -971,7 +1035,7 @@ func (a *clipApp) renderHotkeyRecorder(c *ui.Context) {
 		current:       a.settings.Hotkey,
 		emptyLabel:    defaultHotkey,
 		recA11y:       msgs.SettingsHotkeyRecA11y(),
-		muted:         a.settings.OverrideWinV,
+		muted:         supportsWinVOverride() && a.settings.OverrideWinV,
 		canReset:      a.settings.Hotkey != defaultHotkey,
 		resetIcon:     iconRotateCcw,
 		resetA11y:     msgs.SettingsHotkeyResetA11y(),

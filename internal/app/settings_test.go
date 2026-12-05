@@ -338,6 +338,8 @@ func TestResetSettingsModalConfirm(t *testing.T) {
 	a.showSettings = true
 	tt := ui.NewTester(a.view, panelWidth, panelHeight)
 	tt.SetLocale("zh-Hans")
+	tt.Wheel(panelWidth/2, panelHeight/2, 0, 160)
+	tt.Advance(250 * time.Millisecond)
 
 	if err := tt.Click("恢复初始设置"); err != nil {
 		t.Fatal(err)
@@ -593,7 +595,7 @@ func TestFontPickerLazyAndPersistence(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(250 * time.Millisecond)
-	tt.Wheel(panelWidth/2, panelHeight/2, 0, 540)
+	tt.Wheel(panelWidth/2, panelHeight/2, 0, 680)
 	tt.Advance(250 * time.Millisecond)
 	if a.fontPicker.loaded {
 		t.Fatalf("expected fontPicker.loaded=false before opening font picker")
@@ -612,7 +614,7 @@ func TestFontPickerLazyAndPersistence(t *testing.T) {
 		{Name: "Consolas", Monospaced: true},
 	}
 	tt.Advance(20 * time.Millisecond)
-	tt.Wheel(panelWidth/2, panelHeight/2, 0, 500)
+	tt.Wheel(panelWidth/2, panelHeight/2, 0, 260)
 	tt.Advance(250 * time.Millisecond)
 
 	if err := tt.Click("HarmonyOS Sans SC"); err != nil {
@@ -625,6 +627,8 @@ func TestFontPickerLazyAndPersistence(t *testing.T) {
 		t.Fatalf("expected persisted FontFamily=HarmonyOS Sans SC, got %q err=%v", loaded.FontFamily, err)
 	}
 
+	tt.Wheel(panelWidth/2, panelHeight/2, 0, -180)
+	tt.Advance(200 * time.Millisecond)
 	if err := tt.Click("恢复默认"); err != nil {
 		t.Fatal(err)
 	}
@@ -1008,6 +1012,8 @@ func TestThemePickerUIAndSearch(t *testing.T) {
 		t.Fatalf("expand appearance: %v", err)
 	}
 	tt.Advance(250 * time.Millisecond)
+	tt.Wheel(panelWidth/2, panelHeight/2, 0, 260)
+	tt.Advance(250 * time.Millisecond)
 
 	if err := tt.Click("选择主题 樱花"); err != nil {
 		t.Fatalf("click sakura theme card: %v", err)
@@ -1031,6 +1037,82 @@ func TestThemePickerUIAndSearch(t *testing.T) {
 	a.resetSettings()
 	if a.settings.Theme != "default" {
 		t.Fatalf("expected Theme=default after resetSettings, got %q", a.settings.Theme)
+	}
+}
+
+func TestUIScaleSettingAndZoom(t *testing.T) {
+	_, a := newTestAppWithStore(t)
+	a.showSettings = true
+	var gotZoom, gotContentW float32
+	tt := ui.NewTester(func(c *ui.Context) {
+		a.view(c)
+		gotZoom = c.Zoom()
+		gotContentW, _ = c.Size()
+	}, panelWidth, panelHeight)
+	tt.SetLocale("zh-Hans")
+
+	if gotZoom != 1.0 {
+		t.Fatalf("expected initial zoom 1.0, got %v", gotZoom)
+	}
+	if err := tt.Click("外观与主题"); err != nil {
+		t.Fatalf("expand appearance: %v", err)
+	}
+	tt.Advance(250 * time.Millisecond)
+	tt.Wheel(panelWidth/2, panelHeight/2, 0, 620)
+	tt.Advance(250 * time.Millisecond)
+
+	// 拖动界面缩放滑条到最左侧附近（75%~85% 区间）并验证松手后提交
+	titleRect, ok := tt.Find("界面缩放")
+	if !ok {
+		t.Fatalf("expected UI scale title in settings")
+	}
+	r100, ok := tt.Find("100%")
+	if !ok {
+		t.Fatalf("expected 100%% scale reset mark in settings")
+	}
+	startX := r100.X + r100.W/2
+	endX := titleRect.X + 8
+	y := (titleRect.Y + titleRect.H + r100.Y) / 2
+	tt.Press(startX, y)
+	tt.Move(endX, y)
+	if !a.uiScale.dragging {
+		t.Fatalf("expected dragging=true while pointer is held on slider")
+	}
+	if gotZoom != 1.0 {
+		t.Fatalf("expected zoom to stay 1.0 mid-drag to prevent jitter, got %v", gotZoom)
+	}
+	tt.Release(endX, y)
+	tt.Frame()
+	if a.uiScale.dragging {
+		t.Fatalf("expected dragging=false after release")
+	}
+	if a.settings.UIScale < 0.70 || a.settings.UIScale >= 0.90 {
+		t.Fatalf("expected dragged UIScale in [0.70, 0.90), got %v", a.settings.UIScale)
+	}
+	if loaded, err := a.store.LoadSettings(); err != nil || loaded.UIScale != a.settings.UIScale {
+		t.Fatalf("expected persisted UIScale=%v, got %v err=%v", a.settings.UIScale, loaded.UIScale, err)
+	}
+	if gotZoom != a.settings.UIScale || gotContentW <= float32(panelWidth) {
+		t.Fatalf("expected zoom=%v and zoomed contentW > %d, got zoom=%v contentW=%v", a.settings.UIScale, panelWidth, gotZoom, gotContentW)
+	}
+
+	// 点击 100% 与 自动 按钮可准确切回
+	if err := tt.Click("100%"); err != nil {
+		t.Fatalf("click 100%% button: %v", err)
+	}
+	tt.Frame()
+	if a.settings.UIScale != 1.0 || gotZoom != 1.0 {
+		t.Fatalf("expected UIScale=1.0 and zoom=1.0, got scale=%v zoom=%v", a.settings.UIScale, gotZoom)
+	}
+
+	tt.Wheel(panelWidth/2, panelHeight/2, 0, 320)
+	tt.Advance(250 * time.Millisecond)
+	if err := tt.Click("自动"); err != nil {
+		t.Fatalf("click 自动 button: %v", err)
+	}
+	tt.Frame()
+	if a.settings.UIScale != 0 || gotZoom != 1.0 {
+		t.Fatalf("expected UIScale=0 and zoom=1.0 after 自动, got scale=%v zoom=%v", a.settings.UIScale, gotZoom)
 	}
 }
 

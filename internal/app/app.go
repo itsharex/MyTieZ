@@ -97,6 +97,7 @@ type clipApp struct {
 	settingsWide      settingsWideState
 	accentPicker      *accentPickerState
 	fontPicker        fontPickerState
+	uiScale           uiScaleSliderState
 	copyRulesUI       copyRulesUIState
 	hotkeyRec         hotkeyRecorderState
 	queue             pasteQueueState
@@ -400,8 +401,8 @@ func (a *clipApp) saveWindowSize() {
 
 func (a *clipApp) ready() {
 	a.applyColorMode()
-	winW := max(minPanelWidth, a.settings.WindowWidth)
-	winH := max(minPanelHeight, a.settings.WindowHeight)
+	d := mygo.Screen.DisplayNearestPoint(mygo.Screen.CursorScreenPoint())
+	winW, winH := adaptivePanelSize(a.settings.WindowWidth, a.settings.WindowHeight, d.WorkArea)
 
 	a.panel = mygo.NewWindow(mygo.WindowOptions{
 		Title:           "MyTieZ",

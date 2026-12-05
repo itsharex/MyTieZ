@@ -1,6 +1,8 @@
 package app
 
 import (
+	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -421,6 +423,10 @@ func (a *clipApp) buildAppearanceSettingsGroup(c *ui.Context, msgs locales.Messa
 				render:   func() { a.renderAccentColorSection(c, msgs) },
 			},
 			{
+				keywords: []string{msgs.SettingsUIScale(), msgs.SettingsUIScaleDesc(), msgs.SettingsUIScaleAuto(), "scale zoom dpi size 缩放 比例 大小 分辨率"},
+				render:   func() { a.renderUIScaleSection(c, msgs) },
+			},
+			{
 				keywords: []string{msgs.SettingsFont(), a.settings.FontFamily, a.fontSearchText(a.settings.FontFamily), "font typography 字体"},
 				render:   func() { a.renderFontPickerSection(c, msgs) },
 			},
@@ -795,6 +801,99 @@ func (a *clipApp) setTheme(id string) {
 	a.applyBackdrop()
 	a.invalidateStickers()
 	a.persistSettings()
+}
+
+type uiScaleSliderState struct {
+	dragging bool
+	draft    float64
+}
+
+func (a *clipApp) setUIScale(scale float32) {
+	a.settingsWide.activeKey = "appearance"
+	if scale > 0 {
+		scale = max(0.70, min(scale, 1.30))
+	} else {
+		scale = 0
+	}
+	if a.settings.UIScale == scale {
+		return
+	}
+	a.settings.UIScale = scale
+	a.persistSettings()
+}
+
+func (a *clipApp) renderUIScaleSection(c *ui.Context, msgs locales.Messages) {
+	t := c.Theme()
+	m := a.themeMetrics()
+	mo := a.themeMotion()
+	isAuto := a.settings.UIScale <= 0
+	if !a.uiScale.dragging {
+		a.uiScale.draft = math.Round(float64(a.effectiveUIScale(c)) * 100)
+	}
+	pct := int(math.Round(a.uiScale.draft))
+	badgeText := fmt.Sprintf("%d%%", pct)
+	if isAuto {
+		badgeText = fmt.Sprintf("%s · %d%%", msgs.SettingsUIScaleAuto(), pct)
+	}
+
+	ui.Column(c).FillWidth().Padding(8, 16).Gap(6).Children(func() {
+		ui.Row(c).FillWidth().MinHeight(24).AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(8).Children(func() {
+			a.renderSettingTitle(c, msgs.SettingsUIScale(), msgs.SettingsUIScaleDesc())
+			ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
+				ui.Text(c, badgeText).FontSize(12).FontWeight(600).FontFeatures("tnum").TextColor(t.TextMuted).SingleLine()
+				autoBtn := ui.ButtonBase(c.Key("ui-scale-auto")).Height(22).Padding(0, 8).Radius(m.ControlRadius(22)).
+					Center().Label(msgs.SettingsUIScaleAuto())
+				bg, border, fg := t.Surface, t.Border.Alpha(0.7), t.TextMuted
+				if isAuto {
+					bg, border, fg = t.Accent, t.Accent, t.AccentText
+				} else if autoBtn.Hovered() {
+					bg, border, fg = t.SurfaceHover, t.Border, t.Text
+				}
+				autoBtn.Background(bg).Border(1, border).Transition(mo.Color).
+					OnClick(func() {
+						a.uiScale.dragging = false
+						a.setUIScale(0)
+					}).
+					Children(func() {
+						ui.Text(c, msgs.SettingsUIScaleAuto()).FontSize(11.5).FontWeight(500).TextColor(fg).SingleLine()
+					})
+			})
+		})
+
+		sl := ui.Slider(c.Key("ui-scale-slider"), &a.uiScale.draft, 70, 130).
+			FillWidth().Label(msgs.SettingsUIScale())
+		if sl.Pressed() {
+			a.uiScale.dragging = true
+			a.settingsWide.activeKey = "appearance"
+		} else if a.uiScale.dragging {
+			a.uiScale.dragging = false
+			a.setUIScale(float32(math.Round(a.uiScale.draft)) / 100)
+		} else if sl.Changed() {
+			a.setUIScale(float32(math.Round(a.uiScale.draft)) / 100)
+		}
+
+		// 左右两侧使用等宽占位，确保 70%–130% 正中点（100%）与滑块中点严格对齐
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
+			ui.Row(c).Width(44).Justify(ui.Start).Children(func() {
+				ui.Text(c, "70%").FontSize(11).FontFeatures("tnum").TextColor(t.TextMuted)
+			})
+			ui.Row(c).Grow(1).Center().Children(func() {
+				reset100 := ui.ButtonBase(c.Key("ui-scale-100")).Padding(1, 6).Radius(m.RadiusMicro).Label("100%")
+				if reset100.Hovered() {
+					reset100.Background(t.SurfaceHover)
+				}
+				reset100.OnClick(func() {
+					a.uiScale.dragging = false
+					a.setUIScale(1.0)
+				}).Children(func() {
+					ui.Text(c, "100%").FontSize(11).FontFeatures("tnum").TextColor(t.TextMuted)
+				})
+			})
+			ui.Row(c).Width(44).Justify(ui.End).Children(func() {
+				ui.Text(c, "130%").FontSize(11).FontFeatures("tnum").TextColor(t.TextMuted)
+			})
+		})
+	})
 }
 
 func themePresetSearchKeywords(msgs locales.Messages) []string {

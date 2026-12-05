@@ -54,6 +54,7 @@ type Settings struct {
 	CardRadius               float32  `json:"card_radius"`      // 0 (preset default) or >0 custom radius
 	DisableEffects           bool     `json:"disable_effects"`  // disable preset canvas ground/overlay effects
 	FontFamily               string   `json:"font_family"`      // "" (default Microsoft YaHei UI) or font family name
+	UIScale                  float32  `json:"ui_scale"`         // 0 (auto) or explicit zoom factor in [0.70, 1.30]
 	CompactMode              bool     `json:"compact_mode"`
 	SortMode                 SortMode `json:"sort_mode"` // "activity" | "created" | "last_used" | "usage"
 	ShowAllCardActions       bool     `json:"show_all_card_actions"`
@@ -81,6 +82,13 @@ func defaultPasteMethodForOS(goos string) string {
 	return "auto"
 }
 
+func defaultWindowSizeForOS(goos string) (int, int) {
+	if goos == "darwin" {
+		return 352, 400
+	}
+	return 400, 480
+}
+
 func normalizeQuickPasteModifier(mod, goos string) string {
 	switch mod {
 	case "none", "alt", "ctrl":
@@ -96,6 +104,7 @@ func normalizeQuickPasteModifier(mod, goos string) string {
 }
 
 func DefaultSettings() Settings {
+	defW, defH := defaultWindowSizeForOS(runtime.GOOS)
 	return Settings{
 		AutoStart:             false,
 		FollowMouse:           true,
@@ -127,8 +136,8 @@ func DefaultSettings() Settings {
 		ShowAllCardActions:  true,
 		HideCardActions:     false,
 		ShowSourceIcon:      true,
-		WindowWidth:         400,
-		WindowHeight:        660,
+		WindowWidth:         defW,
+		WindowHeight:        defH,
 	}
 }
 
@@ -201,6 +210,11 @@ func (s *Store) LoadSettings() (Settings, error) {
 		cfg.CardRadius = 0
 	}
 	cfg.FontFamily = strings.TrimSpace(cfg.FontFamily)
+	if cfg.UIScale > 0 {
+		cfg.UIScale = max(0.70, min(cfg.UIScale, 1.30))
+	} else {
+		cfg.UIScale = 0
+	}
 	cfg.SortMode = NormalizeSortMode(string(cfg.SortMode))
 	switch cfg.PasteMethod {
 	case "auto", "shift_insert", "ctrl_v", "game_mode":
@@ -222,10 +236,10 @@ func (s *Store) LoadSettings() (Settings, error) {
 	if cfg.MaxHistory < 0 {
 		cfg.MaxHistory = 0
 	}
-	if cfg.WindowWidth < 360 {
+	if cfg.WindowWidth < 320 {
 		cfg.WindowWidth = DefaultSettings().WindowWidth
 	}
-	if cfg.WindowHeight < 420 {
+	if cfg.WindowHeight < 300 {
 		cfg.WindowHeight = DefaultSettings().WindowHeight
 	}
 	return cfg, nil

@@ -345,6 +345,41 @@ func TestFollowMouseTarget(t *testing.T) {
 	}
 }
 
+func TestAdaptivePanelSizeAndAutoUIScale(t *testing.T) {
+	// Windows 2K 屏幕（WorkArea 高度 1400）保持默认 400x480（不到半屏）与 1.0 缩放
+	qhdArea := mygo.Rectangle{X: 0, Y: 0, Width: 2560, Height: 1400}
+	if w, h := adaptivePanelSize(panelWidth, panelHeight, qhdArea); w != panelWidth || h != panelHeight {
+		t.Fatalf("expected QHD screen default %dx%d, got %dx%d", panelWidth, panelHeight, w, h)
+	}
+	// Windows 1080p 屏幕（WorkArea 高度 1040）严格限制在半屏以内（<= 46% = 478）
+	fhdArea := mygo.Rectangle{X: 0, Y: 0, Width: 1920, Height: 1040}
+	if w, h := adaptivePanelSize(panelWidth, panelHeight, fhdArea); w != panelWidth || h != 478 {
+		t.Fatalf("expected FHD screen default clamped to 400x478 (<50%%), got %dx%d", w, h)
+	}
+	if s := autoUIScaleForWorkArea("windows", fhdArea); s != 1.0 {
+		t.Fatalf("expected windows standard screen auto scale 1.0, got %v", s)
+	}
+	if s := autoUIScaleForWorkArea("darwin", fhdArea); s != 0.88 {
+		t.Fatalf("expected darwin standard screen auto scale 0.88, got %v", s)
+	}
+
+	// 小尺寸或高缩放屏幕（例如 1080p@150% = 1280x680 工作区）自动限制在半屏内并收紧缩放
+	compactArea := mygo.Rectangle{X: 0, Y: 0, Width: 1280, Height: 680}
+	w, h := adaptivePanelSize(panelWidth, panelHeight, compactArea)
+	if w != panelWidth || h != 312 {
+		t.Fatalf("expected compact screen clamped height 400x312 (<50%%), got %dx%d", w, h)
+	}
+	if s := autoUIScaleForWorkArea("windows", compactArea); s != 0.90 {
+		t.Fatalf("expected compact windows screen auto scale 0.90, got %v", s)
+	}
+
+	// 超大保存尺寸切换到小屏幕时必须回落到工作区内
+	cw, ch := adaptivePanelSize(900, 900, mygo.Rectangle{X: 0, Y: 0, Width: 800, Height: 600})
+	if cw != 784 || ch != 576 {
+		t.Fatalf("expected clamped oversized window (784, 576), got (%d, %d)", cw, ch)
+	}
+}
+
 func TestI18nLocales(t *testing.T) {
 	st, err := store.OpenStore(t.TempDir())
 	if err != nil {
@@ -473,6 +508,8 @@ func TestClearAllModalConfirm(t *testing.T) {
 	if err := tt.Click("设置"); err != nil {
 		t.Fatal(err)
 	}
+	tt.Advance(250 * time.Millisecond)
+	tt.Wheel(panelWidth/2, panelHeight/2, 0, 120)
 	tt.Advance(250 * time.Millisecond)
 	if err := tt.Click("数据管理"); err != nil {
 		t.Fatal(err)

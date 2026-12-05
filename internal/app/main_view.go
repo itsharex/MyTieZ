@@ -95,6 +95,7 @@ func (a *clipApp) hasBlockingModal() bool {
 }
 
 func (a *clipApp) view(c *ui.Context) {
+	c.SetZoom(a.effectiveUIScale(c))
 	a.cardMenu.contextSeenID = 0
 	defer func() {
 		a.cardMenu.contextOpenID = a.cardMenu.contextSeenID
@@ -424,7 +425,7 @@ func (a *clipApp) flushPendingToast(c *ui.Context) {
 	sa := shadowAlpha(t, 0.12, 0.32)
 	ui.ToastViewportBase(c, func(viewport ui.Element, toasts []ui.Toast) {
 		viewport.Top(52).Justify(ui.Start).AlignItems(ui.Center).Gap(6).ZIndex(1000)
-		maxW := max(240, a.panelWidth()-48)
+		maxW := max(240, a.windowContentWidth(c)-48)
 		for _, ts := range toasts {
 			p := ui.ToastBase(c, ts)
 			op := p.Root.Animate("toast-opacity", 1, 150*time.Millisecond)
@@ -739,7 +740,7 @@ func (a *clipApp) renderCardTextPreview(c *ui.Context, t *ui.Theme, text string,
 		fadeStart = 0.74
 	}
 	maxPreviewH := bodySize * lineHeight * previewLines
-	contentW := a.cardContentWidth()
+	contentW := a.cardContentWidthFor(a.windowContentWidth(c))
 
 	var measureSpans []ui.Span
 	if len(spans) > 0 {

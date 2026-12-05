@@ -172,6 +172,7 @@ func (a *clipApp) closeSettings() {
 	a.settingsSearch.query = ""
 	a.expanded.accentPicker = false
 	a.expanded.fontPicker = false
+	a.uiScale.dragging = false
 	a.expanded.privacyKinds = false
 	a.expanded.privacyRules = false
 	a.expanded.privacyMasking = false

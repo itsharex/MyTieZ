@@ -242,8 +242,41 @@ func TestWindowSizeSettingsFallback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if loaded.WindowWidth != 400 || loaded.WindowHeight != 660 {
-		t.Fatalf("expected fallback window size 400x660, got %dx%d", loaded.WindowWidth, loaded.WindowHeight)
+	defW, defH := defaultWindowSizeForOS(runtime.GOOS)
+	if loaded.WindowWidth != defW || loaded.WindowHeight != defH {
+		t.Fatalf("expected fallback window size %dx%d, got %dx%d", defW, defH, loaded.WindowWidth, loaded.WindowHeight)
+	}
+	if w, h := defaultWindowSizeForOS("darwin"); w != 352 || h != 400 {
+		t.Fatalf("expected darwin default window size 352x400, got %dx%d", w, h)
+	}
+	if w, h := defaultWindowSizeForOS("windows"); w != 400 || h != 480 {
+		t.Fatalf("expected windows default window size 400x480, got %dx%d", w, h)
+	}
+
+	cfg.WindowWidth = 360
+	cfg.WindowHeight = 500
+	cfg.UIScale = 0.85
+	if err := st.SaveSettings(cfg); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err = st.LoadSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.UIScale != 0.85 {
+		t.Fatalf("expected UIScale 0.85, got %v", loaded.UIScale)
+	}
+
+	cfg.UIScale = 2.5
+	if err := st.SaveSettings(cfg); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err = st.LoadSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.UIScale != 1.30 {
+		t.Fatalf("expected clamped UIScale 1.30, got %v", loaded.UIScale)
 	}
 }
 

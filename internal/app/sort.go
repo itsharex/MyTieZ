@@ -132,7 +132,7 @@ func (a *clipApp) renderSearchSortButton(c *ui.Context, t *ui.Theme, msgs locale
 		btn.AnimatePose(ui.Pose{}, ui.Snappy)
 	}
 
-	maxW := min(float32(200), a.panelWidth()-48)
+	maxW := min(float32(200), a.windowContentWidth(c)-48)
 	btn.Background(bg).Transition(mo.Color).
 		Children(func() {
 			ui.Icon(c, iconArrowUpDown).FontSize(14).TextColor(fg)

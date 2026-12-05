@@ -202,7 +202,7 @@ func (a *clipApp) renderBackupDialog(c *ui.Context) {
 		}
 		m := a.themeMetrics()
 		mo := a.themeMotion()
-		room := max(float32(260), a.panelWidth()-48)
+		room := max(float32(260), a.windowContentWidth(c)-48)
 		panel.Width(min(float32(320), room)).
 			Padding(18).Gap(10).Radius(m.RadiusCard).
 			Background(a.floatingSurface(c, t)).Border(1, t.Border).

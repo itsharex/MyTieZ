@@ -1,6 +1,8 @@
 package app
 
 import (
+	"runtime"
+
 	"mytiez/internal/theme"
 
 	"github.com/egoist/mygo"
@@ -9,9 +11,9 @@ import (
 
 const (
 	panelWidth     = 400
-	panelHeight    = 660
-	minPanelWidth  = 360
-	minPanelHeight = 420
+	panelHeight    = 480
+	minPanelWidth  = 320
+	minPanelHeight = 300
 
 	radiusPill = theme.RadiusPill
 )
@@ -97,6 +99,29 @@ func (a *clipApp) applyBackdrop() {
 		return
 	}
 	a.panel.SetVibrancy(a.activePreset().Vibrancy())
+}
+
+func autoUIScaleForWorkArea(goos string, workArea mygo.Rectangle) float32 {
+	if goos == "darwin" {
+		if workArea.Height > 0 && workArea.Height < 700 {
+			return 0.85
+		}
+		return 0.88
+	}
+	if (workArea.Height > 0 && workArea.Height < 760) || (workArea.Width > 0 && workArea.Width < 1100) {
+		return 0.90
+	}
+	return 1.0
+}
+
+func (a *clipApp) effectiveUIScale(c *ui.Context) float32 {
+	if a.settings.UIScale > 0 {
+		return max(0.70, min(a.settings.UIScale, 1.30))
+	}
+	if a.panel != nil && mygo.App.IsReady() {
+		return autoUIScaleForWorkArea(runtime.GOOS, panelDisplay(a.panel).WorkArea)
+	}
+	return 1.0
 }
 
 func (a *clipApp) resolveTheme(c *ui.Context) *ui.Theme {

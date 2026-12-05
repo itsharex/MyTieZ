@@ -2074,6 +2074,36 @@ func (msgs Messages) SettingsAccentSwatchA11y(color string) string {
 	return Catalog.Format(msgs.locale, "settingsAccentSwatchA11y", map[string]any{"color": color})
 }
 
+// SettingsUIScale says "界面缩放"
+// in the language the app shows.
+func SettingsUIScale() string { return In(i18n.Locale()).SettingsUIScale() }
+
+// SettingsUIScale says "界面缩放"
+// in the language of msgs.
+func (msgs Messages) SettingsUIScale() string {
+	return Catalog.Format(msgs.locale, "settingsUIScale", nil)
+}
+
+// SettingsUIScaleDesc says "整体等比矢量缩放界面；选择「自动」时会在 macOS 与小尺寸屏幕上自动适配，Windows …"
+// in the language the app shows.
+func SettingsUIScaleDesc() string { return In(i18n.Locale()).SettingsUIScaleDesc() }
+
+// SettingsUIScaleDesc says "整体等比矢量缩放界面；选择「自动」时会在 macOS 与小尺寸屏幕上自动适配，Windows …"
+// in the language of msgs.
+func (msgs Messages) SettingsUIScaleDesc() string {
+	return Catalog.Format(msgs.locale, "settingsUIScaleDesc", nil)
+}
+
+// SettingsUIScaleAuto says "自动"
+// in the language the app shows.
+func SettingsUIScaleAuto() string { return In(i18n.Locale()).SettingsUIScaleAuto() }
+
+// SettingsUIScaleAuto says "自动"
+// in the language of msgs.
+func (msgs Messages) SettingsUIScaleAuto() string {
+	return Catalog.Format(msgs.locale, "settingsUIScaleAuto", nil)
+}
+
 // SettingsFont says "界面字体"
 // in the language the app shows.
 func SettingsFont() string { return In(i18n.Locale()).SettingsFont() }

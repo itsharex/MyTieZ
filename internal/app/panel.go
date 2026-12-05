@@ -3,6 +3,7 @@ package app
 import (
 	"time"
 
+	"mytiez/internal/store"
 	"mytiez/internal/sys"
 
 	"github.com/egoist/mygo"
@@ -61,6 +62,10 @@ func (a *clipApp) showPanelWithFocus(focus bool) {
 		}
 		if h <= 0 {
 			h = max(minPanelHeight, a.settings.WindowHeight)
+		}
+		if aw, ah := adaptivePanelSize(w, h, d.WorkArea); aw != w || ah != h {
+			w, h = aw, ah
+			a.panel.SetSize(w, h)
 		}
 		var x, y int
 		if a.settings.FollowMouse {
@@ -173,6 +178,33 @@ func followMouseTarget(anchor string, cursor mygo.Point, w, h int, workArea mygo
 	default:
 		return clamp(cursor.X, minX, maxX, workArea.X), flip(cursor.Y, cursor.Y-h, minY, maxY, workArea.Y)
 	}
+}
+
+func panelDisplay(w *mygo.Window) mygo.Display {
+	if w != nil {
+		b := w.Bounds()
+		if b.Width > 0 && b.Height > 0 {
+			center := mygo.Point{X: b.X + b.Width/2, Y: b.Y + b.Height/2}
+			return mygo.Screen.DisplayNearestPoint(center)
+		}
+	}
+	return mygo.Screen.DisplayNearestPoint(mygo.Screen.CursorScreenPoint())
+}
+
+func adaptivePanelSize(w, h int, workArea mygo.Rectangle) (int, int) {
+	w = max(minPanelWidth, w)
+	h = max(minPanelHeight, h)
+	if workArea.Width <= 0 || workArea.Height <= 0 {
+		return w, h
+	}
+	maxW := max(minPanelWidth, workArea.Width-16)
+	maxH := max(minPanelHeight, workArea.Height-24)
+	def := store.DefaultSettings()
+	if (w == def.WindowWidth && h == def.WindowHeight) || (w == panelWidth && h == panelHeight) {
+		capH := max(minPanelHeight, int(float64(workArea.Height)*0.46))
+		maxH = min(maxH, capH)
+	}
+	return min(w, maxW), min(h, maxH)
 }
 
 func centeredPanelTarget(w, h int, workArea mygo.Rectangle) (int, int) {

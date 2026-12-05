@@ -339,6 +339,7 @@ func (a *clipApp) resetSettings() {
 		a.settings = cfg
 	}
 	a.applyAutoHide(a.settings.AutoHideOnBlur)
+	a.uiScale.dragging = false
 	a.applyNoFocusMode(a.settings.NoFocusMode)
 	a.syncTray()
 	a.controlsCollapsed = a.defaultControlsCollapsed()
@@ -355,7 +356,8 @@ func (a *clipApp) resetSettings() {
 		a.applyWinVOverride()
 	}
 	if a.panel != nil {
-		a.panel.SetSize(a.settings.WindowWidth, a.settings.WindowHeight)
+		aw, ah := adaptivePanelSize(a.settings.WindowWidth, a.settings.WindowHeight, panelDisplay(a.panel).WorkArea)
+		a.panel.SetSize(aw, ah)
 	}
 	a.syncGlobalPlainPasteHotkey()
 	a.clearPasteQueue()

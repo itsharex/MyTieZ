@@ -162,10 +162,10 @@ var cardContextMenuActions = []cardMenuAction{
 		visible: func(a *clipApp, _ store.ClipItem) bool {
 			return len(a.tags.all) > 0
 		},
-		build: func(a *clipApp, _ *ui.Context, msgs locales.Messages, item store.ClipItem, m *ui.Menu) {
+		build: func(a *clipApp, c *ui.Context, msgs locales.Messages, item store.ClipItem, m *ui.Menu) {
 			subTitle := msgs.CardMenuQuickTag()
 			subIt := m.Submenu(subTitle, func(sub *ui.Menu) {
-				sub.MaxWidth(min(cardMenuMaxWidth, a.panelWidth()-64))
+				sub.MaxWidth(min(cardMenuMaxWidth, a.windowContentWidth(c)-64))
 				existing := make(map[string]struct{}, len(item.Tags))
 				for _, tg := range item.Tags {
 					existing[tg] = struct{}{}
@@ -394,7 +394,7 @@ func (a *clipApp) cardPopoverPanelStyle(c *ui.Context, t *ui.Theme, maxW float32
 		} else if rb := a.cardMenu.rootHandle.Bounds(c); rb.W > 0 {
 			const edgeMargin float32 = 4
 			leftRoom := rb.X - edgeMargin
-			rightRoom := a.panelWidth() - edgeMargin - (rb.X + rb.W)
+			rightRoom := a.windowContentWidth(c) - edgeMargin - (rb.X + rb.W)
 			if availW := max(leftRoom, rightRoom); availW > 0 {
 				curMaxW = max(72, min(maxW, availW))
 				minW = min(cardMenuMinWidth, curMaxW)
@@ -458,7 +458,7 @@ func (a *clipApp) buildMultiFileMenu(c *ui.Context, item store.ClipItem, m *ui.M
 		return
 	}
 	msgs := locales.In(c.Locale())
-	m.MaxWidth(min(fileMenuMultiMaxWidth, a.panelWidth()-64))
+	m.MaxWidth(min(fileMenuMultiMaxWidth, a.windowContentWidth(c)-64))
 
 	exists := a.fileMenuExistMap(item, files)
 	firstExist, distinctDirFiles := collectExistingDirs(files, exists)
@@ -578,7 +578,7 @@ func (a *clipApp) renderFileOpenMenuBtn(c *ui.Context, item store.ClipItem, acti
 			At:    ui.AnchorBottomEnd,
 			Self:  ui.AnchorTopEnd,
 			Open:  a.fileMenuOpenPtr(item.ID),
-			Panel: a.cardPopoverPanelStyle(c, t, min(fileMenuMultiMaxWidth, a.panelWidth()-64)),
+			Panel: a.cardPopoverPanelStyle(c, t, min(fileMenuMultiMaxWidth, a.windowContentWidth(c)-64)),
 			Item:  a.cardPopoverItemStyle,
 		})
 }
@@ -593,7 +593,7 @@ func (a *clipApp) buildCardContextMenu(c *ui.Context, item store.ClipItem, m *ui
 		a.widePreview.setActiveID(item.ID)
 	}
 	msgs := locales.In(c.Locale())
-	m.MaxWidth(min(cardMenuMaxWidth, a.panelWidth()-64))
+	m.MaxWidth(min(cardMenuMaxWidth, a.windowContentWidth(c)-64))
 
 	hasPrev := false
 	for _, act := range cardContextMenuActions {
@@ -613,7 +613,7 @@ func (a *clipApp) attachCardContextMenu(c *ui.Context, card ui.Element, item sto
 	card.PopoverMenu(func(m *ui.Menu) {
 		a.buildCardContextMenu(c, item, m)
 	}, ui.PopoverMenuOptions{
-		Panel: a.cardPopoverPanelStyle(c, t, min(cardMenuMaxWidth, a.panelWidth()-64)),
+		Panel: a.cardPopoverPanelStyle(c, t, min(cardMenuMaxWidth, a.windowContentWidth(c)-64)),
 		Item:  a.cardPopoverItemStyle,
 	})
 }

@@ -233,7 +233,7 @@ func (a *clipApp) fitOverlayTags(c *ui.Context, t *ui.Theme, tags []string) (vis
 		gapW         = float32(4)
 		moreReserveW = float32(34)
 	)
-	budget := max(140, (a.panelWidth()-58)*0.55)
+	budget := max(140, (a.windowContentWidth(c)-58)*0.55)
 
 	used := float32(0)
 	for i, tag := range tags {

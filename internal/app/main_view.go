@@ -397,12 +397,39 @@ func (a *clipApp) mainView(c *ui.Context) {
 type cardOverflowKey struct {
 	itemID    int64
 	hash      string
-	text      string
+	textSig   uint64
+	textLen   int
 	contentW  int32
 	font      string
 	bodySize  float32
 	spanCount int
 	rich      bool
+	masked    bool
+}
+
+type maskedTextKey struct {
+	itemID          int64
+	hash            string
+	textSig         uint64
+	textLen         int
+	prefix          int
+	suffix          int
+	maskEmailDomain bool
+}
+
+type compactTextKey struct {
+	itemID  int64
+	hash    string
+	textSig uint64
+	textLen int
+	masked  bool
+}
+
+type compactSpansKey struct {
+	itemID    int64
+	hash      string
+	textSig   uint64
+	spanCount int
 }
 
 type thumbSyncSignature struct {
@@ -419,7 +446,11 @@ type thumbSyncSignature struct {
 	thumbsMutGen uint64
 }
 
-const maxCardOverflowCacheEntries = 256
+const (
+	maxCardOverflowCacheEntries     = 256
+	maxCardTextCacheEntries         = 256
+	maxCardCompactSpansCacheEntries = 128
+)
 
 type relTimeKey struct {
 	locale string
@@ -428,19 +459,95 @@ type relTimeKey struct {
 }
 
 type cardRenderCacheState struct {
-	overflow  map[cardOverflowKey]bool
-	relTime   map[relTimeKey]string
-	thumbSync thumbSyncSignature
+	overflow          map[cardOverflowKey]bool
+	maskedText        map[maskedTextKey]string
+	compactText       map[compactTextKey]string
+	compactSpansTheme richSpanThemeKey
+	compactSpans      map[compactSpansKey][]ui.Span
+	relTime           map[relTimeKey]string
+	thumbSync         thumbSyncSignature
+	frame             cardFrameStyle
 }
 
 func (s *cardRenderCacheState) clear() {
 	s.overflow = nil
+	s.maskedText = nil
+	s.compactText = nil
+	s.compactSpansTheme = richSpanThemeKey{}
+	s.compactSpans = nil
 	s.relTime = nil
 	s.thumbSync = thumbSyncSignature{}
+	s.frame = cardFrameStyle{}
+}
+
+func fnv64aString(s string) uint64 {
+	const (
+		offset64 = 14695981039346656037
+		prime64  = 1099511628211
+	)
+	var h uint64 = offset64
+	for i := 0; i < len(s); i++ {
+		h ^= uint64(s[i])
+		h *= prime64
+	}
+	return h
+}
+
+func fnv64aSpans(spans []ui.Span) uint64 {
+	const (
+		offset64 = 14695981039346656037
+		prime64  = 1099511628211
+	)
+	var h uint64 = offset64
+	for _, sp := range spans {
+		for i := 0; i < len(sp.Text); i++ {
+			h ^= uint64(sp.Text[i])
+			h *= prime64
+		}
+		h ^= 0xff
+		h *= prime64
+	}
+	return h
+}
+
+func hasMultipleNonEmptyPaths(files []string) bool {
+	count := 0
+	for _, p := range files {
+		if p != "" {
+			count++
+			if count > 1 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+type cardFrameStyle struct {
+	theme    *ui.Theme
+	compiled *theme.CompiledStyle
+	metrics  theme.Metrics
+	motion   theme.Motion
+	actions  theme.CardActionStyle
+	msgs     locales.Messages
+	locale   string
+	contentW float32
+	frameNow time.Time
 }
 
 func (a *clipApp) renderHistoryListPane(c *ui.Context, t *ui.Theme, msgs locales.Messages, items []store.ClipItem, pinnedCount int, enterPressed, wideMode bool, paneWidth float32) {
-	frameNow := time.Now()
+	m := a.themeMetrics()
+	a.renderCache.frame = cardFrameStyle{
+		theme:    t,
+		compiled: a.compiledTheme(t),
+		metrics:  m,
+		motion:   a.themeMotion(),
+		actions:  a.themeCardActions(),
+		msgs:     msgs,
+		locale:   c.Locale(),
+		contentW: a.cardContentWidthForMetrics(paneWidth, m),
+		frameNow: time.Now(),
+	}
 	ui.Column(c).Grow(1).Fill().HandleInput(a.handleListWheel).Children(func() {
 		firstVisible, lastVisible := len(items), -1
 		list := ui.List(c, &a.listUI.list, len(items)).Bind(&a.listUI.handle).TrackScroll(&a.listUI.scroll).
@@ -452,7 +559,7 @@ func (a *clipApp) renderHistoryListPane(c *ui.Context, t *ui.Theme, msgs locales
 				if row.Index > lastVisible {
 					lastVisible = row.Index
 				}
-				a.renderCard(row, &items[row.Index], items, pinnedCount, wideMode, paneWidth, frameNow)
+				a.renderCard(row, &items[row.Index], items, pinnedCount, wideMode, &a.renderCache.frame)
 			}).
 			Children(func() {
 				if len(items) == 0 {
@@ -614,13 +721,13 @@ type pinnedCardDrag struct {
 	index int
 }
 
-func (a *clipApp) renderCard(row ui.ListRow, item *store.ClipItem, items []store.ClipItem, pinnedCount int, wideMode bool, paneWidth float32, frameNow time.Time) {
+func (a *clipApp) renderCard(row ui.ListRow, item *store.ClipItem, items []store.ClipItem, pinnedCount int, wideMode bool, frame *cardFrameStyle) {
 	c := row.Context
-	t := c.Theme()
-	msgs := locales.In(c.Locale())
-
-	m := a.themeMetrics()
-	mo := a.themeMotion()
+	t := frame.theme
+	msgs := frame.msgs
+	cs := frame.compiled
+	m := frame.metrics
+	mo := frame.motion
 	hovered := row.Hovered()
 	pressed := row.Pressed()
 	if wideMode && hovered && !a.hasBlockingModal() && a.tags.editingID == 0 && !a.hasOpenCardMenu() {
@@ -665,7 +772,7 @@ func (a *clipApp) renderCard(row ui.ListRow, item *store.ClipItem, items []store
 			dragOver = true
 		}
 	}
-	a.compiledTheme(t).ApplyCard(card, t, bg, borderColor, hovered, pressed, selected, dragOver)
+	cs.ApplyCard(card, t, bg, borderColor, hovered, pressed, selected, dragOver)
 	if canDragOut {
 		card.DragDataFrom(func() transfer.Data {
 			return a.beginCardDrag(*item)
@@ -708,12 +815,12 @@ func (a *clipApp) renderCard(row ui.ListRow, item *store.ClipItem, items []store
 				ui.Box(c).Grow(1)
 
 				showAllActions := a.settings.ShowAllCardActions
-				isMultiFile := showAllActions && item.Kind == store.KindFile && len(nonEmptyPaths(item.Files)) > 1
+				isMultiFile := showAllActions && item.Kind == store.KindFile && hasMultipleNonEmptyPaths(item.Files)
 				fileMenuOpen := isMultiFile && a.isFileMenuOpen(item.ID)
 				showSensitiveBtn := !wideMode && isSensitive && (!a.settings.HideCardActions || hovered || isRevealed)
 				showActionBtns := !wideMode && (!a.settings.HideCardActions || hovered || fileMenuOpen)
 				if showSensitiveBtn || showActionBtns {
-					ca := a.themeCardActions()
+					ca := frame.actions
 					ui.Row(c).AlignItems(ui.Center).Gap(ca.Gap).Shrink(0).Children(func() {
 						if showSensitiveBtn {
 							eyeIcon := iconEye
@@ -722,7 +829,7 @@ func (a *clipApp) renderCard(row ui.ListRow, item *store.ClipItem, items []store
 								eyeIcon = iconEyeOff
 								eyeLabel = msgs.CardSensitiveHide()
 							}
-							a.renderCardActionBtn(c, eyeIcon, eyeLabel, isRevealed, false, func() {
+							a.renderCardActionBtnWithStyle(c, frame, eyeIcon, eyeLabel, isRevealed, false, func() {
 								a.toggleSensitiveReveal(item.ID)
 							})
 						}
@@ -733,12 +840,12 @@ func (a *clipApp) renderCard(row ui.ListRow, item *store.ClipItem, items []store
 								if a.settings.ClickCopyOnly {
 									plainLabel = msgs.RichMenuCopyPlain()
 								}
-								a.renderCardActionBtn(c, iconPlainPaste, plainLabel, false, false, func() {
+								a.renderCardActionBtnWithStyle(c, frame, iconPlainPaste, plainLabel, false, false, func() {
 									a.pasteItem(*item, true)
 								})
 							}
 							if item.Kind == store.KindImage && item.ImagePath != "" {
-								a.renderCardActionBtn(c, iconSticker, msgs.CardActionPinSticker(), false, false, func() {
+								a.renderCardActionBtnWithStyle(c, frame, iconSticker, msgs.CardActionPinSticker(), false, false, func() {
 									a.openImageSticker(*item)
 								})
 							}
@@ -746,25 +853,25 @@ func (a *clipApp) renderCard(row ui.ListRow, item *store.ClipItem, items []store
 								if isMultiFile {
 									a.renderFileOpenMenuBtn(c, *item, fileMenuOpen)
 								} else {
-									a.renderCardActionBtn(c, iconOpen, msgs.CardActionOpen(), false, false, func() {
+									a.renderCardActionBtnWithStyle(c, frame, iconOpen, msgs.CardActionOpen(), false, false, func() {
 										a.openItem(*item)
 									})
 								}
-								a.renderCardActionBtn(c, iconTag, msgs.CardActionTag(), len(item.Tags) > 0 || a.tags.editingID == item.ID, false, func() {
+								a.renderCardActionBtnWithStyle(c, frame, iconTag, msgs.CardActionTag(), len(item.Tags) > 0 || a.tags.editingID == item.ID, false, func() {
 									a.toggleTagEditor(item.ID)
 								})
 							}
-							a.renderCardActionBtn(c, iconPin, msgs.CardActionPin(), item.Pinned, false, func() {
+							a.renderCardActionBtnWithStyle(c, frame, iconPin, msgs.CardActionPin(), item.Pinned, false, func() {
 								a.togglePin(item.ID)
 							})
-							a.renderCardActionBtn(c, iconClear, msgs.CardActionDelete(), false, true, func() {
+							a.renderCardActionBtnWithStyle(c, frame, iconClear, msgs.CardActionDelete(), false, true, func() {
 								a.deleteItem(item.ID)
 							})
 						}
 					})
 				}
 
-				ui.Text(c, a.relativeTimeCached(c.Locale(), msgs, item.UpdatedAt, frameNow)).Width(48).TextAlign(ui.End).
+				ui.Text(c, a.relativeTimeCached(frame.locale, msgs, item.UpdatedAt, frame.frameNow)).Width(48).TextAlign(ui.End).
 					FontSize(11).FontWeight(400).TextColor(t.TextMuted).SingleLine()
 			})
 
@@ -775,31 +882,31 @@ func (a *clipApp) renderCard(row ui.ListRow, item *store.ClipItem, items []store
 
 			var fadeColor ui.Color
 			if a.settings.PreviewFade {
-				fadeColor = a.compiledTheme(t).CardFadeColor(t, bg, hovered, pressed, selected)
+				fadeColor = cs.CardFadeColor(t, bg, hovered, pressed, selected)
 			}
 			if isSensitive && !isRevealed {
 				if item.Kind == store.KindImage {
 					a.renderSensitiveImageMask(c, t, msgs)
 				} else {
-					masked := store.MaskSensitiveText(item.Preview, a.settings.SensitiveMaskPrefix, a.settings.SensitiveMaskSuffix, a.settings.SensitiveMaskEmailDomain)
-					a.renderCardTextPreview(c, t, *item, masked, []ui.Span{{Text: masked, Color: t.TextMuted}}, bodySize, false, paneWidth, fadeColor)
+					masked := a.maskedPreviewCached(item)
+					a.renderCardTextPreview(c, frame, item, masked, t.TextMuted, nil, bodySize, false, true, fadeColor)
 				}
 			} else {
 				switch item.Kind {
 				case store.KindText, store.KindCode:
-					a.renderCardTextPreview(c, t, *item, item.Preview, nil, bodySize, false, paneWidth, fadeColor)
+					a.renderCardTextPreview(c, frame, item, item.Preview, t.Text, nil, bodySize, false, false, fadeColor)
 				case store.KindURL:
-					a.renderCardTextPreview(c, t, *item, item.Preview, []ui.Span{{Text: item.Preview, Color: t.Accent}}, bodySize, false, paneWidth, fadeColor)
+					a.renderCardTextPreview(c, frame, item, item.Preview, t.Accent, nil, bodySize, false, false, fadeColor)
 				case store.KindRichText:
 					if spans := a.getRichPreviewSpans(*item, t); len(spans) > 0 {
-						a.renderCardTextPreview(c, t, *item, item.Preview, spans, bodySize, true, paneWidth, fadeColor)
+						a.renderCardTextPreview(c, frame, item, item.Preview, t.Text, spans, bodySize, true, false, fadeColor)
 					} else {
-						a.renderCardTextPreview(c, t, *item, item.Preview, nil, bodySize, false, paneWidth, fadeColor)
+						a.renderCardTextPreview(c, frame, item, item.Preview, t.Text, nil, bodySize, false, false, fadeColor)
 					}
 				case store.KindImage:
-					a.renderImagePreview(c, *item, paneWidth)
+					a.renderImagePreview(c, frame, item)
 				case store.KindFile:
-					a.renderFilesPreview(c, *item)
+					a.renderFilesPreview(c, frame, item)
 				}
 			}
 
@@ -837,27 +944,123 @@ func (a *clipApp) renderCard(row ui.ListRow, item *store.ClipItem, items []store
 	}
 }
 
-func (a *clipApp) renderCardTextPreview(c *ui.Context, t *ui.Theme, item store.ClipItem, text string, spans []ui.Span, bodySize float32, rich bool, paneWidth float32, fadeColor ui.Color) {
+func (a *clipApp) maskedPreviewCached(item *store.ClipItem) string {
+	var textSig uint64
+	if item.Hash == "" {
+		textSig = fnv64aString(item.Preview)
+	}
+	key := maskedTextKey{
+		itemID:          item.ID,
+		hash:            item.Hash,
+		textSig:         textSig,
+		textLen:         len(item.Preview),
+		prefix:          a.settings.SensitiveMaskPrefix,
+		suffix:          a.settings.SensitiveMaskSuffix,
+		maskEmailDomain: a.settings.SensitiveMaskEmailDomain,
+	}
+	if s, ok := a.renderCache.maskedText[key]; ok {
+		return s
+	}
+	masked := store.MaskSensitiveText(item.Preview, a.settings.SensitiveMaskPrefix, a.settings.SensitiveMaskSuffix, a.settings.SensitiveMaskEmailDomain)
+	if a.renderCache.maskedText == nil || len(a.renderCache.maskedText) >= maxCardTextCacheEntries {
+		a.renderCache.maskedText = make(map[maskedTextKey]string, 32)
+	}
+	a.renderCache.maskedText[key] = masked
+	return masked
+}
+
+func (a *clipApp) compactTextCached(item *store.ClipItem, text string, masked bool) string {
+	if strings.IndexByte(text, '\n') < 0 {
+		return text
+	}
+	var textSig uint64
+	if item.Hash == "" || masked {
+		textSig = fnv64aString(text)
+	}
+	key := compactTextKey{
+		itemID:  item.ID,
+		hash:    item.Hash,
+		textSig: textSig,
+		textLen: len(text),
+		masked:  masked,
+	}
+	if s, ok := a.renderCache.compactText[key]; ok {
+		return s
+	}
+	compact := strings.ReplaceAll(text, "\n", " ")
+	if a.renderCache.compactText == nil || len(a.renderCache.compactText) >= maxCardTextCacheEntries {
+		a.renderCache.compactText = make(map[compactTextKey]string, 64)
+	}
+	a.renderCache.compactText[key] = compact
+	return compact
+}
+
+func (a *clipApp) compactSpansCached(item *store.ClipItem, spans []ui.Span, t *ui.Theme) []ui.Span {
+	hasNewline := false
+	for _, sp := range spans {
+		if strings.IndexByte(sp.Text, '\n') >= 0 {
+			hasNewline = true
+			break
+		}
+	}
+	if !hasNewline {
+		return spans
+	}
+	themeKey := richSpanThemeKey{
+		dark:      t.Dark,
+		text:      t.Text,
+		textMuted: t.TextMuted,
+		accent:    t.Accent,
+	}
+	var textSig uint64
+	if item.Hash == "" {
+		textSig = fnv64aSpans(spans)
+	}
+	key := compactSpansKey{
+		itemID:    item.ID,
+		hash:      item.Hash,
+		textSig:   textSig,
+		spanCount: len(spans),
+	}
+	if a.renderCache.compactSpans == nil || a.renderCache.compactSpansTheme != themeKey {
+		a.renderCache.compactSpans = make(map[compactSpansKey][]ui.Span, 32)
+		a.renderCache.compactSpansTheme = themeKey
+	} else if cached, ok := a.renderCache.compactSpans[key]; ok {
+		return cached
+	}
+	compact := make([]ui.Span, len(spans))
+	for i, sp := range spans {
+		if strings.IndexByte(sp.Text, '\n') >= 0 {
+			sp.Text = strings.ReplaceAll(sp.Text, "\n", " ")
+		}
+		compact[i] = sp
+	}
+	if len(a.renderCache.compactSpans) >= maxCardCompactSpansCacheEntries {
+		a.renderCache.compactSpans = make(map[compactSpansKey][]ui.Span, 32)
+	}
+	a.renderCache.compactSpans[key] = compact
+	return compact
+}
+
+func (a *clipApp) renderCardTextPreview(c *ui.Context, frame *cardFrameStyle, item *store.ClipItem, text string, textColor ui.Color, spans []ui.Span, bodySize float32, rich, masked bool, fadeColor ui.Color) {
 	const lineHeight = 1.45
+	t := frame.theme
 	if a.settings.CompactMode {
 		if len(spans) > 0 {
-			compactSpans := make([]ui.Span, len(spans))
-			for i, sp := range spans {
-				sp.Text = strings.ReplaceAll(sp.Text, "\n", " ")
-				compactSpans[i] = sp
-			}
-			ui.RichText(c, compactSpans...).FontSize(bodySize).LineHeight(lineHeight).TextColor(t.Text).Wrap().MaxLines(1)
+			compactSpans := a.compactSpansCached(item, spans, t)
+			ui.RichText(c, compactSpans...).FontSize(bodySize).LineHeight(lineHeight).TextColor(textColor).Wrap().MaxLines(1)
 		} else {
-			ui.Text(c, strings.ReplaceAll(text, "\n", " ")).FontSize(bodySize).LineHeight(lineHeight).FontWeight(400).TextColor(t.Text).Wrap().MaxLines(1)
+			compact := a.compactTextCached(item, text, masked)
+			ui.Text(c, compact).FontSize(bodySize).LineHeight(lineHeight).FontWeight(400).TextColor(textColor).Wrap().MaxLines(1)
 		}
 		return
 	}
 
 	renderLines := func(lines int) {
 		if len(spans) > 0 {
-			ui.RichText(c, spans...).FontSize(bodySize).LineHeight(lineHeight).TextColor(t.Text).Wrap().MaxLines(lines)
+			ui.RichText(c, spans...).FontSize(bodySize).LineHeight(lineHeight).TextColor(textColor).Wrap().MaxLines(lines)
 		} else {
-			ui.Text(c, text).FontSize(bodySize).LineHeight(lineHeight).FontWeight(400).TextColor(t.Text).Wrap().MaxLines(lines)
+			ui.Text(c, text).FontSize(bodySize).LineHeight(lineHeight).FontWeight(400).TextColor(textColor).Wrap().MaxLines(lines)
 		}
 	}
 	if !a.settings.PreviewFade {
@@ -875,21 +1078,27 @@ func (a *clipApp) renderCardTextPreview(c *ui.Context, t *ui.Theme, item store.C
 		displayMaxLines = 6
 	}
 	maxPreviewH := bodySize * lineHeight * previewLines
-	contentW := a.cardContentWidthFor(paneWidth)
+	contentW := frame.contentW
 
 	var overflows bool
 	if !rich && len(spans) == 0 && len(text) < 40 && contentW >= 160 && strings.IndexByte(text, '\n') < 0 {
 		overflows = false
 	} else {
+		var textSig uint64
+		if item.Hash == "" || masked {
+			textSig = fnv64aString(text)
+		}
 		key := cardOverflowKey{
 			itemID:    item.ID,
 			hash:      item.Hash,
-			text:      text,
+			textSig:   textSig,
+			textLen:   len(text),
 			contentW:  int32(contentW + 0.5),
 			font:      t.Font,
 			bodySize:  bodySize,
 			spanCount: len(spans),
-			rich:      rich && len(spans) > 0,
+			rich:      isRichPreview,
+			masked:    masked,
 		}
 		if cached, ok := a.renderCache.overflow[key]; ok {
 			overflows = cached
@@ -934,7 +1143,7 @@ func (a *clipApp) renderCardTextPreview(c *ui.Context, t *ui.Theme, item store.C
 					Angle: 180,
 					From:  fadeColor.Alpha(0),
 					To:    fadeColor,
-				}).Transition(a.themeMotion().Color)
+				}).Transition(frame.motion.Color)
 		}
 	})
 }
@@ -1073,10 +1282,10 @@ func (a *clipApp) handleListWheel(ev ui.InputEvent) bool {
 }
 
 func (a *clipApp) styleCardActionButton(c *ui.Context, btn ui.Element, icon *ui.SVG, label string, active, danger bool) ui.Element {
-	t := c.Theme()
-	m := a.themeMetrics()
-	mo := a.themeMotion()
-	ca := a.themeCardActions()
+	return a.styleCardActionButtonWithStyle(c, c.Theme(), a.themeMetrics(), a.themeMotion(), a.themeCardActions(), btn, icon, label, active, danger)
+}
+
+func (a *clipApp) styleCardActionButtonWithStyle(c *ui.Context, t *ui.Theme, m theme.Metrics, mo theme.Motion, ca theme.CardActionStyle, btn ui.Element, icon *ui.SVG, label string, active, danger bool) ui.Element {
 	btn.Size(m.CardActionSize, m.CardActionSize).Center().Radius(ca.RadiusFor(m.CardActionSize)).Label(label)
 	a.attachTooltip(c, btn, label)
 	bg, border, fg := ca.Colors(t, active, btn.Hovered(), btn.Pressed(), danger)
@@ -1089,8 +1298,8 @@ func (a *clipApp) styleCardActionButton(c *ui.Context, btn ui.Element, icon *ui.
 		})
 }
 
-func (a *clipApp) renderCardActionBtn(c *ui.Context, icon *ui.SVG, label string, active, danger bool, onClick func()) {
-	a.styleCardActionButton(c, ui.ButtonBase(c), icon, label, active, danger).OnClick(onClick)
+func (a *clipApp) renderCardActionBtnWithStyle(c *ui.Context, frame *cardFrameStyle, icon *ui.SVG, label string, active, danger bool, onClick func()) {
+	a.styleCardActionButtonWithStyle(c, frame.theme, frame.metrics, frame.motion, frame.actions, ui.ButtonBase(c), icon, label, active, danger).OnClick(onClick)
 }
 
 type sensitiveRevealState struct {
@@ -1140,17 +1349,21 @@ func (a *clipApp) renderSensitiveImageMask(c *ui.Context, t *ui.Theme, msgs loca
 }
 
 func (a *clipApp) cardContentWidthFor(paneWidth float32) float32 {
+	return a.cardContentWidthForMetrics(paneWidth, a.themeMetrics())
+}
+
+func (a *clipApp) cardContentWidthForMetrics(paneWidth float32, m theme.Metrics) float32 {
 	if paneWidth <= 0 {
 		paneWidth = a.panelWidth()
 	}
 	// 扣除列表左右 padding(32) + 卡片左右 padding + 卡片与图片边框(4)
-	return max(120, paneWidth-36-2*a.themeMetrics().CardPadX)
+	return max(120, paneWidth-36-2*m.CardPadX)
 }
 
-func (a *clipApp) renderImagePreview(c *ui.Context, item store.ClipItem, paneWidth float32) {
-	t := c.Theme()
-	m := a.themeMetrics()
-	maxW, maxH := a.cardContentWidthFor(paneWidth), float32(100)
+func (a *clipApp) renderImagePreview(c *ui.Context, frame *cardFrameStyle, item *store.ClipItem) {
+	t := frame.theme
+	m := frame.metrics
+	maxW, maxH := frame.contentW, float32(100)
 	if a.settings.CompactMode {
 		maxW, maxH = min(120, maxW), 38
 	}
@@ -1192,8 +1405,8 @@ func fitImageSize(bmp *ui.Bitmap, maxW, maxH float32) (float32, float32) {
 	return max(24, w*scale), max(24, h*scale)
 }
 
-func (a *clipApp) renderFilesPreview(c *ui.Context, item store.ClipItem) {
-	t := c.Theme()
+func (a *clipApp) renderFilesPreview(c *ui.Context, frame *cardFrameStyle, item *store.ClipItem) {
+	t := frame.theme
 	maxShow := min(3, len(item.Files))
 	if a.settings.CompactMode {
 		maxShow = min(1, len(item.Files))
@@ -1209,7 +1422,7 @@ func (a *clipApp) renderFilesPreview(c *ui.Context, item store.ClipItem) {
 			})
 		}
 		if len(item.Files) > maxShow {
-			ui.Text(c, locales.In(c.Locale()).CardFilesMore(len(item.Files))).FontSize(12.5).TextColor(t.TextMuted)
+			ui.Text(c, frame.msgs.CardFilesMore(len(item.Files))).FontSize(12.5).TextColor(t.TextMuted)
 		}
 	})
 }

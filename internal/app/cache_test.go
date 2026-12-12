@@ -269,3 +269,71 @@ func TestLoadOrCreateThumbBitmapDiskCacheAndCleanup(t *testing.T) {
 		t.Fatalf("expected on-disk thumb removed after item deletion")
 	}
 }
+
+func TestCardRenderCachesAndHelpers(t *testing.T) {
+	a := newClipApp(nil, nil)
+
+	// 1. hasMultipleNonEmptyPaths
+	if hasMultipleNonEmptyPaths(nil) || hasMultipleNonEmptyPaths([]string{"", "a.txt", ""}) {
+		t.Fatalf("expected <=1 non-empty path to return false")
+	}
+	if !hasMultipleNonEmptyPaths([]string{"", "a.txt", "", "b.txt"}) {
+		t.Fatalf("expected >=2 non-empty paths to return true")
+	}
+
+	// 2. maskedPreviewCached hits cache and invalidates when mask settings change
+	sensItem := &store.ClipItem{
+		ID:      10,
+		Hash:    "hash-sens",
+		Preview: "alice@example.com",
+	}
+	m1 := a.maskedPreviewCached(sensItem)
+	if len(a.renderCache.maskedText) != 1 {
+		t.Fatalf("expected 1 maskedText entry, got %d", len(a.renderCache.maskedText))
+	}
+	if m2 := a.maskedPreviewCached(sensItem); m2 != m1 || len(a.renderCache.maskedText) != 1 {
+		t.Fatalf("expected cache hit with identical masked result")
+	}
+	a.settings.SensitiveMaskEmailDomain = !a.settings.SensitiveMaskEmailDomain
+	m3 := a.maskedPreviewCached(sensItem)
+	if m3 == m1 || len(a.renderCache.maskedText) != 2 {
+		t.Fatalf("expected new masked result after settings change: before=%q after=%q entries=%d", m1, m3, len(a.renderCache.maskedText))
+	}
+
+	// 3. compactTextCached skips caching when no newline and caches multi-line text
+	single := &store.ClipItem{ID: 11, Hash: "h1", Preview: "single line"}
+	if got := a.compactTextCached(single, single.Preview, false); got != "single line" || len(a.renderCache.compactText) != 0 {
+		t.Fatalf("expected single-line text to bypass compactText cache, got=%q entries=%d", got, len(a.renderCache.compactText))
+	}
+	multi := &store.ClipItem{ID: 12, Hash: "h2", Preview: "line1\nline2"}
+	if got := a.compactTextCached(multi, multi.Preview, false); got != "line1 line2" || len(a.renderCache.compactText) != 1 {
+		t.Fatalf("expected multi-line compact text cached, got=%q entries=%d", got, len(a.renderCache.compactText))
+	}
+
+	// 4. compactSpansCached reuses original slice when no newline, caches on newline, and resets on theme change
+	light := myTiezLightTheme
+	dark := myTiezDarkTheme
+	plainSpans := []ui.Span{{Text: "hello"}, {Text: " world"}}
+	if got := a.compactSpansCached(multi, plainSpans, light); &got[0] != &plainSpans[0] || len(a.renderCache.compactSpans) != 0 {
+		t.Fatalf("expected spans without newline to be reused without caching")
+	}
+	nlSpans := []ui.Span{{Text: "a\nb"}, {Text: "c"}}
+	c1 := a.compactSpansCached(multi, nlSpans, light)
+	if c1[0].Text != "a b" || len(a.renderCache.compactSpans) != 1 {
+		t.Fatalf("expected multi-line spans flattened and cached, got=%q entries=%d", c1[0].Text, len(a.renderCache.compactSpans))
+	}
+	c2 := a.compactSpansCached(multi, nlSpans, light)
+	if &c2[0] != &c1[0] {
+		t.Fatalf("expected second compactSpansCached call to return cached slice")
+	}
+	c3 := a.compactSpansCached(multi, nlSpans, dark)
+	if &c3[0] == &c1[0] || len(a.renderCache.compactSpans) != 1 {
+		t.Fatalf("expected theme change to reset compactSpans cache")
+	}
+
+	// 5. renderCache.clear releases all sub-caches
+	a.renderCache.clear()
+	if len(a.renderCache.maskedText) != 0 || len(a.renderCache.compactText) != 0 || len(a.renderCache.compactSpans) != 0 {
+		t.Fatalf("expected renderCache.clear to release all card render caches")
+	}
+}

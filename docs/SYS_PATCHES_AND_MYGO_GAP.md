@@ -13,9 +13,9 @@
    - 窗口隐藏再显示的防旧帧闪烁（`window_paint_windows.go`）
    - 低内存文件直写图片到剪贴板与序列号自触发去重（`clipboard_windows.go`）
    - 物理工作集查询、空闲修剪与全局鼠标按键查询（`memory_windows.go`、`foreground_windows.go` 中的 `IsLeftMouseButtonDown`）
-   - 系统保留热键 `Win+V` 的低级键盘钩子接管（`globalhotkey_windows.go`）
+   - 系统保留热键 `Win+V` 的低级键盘钩子接管（`global_hotkey_windows.go`）
 2. **剪贴板工具自身的应用级系统集成（6 个模块，通常留在业务层或独立包）**：
-   - 无焦点模式全局按键路由与 UIPI 权限检测（`keyrouter_windows.go`）
+   - 无焦点模式全局按键路由与 UIPI 权限检测（`key_router_windows.go`）
    - `WinEventHook` 前台窗口事件追踪与恢复（`foreground_windows.go`）
    - `SendInput` 模拟粘贴（含 `auto` 前景窗口自动方案选择、`Ctrl+Shift+V` / `Ctrl+V` / `Shift+Insert`）与游戏模式逐字注入（`paste_windows.go`、`paste_auto.go`）
    - 剪贴板写入源进程识别（`source_windows.go`）
@@ -30,8 +30,8 @@
 | [noactivate_windows.go](../internal/sys/noactivate_windows.go) | `SetWindowNoActivate`（切换 `WS_EX_NOACTIVATE` 并子类化拦截 `WM_MOUSEACTIVATE`、`WM_POINTERACTIVATE`、`WM_NCLBUTTONDOWN(HTCAPTION)`、`WM_NCACTIVATE`）；<br>`StartOutsideClickWatch`（经 `startLLHook` 跑 `WH_MOUSE_LL`） | 1) 实现「不抢占焦点」浮层模式：点击、触控或拖拽标题栏移动时保留原软件焦点并维持激活态标题栏视觉；<br>2) 无焦点窗口不触发 `OnBlur`，通过全局低级鼠标钩子监听窗口外点击并自动隐藏 | [panel_noactivate.go](../internal/app/panel_noactivate.go) |
 | [window_paint_windows.go](../internal/sys/window_paint_windows.go) | `SetWindowCloaked`（`DWMWA_CLOAK`）；<br>`SyncWindowPaint`（`RedrawWindow` `RDW_INVALIDATE \| RDW_UPDATENOW \| RDW_ALLCHILDREN`） | 解决面板 `Hide()` 后再次 `Show()`/`ShowInactive()` 时，DWM 合成缓冲区先闪现一帧隐藏前旧列表/旧位置画面的问题 | [panel.go](../internal/app/panel.go#L91-L104) |
 | [clipboard_windows.go](../internal/sys/clipboard_windows.go) | `WriteClipboardImageFile`、`ClipboardSequenceNumber`、`ErrClipboardUnsupported` | 1) 流式读取本地图片文件直接写入 OS `HGLOBAL`（同时写注册 `"PNG"` 与 `CF_DIB`），避免 Go 堆残留大图及延迟渲染缓存；<br>2) 借助 `GetClipboardSequenceNumber` 精确识别自身写入，跳过 `OnChanged` 自触发循环 | [clip_watch.go](../internal/app/clip_watch.go#L430-L534)、[card_actions.go](../internal/app/card_actions.go#L52)、[clip_paste_queue.go](../internal/app/clip_paste_queue.go#L293)、[sticker.go](../internal/app/sticker.go#L532) |
-| [globalhotkey_windows.go](../internal/sys/globalhotkey_windows.go) | `StartGlobalHotkeyHook`、`StopGlobalHotkeyHook`（`WH_KEYBOARD_LL` + 发送未分配虚拟键 `vkMaskKey = 0xFF`） | 接管被 Windows 系统占用的 `Win+V` 快捷键；按下匹配热键时拦截原始键程并注入 `0xFF` 掩码键通知 Shell 组合键已消费，防止松开 Win 键弹出开始菜单 | [app_tray.go](../internal/app/app_tray.go#L21-L40)、[app_tray.go](../internal/app/app_tray.go#L125) |
-| [keyrouter_windows.go](../internal/sys/keyrouter_windows.go) | `StartKeyRouter`（`WH_KEYBOARD_LL` + `ToUnicodeEx` 按前台窗口键盘布局转译）、`CanRouteForeground`（UIPI 权限检查） | 无焦点模式下窗口收不到键盘消息，靠钩子路由方向键、搜索字符、`Ctrl+1..9`、`Ctrl+A/F` 等面板交互按键；若前景为高权限窗口（UIPI 阻断），回退为激活面板输入 | [panel_key_router.go](../internal/app/panel_key_router.go) |
+| [global_hotkey_windows.go](../internal/sys/global_hotkey_windows.go) | `StartGlobalHotkeyHook`、`StopGlobalHotkeyHook`（`WH_KEYBOARD_LL` + 发送未分配虚拟键 `vkMaskKey = 0xFF`） | 接管被 Windows 系统占用的 `Win+V` 快捷键；按下匹配热键时拦截原始键程并注入 `0xFF` 掩码键通知 Shell 组合键已消费，防止松开 Win 键弹出开始菜单 | [app_tray.go](../internal/app/app_tray.go#L21-L40)、[app_tray.go](../internal/app/app_tray.go#L125) |
+| [key_router_windows.go](../internal/sys/key_router_windows.go) | `StartKeyRouter`（`WH_KEYBOARD_LL` + `ToUnicodeEx` 按前台窗口键盘布局转译）、`CanRouteForeground`（UIPI 权限检查） | 无焦点模式下窗口收不到键盘消息，靠钩子路由方向键、搜索字符、`Ctrl+1..9`、`Ctrl+A/F` 等面板交互按键；若前景为高权限窗口（UIPI 阻断），回退为激活面板输入 | [panel_key_router.go](../internal/app/panel_key_router.go) |
 | [hook_windows.go](../internal/sys/hook_windows.go) | 内部通用线程消息泵 `startMessagePump` 与低级钩子包装 `startLLHook` | 在独立 `runtime.LockOSThread()` 线程建立 Win32 消息队列并执行 `GetMessageW` 循环，保障 `WH_MOUSE_LL`、`WH_KEYBOARD_LL` 与 `SetWinEventHook` 的事件分发和可靠退出（`WM_QUIT`） | `noactivate`、`keyrouter`、`globalhotkey`、`foreground` |
 | [memory_windows.go](../internal/sys/memory_windows.go) | `MemoryTrimThresholdBytes`（`128 MB`）、`WorkingSetBytes`、`TrimMemory`（超 `128 MB` 修剪至 `48–80 MB` 软工作集）、`TrimIdleMemory`（超 `64 MB` 修剪至 `32–64 MB` 软工作集） | 隐藏延迟释放（`5s`）与深度闲置卸载（`1m`）及粘贴大图后，通过 `K32GetProcessMemoryInfo` 探测物理工作集并调用 `SetProcessWorkingSetSize` 按分级阈值温和修剪物理页，避免频繁缺页抖动 | [app.go](../internal/app/app.go#L280-L388) |
 | [foreground_windows.go](../internal/sys/foreground_windows.go) | `StartForegroundWatcher`（`SetWinEventHook` 监听 `EVENT_SYSTEM_FOREGROUND`）、`TrackForegroundWindow`、`RestoreForegroundWindow`、`IsLeftMouseButtonDown` | 1) 事件驱动记录最近非本进程且非系统 Shell 类的外部前台窗口，在固定窗口或激活输入后粘贴前还原焦点；<br>2) `IsLeftMouseButtonDown` 供贴边隐藏逻辑判断鼠标拖拽是否仍在进行 | [app.go](../internal/app/app.go#L523)、[panel.go](../internal/app/panel.go#L46)、[clip_watch.go](../internal/app/clip_watch.go#L475)、[panel_dock.go](../internal/app/panel_dock.go#L176) |
@@ -70,11 +70,11 @@
 
 ### 2. 视框架定位决定是否迁入的能力（中优先级）
 
-- **被系统保留热键的覆盖接管（[globalhotkey_windows.go](../internal/sys/globalhotkey_windows.go)）**
+- **被系统保留热键的覆盖接管（[global_hotkey_windows.go](../internal/sys/global_hotkey_windows.go)）**
   - **现状**：`GlobalShortcut.RegisterWith` 的 `GlobalShortcutOptions` 仅提供 Wayland 用的 `Description` 与 `OnKeys`；Windows 后端（`mygo/internal/windows/tray.go:572-603`）使用 `RegisterHotKey`，无法抢占已被 Shell 占用的 `Win+V` 等热键。
   - **迁移建议**：若 `mygo` 愿意在 `GlobalShortcut`（或可选选项 `OverrideSystem: true`）中引入低级键盘钩子方案则可迁入；鉴于全局钩子会触发杀毒软件敏感与权限边界问题，也可长期作为扩展能力留在应用侧。
 
-- **无焦点键盘事件路由 + UIPI 检测（[keyrouter_windows.go](../internal/sys/keyrouter_windows.go)）**
+- **无焦点键盘事件路由 + UIPI 检测（[key_router_windows.go](../internal/sys/key_router_windows.go)）**
   - **现状**：Windows 原生不支持“非激活窗口直接接收键盘与 IME 输入”。MyTieZ 使用 `WH_KEYBOARD_LL` + `ToUnicodeEx` 实现轻量按键路由，不支持中文 IME 候选框跟随且受 UIPI 限制。
   - **迁移建议**：若 `mygo` 计划在 Windows 补齐非激活 `Panel` 的基础导航/ASCII 搜索路由可抽象进框架；否则继续留在 MyTieZ 自身更可控。
 

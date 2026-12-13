@@ -40,7 +40,7 @@
 | [foreground_darwin.go](../internal/sys/foreground_darwin.go) | `TrackForegroundWindow` / `RestoreForegroundWindow` 通过 `NSRunningApplication` 记录并恢复前台 App | `StartForegroundWatcher()` 为空桩，仅在呼出面板时采样一次前台应用；`IsLeftMouseButtonDown()` 固定返回 `false` |
 | [source_darwin.go](../internal/sys/source_darwin.go) | 通过前台应用 PID/名称/Bundle 路径识别剪贴板来源 | 仅依赖当前前台应用，极端并发切换下可能存在归属偏差 |
 | [clipboard_other.go](../internal/sys/clipboard_other.go) | `WriteClipboardImageFile` 返回 `ErrClipboardUnsupported`，`ClipboardSequenceNumber()` 返回 `0` | 大图写入回退至 `mygo.Clipboard.Write`，无文件直写优化与 OS 序列号去重 |
-| `memory_other.go`、`window_paint_other.go`、`keyrouter_other.go`、`noactivate_other.go`、`globalhotkey_other.go`、`admin_other.go` | 跨平台空实现桩 | 无工作集修剪与 `DWMWA_CLOAK` 同步重绘（依赖 `mygo` 原生窗口生命周期） |
+| `memory_other.go`、`window_paint_other.go`、`key_router_other.go`、`noactivate_other.go`、`global_hotkey_other.go`、`admin_other.go` | 跨平台空实现桩 | 无工作集修剪与 `DWMWA_CLOAK` 同步重绘（依赖 `mygo` 原生窗口生命周期） |
 
 ### 2. 已完成的 macOS 基础适配
 

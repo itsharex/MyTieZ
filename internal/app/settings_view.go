@@ -191,6 +191,11 @@ func (a *clipApp) closeSettings() {
 	a.fontPicker.list = ui.ListState{}
 	a.confirm.clearAll = false
 	a.confirm.resetSettings = false
+	a.clearRemoveTrustedPeerConfirm()
+	if a.lanSync.portLoaded {
+		a.applyLanSyncPortFromInput(a.lanSync.portBuf)
+		a.lanSync.portWasFocused = false
+	}
 }
 
 func settingsMatchQuery(query string, fields ...string) bool {
@@ -226,7 +231,15 @@ func (a *clipApp) settingsView(c *ui.Context) {
 		a.closeSettingsSearch()
 	}
 
-	ui.Column(c.Key("settings-page")).Fill().Transition(mo.SettingsEnter).Children(func() {
+	ui.Column(c.Key("settings-page")).Fill().Transition(mo.SettingsEnter).
+		ObserveInput(func(ev ui.InputEvent) {
+			if ev.Kind == ui.InputPointerDown && a.lanSync.confirmRemovePeerID != "" {
+				b := a.lanSync.confirmRemoveHandle.Bounds(c)
+				if b.W <= 0 || ev.X < b.X || ev.X > b.X+b.W || ev.Y < b.Y || ev.Y > b.Y+b.H {
+					a.clearRemoveTrustedPeerConfirm()
+				}
+			}
+		}).Children(func() {
 		// Settings top bar (single compact row matching main view height, with search button on the right).
 		ui.Column(c).FillWidth().Padding(10, 16, 8, 16).Children(func() {
 			ui.Row(c).Height(m.HeaderBtnSize).AlignItems(ui.Center).Gap(8).DragWindow().Children(func() {

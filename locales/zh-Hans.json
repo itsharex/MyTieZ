@@ -644,13 +644,20 @@
   "settingsLanSync": "启用局域网同步",
   "settingsLanSyncDesc": "在同网段设备间同步文本、富文本与图片",
   "settingsLanSyncWriteClip": "实时写入系统剪贴板",
-  "settingsLanSyncWriteClipDesc": "关闭后，收到的远端记录仅写入历史列表，不覆盖当前系统剪贴板",
+  "settingsLanSyncWriteClipDesc": "关闭后仅存入历史，不覆盖当前剪贴板",
   "settingsLanSyncImages": "同步图片",
   "settingsLanSyncImagesDesc": "关闭后仅同步纯文本、富文本、链接与代码",
   "settingsLanSyncListen": "本机监听端口",
-  "settingsLanSyncPortApply": "应用",
   "settingsLanSyncLocalIPs": "本机局域网地址",
-  "settingsLanSyncTestBtn": "测试连通",
+  "settingsLanSyncAddrCopied": "已复制地址：{addr}",
+  "@settingsLanSyncAddrCopied": {
+    "placeholders": {
+      "addr": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsLanSyncTestBtn": "测试",
   "settingsLanSyncTestEmpty": "请先填写对端设备地址",
   "settingsLanSyncTestOK": "连通成功：{peer}（{name}）",
   "@settingsLanSyncTestOK": {
@@ -686,15 +693,7 @@
   "settingsLanSyncPairSection": "设备配对",
   "settingsLanSyncGenCodeBtn": "生成配对码",
   "settingsLanSyncStopCodeBtn": "关闭配对",
-  "settingsLanSyncCodeHint": "60 秒内有效，在另一台设备输入此配对码：{code}",
-  "@settingsLanSyncCodeHint": {
-    "placeholders": {
-      "code": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsLanSyncPairAddrPlaceholder": "对方地址，如 192.168.1.20:19847",
+  "settingsLanSyncPairAddrPlaceholder": "192.168.1.20:19847",
   "settingsLanSyncPairCodePlaceholder": "6 位配对码",
   "settingsLanSyncPairBtn": "配对",
   "settingsLanSyncPairOK": "已配对设备：{name}",
@@ -716,13 +715,11 @@
   "settingsLanSyncPairClosed": "对方未开启配对窗口或已超时",
   "settingsLanSyncPairInvalidCode": "配对码不正确",
   "settingsLanSyncTrustedTitle": "已配对设备",
-  "settingsLanSyncTrustedEmpty": "暂无已配对设备，可生成配对码或输入对方地址配对",
+  "settingsLanSyncTrustedEmpty": "暂无已配对设备",
   "settingsLanSyncRemoveBtn": "移除",
-  "settingsLanSyncDiscoveredTitle": "已发现设备",
-  "settingsLanSyncScanBtn": "扫描设备",
-  "settingsLanSyncDiscoveredEmpty": "暂未发现其他局域网设备，点击「扫描设备」触发一次局域网探测",
+  "settingsLanSyncConfirmRemoveBtn": "确认移除",
+  "settingsLanSyncScanBtn": "扫描附近设备",
   "settingsLanSyncPairingBadge": "等待配对",
-  "settingsLanSyncFillPairBtn": "填入配对",
   "settingsLanSyncLastSeen": "最近在线：{time}",
   "@settingsLanSyncLastSeen": {
     "placeholders": {

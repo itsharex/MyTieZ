@@ -677,3 +677,174 @@ func TestLanSyncMenuInlinePeersAndThreeStateProbe(t *testing.T) {
 		t.Fatalf("expected probe cache cleared when LAN sync disabled, got %v", st)
 	}
 }
+
+func TestLanSyncSettingsUXImprovements(t *testing.T) {
+	st, err := store.OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	a := newClipApp(st, nil)
+	startTestLanSync(t, a, "cfg-a", "Host-A")
+	port := a.lanSync.mgr.ListenPort()
+	a.settings.LanSyncPort = port
+	a.lanSync.localIPs = []string{"192.168.10.185"}
+	a.lanSync.localIPsAt = time.Now()
+	a.upsertTrustedPeer(lansync.TrustedPeer{
+		DeviceID:   "peer-1",
+		DeviceName: "Mac-Mini",
+		Addr:       "192.168.10.20:19847",
+		KeyBase64:  "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+	})
+
+	var copied []string
+	prevCopyFn := writeLanClipboardTextFn
+	writeLanClipboardTextFn = func(s string) { copied = append(copied, s) }
+	defer func() { writeLanClipboardTextFn = prevCopyFn }()
+
+	a.settingsPage.open = true
+	a.expanded.lanSync = true
+	tt := ui.NewTester(a.view, panelWidth, 1400)
+	tt.SetLocale("zh-Hans")
+	tt.Frame()
+	tt.Frame()
+
+	msgs := locales.In("zh-Hans")
+	wantAddr := fmt.Sprintf("192.168.10.185:%d", port)
+
+	// 1 & 5. Local LAN address pill matches port input height and copies on click.
+	addrInfo, ok := tt.AccessByRole(ui.RoleButton, wantAddr)
+	if !ok {
+		t.Fatalf("expected clickable local LAN address button %q", wantAddr)
+	}
+	portInfo, ok := tt.AccessByRole(ui.RoleTextField, msgs.SettingsLanSyncListen())
+	if !ok {
+		t.Fatalf("expected listen port input %q", msgs.SettingsLanSyncListen())
+	}
+	if addrInfo.Bounds.H != portInfo.Bounds.H {
+		t.Fatalf("expected local address height (%.1f) == port input height (%.1f)", addrInfo.Bounds.H, portInfo.Bounds.H)
+	}
+	tt.ClickAt(addrInfo.Bounds.X+addrInfo.Bounds.W/2, addrInfo.Bounds.Y+addrInfo.Bounds.H/2)
+	tt.Frame()
+	if len(copied) == 0 || copied[len(copied)-1] != wantAddr {
+		t.Fatalf("expected clicking local address to copy %q, got %v", wantAddr, copied)
+	}
+
+	// 2. Port input has no Apply button and applies automatically when focus leaves.
+	if _, ok := tt.AccessByRole(ui.RoleButton, "应用"); ok {
+		t.Fatalf("expected port Apply button to be removed")
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	newPort := ln.Addr().(*net.TCPAddr).Port
+	_ = ln.Close()
+	tt.ClickAt(portInfo.Bounds.X+portInfo.Bounds.W/2, portInfo.Bounds.Y+portInfo.Bounds.H/2)
+	tt.Frame()
+	a.lanSync.portBuf = fmt.Sprintf("%d", newPort)
+	tt.Frame()
+	// Click blank title area to blur the port input and trigger auto-apply.
+	tt.ClickAt(180, 24)
+	tt.Frame()
+	tt.Frame()
+	if a.settings.LanSyncPort != newPort {
+		t.Fatalf("expected listen port auto-applied to %d on blur, got %d", newPort, a.settings.LanSyncPort)
+	}
+
+	// 4. Generating a pairing code copies it immediately, shows inline pill without shifting layout,
+	// clicking pill re-copies, and close button stops pairing.
+	pairAddrBefore, ok := tt.AccessByRole(ui.RoleTextField, msgs.SettingsLanSyncPairAddrPlaceholder())
+	if !ok {
+		t.Fatalf("expected pair address input before generating code")
+	}
+	genBtn, ok := tt.AccessByRole(ui.RoleButton, msgs.SettingsLanSyncGenCodeBtn())
+	if !ok {
+		t.Fatalf("expected generate pairing code button")
+	}
+	copied = copied[:0]
+	tt.ClickAt(genBtn.Bounds.X+genBtn.Bounds.W/2, genBtn.Bounds.Y+genBtn.Bounds.H/2)
+	tt.Frame()
+	code, _, active := a.lanSync.mgr.PairingStatus()
+	if !active || len(code) != 6 {
+		t.Fatalf("expected active 6-digit pairing code, got active=%v code=%q", active, code)
+	}
+	if len(copied) == 0 || copied[len(copied)-1] != code {
+		t.Fatalf("expected generated pairing code %q copied to clipboard, got %v", code, copied)
+	}
+
+	// Verify segmented address | code pair box sits on a single compact row aligned with the Pair button
+	// and did NOT shift vertically when pairing code became active.
+	pairAddrInfo, ok := tt.AccessByRole(ui.RoleTextField, msgs.SettingsLanSyncPairAddrPlaceholder())
+	if !ok {
+		t.Fatalf("expected pair address input")
+	}
+	if pairAddrInfo.Bounds.Y != pairAddrBefore.Bounds.Y {
+		t.Fatalf("expected zero layout shift on pairing code activation: before=%.1f after=%.1f", pairAddrBefore.Bounds.Y, pairAddrInfo.Bounds.Y)
+	}
+	pairCodeInfo, ok := tt.AccessByRole(ui.RoleTextField, msgs.SettingsLanSyncPairCodePlaceholder())
+	if !ok {
+		t.Fatalf("expected pair code input")
+	}
+	pairBtnInfo, ok := tt.AccessByRole(ui.RoleButton, msgs.SettingsLanSyncPairBtn())
+	if !ok {
+		t.Fatalf("expected pair button")
+	}
+	if pairAddrInfo.Bounds.Y != pairCodeInfo.Bounds.Y || pairBtnInfo.Bounds.H != portInfo.Bounds.H {
+		t.Fatalf("expected segmented addr/code inputs on one row and aligned height: addr=%+v code=%+v btn=%+v port=%+v",
+			pairAddrInfo.Bounds, pairCodeInfo.Bounds, pairBtnInfo.Bounds, portInfo.Bounds)
+	}
+	codePill, ok := tt.AccessByRole(ui.RoleButton, code)
+	if !ok {
+		t.Fatalf("expected inline clickable pairing code pill %q", code)
+	}
+	copied = copied[:0]
+	tt.ClickAt(codePill.Bounds.X+codePill.Bounds.W/2, codePill.Bounds.Y+codePill.Bounds.H/2)
+	tt.Frame()
+	if len(copied) != 1 || copied[0] != code {
+		t.Fatalf("expected clicking inline pairing code pill to re-copy %q, got %v", code, copied)
+	}
+	stopBtn, ok := tt.AccessByRole(ui.RoleButton, msgs.SettingsLanSyncStopCodeBtn())
+	if !ok {
+		t.Fatalf("expected close pairing icon button")
+	}
+	tt.ClickAt(stopBtn.Bounds.X+stopBtn.Bounds.W/2, stopBtn.Bounds.Y+stopBtn.Bounds.H/2)
+	tt.Frame()
+	if _, _, stillActive := a.lanSync.mgr.PairingStatus(); stillActive {
+		t.Fatalf("expected pairing stopped after clicking close button")
+	}
+
+	// 3. Removing a paired device requires a second click and resets when clicking outside.
+	rmBtn, ok := tt.AccessByRole(ui.RoleButton, msgs.SettingsLanSyncRemoveBtn())
+	if !ok {
+		t.Fatalf("expected Remove button for paired peer")
+	}
+	tt.ClickAt(rmBtn.Bounds.X+rmBtn.Bounds.W/2, rmBtn.Bounds.Y+rmBtn.Bounds.H/2)
+	tt.Frame()
+	if len(a.settings.LanSyncTrustedPeers) != 1 || a.lanSync.confirmRemovePeerID != "peer-1" {
+		t.Fatalf("expected first click to arm remove confirm without deleting, peers=%d armed=%q", len(a.settings.LanSyncTrustedPeers), a.lanSync.confirmRemovePeerID)
+	}
+	if _, ok := tt.AccessByRole(ui.RoleButton, msgs.SettingsLanSyncConfirmRemoveBtn()); !ok {
+		t.Fatalf("expected Confirm Remove button visible after first click")
+	}
+	// Clicking blank area immediately resets the armed state without leaving Settings.
+	tt.ClickAt(180, 24)
+	tt.Frame()
+	if a.lanSync.confirmRemovePeerID != "" {
+		t.Fatalf("expected clicking outside to reset remove confirm, still %q", a.lanSync.confirmRemovePeerID)
+	}
+	// Clicking Remove twice deletes the peer.
+	rmBtn, _ = tt.AccessByRole(ui.RoleButton, msgs.SettingsLanSyncRemoveBtn())
+	tt.ClickAt(rmBtn.Bounds.X+rmBtn.Bounds.W/2, rmBtn.Bounds.Y+rmBtn.Bounds.H/2)
+	tt.Frame()
+	confirmBtn, ok := tt.AccessByRole(ui.RoleButton, msgs.SettingsLanSyncConfirmRemoveBtn())
+	if !ok {
+		t.Fatalf("expected Confirm Remove button on re-arm")
+	}
+	tt.ClickAt(confirmBtn.Bounds.X+confirmBtn.Bounds.W/2, confirmBtn.Bounds.Y+confirmBtn.Bounds.H/2)
+	tt.Frame()
+	if len(a.settings.LanSyncTrustedPeers) != 0 || a.lanSync.confirmRemovePeerID != "" {
+		t.Fatalf("expected peer removed after second click, peers=%d armed=%q", len(a.settings.LanSyncTrustedPeers), a.lanSync.confirmRemovePeerID)
+	}
+}

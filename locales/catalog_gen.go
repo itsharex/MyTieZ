@@ -4086,11 +4086,11 @@ func (msgs Messages) SettingsLanSyncWriteClip() string {
 	return Catalog.Format(msgs.locale, "settingsLanSyncWriteClip", nil)
 }
 
-// SettingsLanSyncWriteClipDesc says "关闭后，收到的远端记录仅写入历史列表，不覆盖当前系统剪贴板"
+// SettingsLanSyncWriteClipDesc says "关闭后仅存入历史，不覆盖当前剪贴板"
 // in the language the app shows.
 func SettingsLanSyncWriteClipDesc() string { return In(i18n.Locale()).SettingsLanSyncWriteClipDesc() }
 
-// SettingsLanSyncWriteClipDesc says "关闭后，收到的远端记录仅写入历史列表，不覆盖当前系统剪贴板"
+// SettingsLanSyncWriteClipDesc says "关闭后仅存入历史，不覆盖当前剪贴板"
 // in the language of msgs.
 func (msgs Messages) SettingsLanSyncWriteClipDesc() string {
 	return Catalog.Format(msgs.locale, "settingsLanSyncWriteClipDesc", nil)
@@ -4126,16 +4126,6 @@ func (msgs Messages) SettingsLanSyncListen() string {
 	return Catalog.Format(msgs.locale, "settingsLanSyncListen", nil)
 }
 
-// SettingsLanSyncPortApply says "应用"
-// in the language the app shows.
-func SettingsLanSyncPortApply() string { return In(i18n.Locale()).SettingsLanSyncPortApply() }
-
-// SettingsLanSyncPortApply says "应用"
-// in the language of msgs.
-func (msgs Messages) SettingsLanSyncPortApply() string {
-	return Catalog.Format(msgs.locale, "settingsLanSyncPortApply", nil)
-}
-
 // SettingsLanSyncLocalIPs says "本机局域网地址"
 // in the language the app shows.
 func SettingsLanSyncLocalIPs() string { return In(i18n.Locale()).SettingsLanSyncLocalIPs() }
@@ -4146,11 +4136,23 @@ func (msgs Messages) SettingsLanSyncLocalIPs() string {
 	return Catalog.Format(msgs.locale, "settingsLanSyncLocalIPs", nil)
 }
 
-// SettingsLanSyncTestBtn says "测试连通"
+// SettingsLanSyncAddrCopied says "已复制地址：{addr}"
+// in the language the app shows.
+func SettingsLanSyncAddrCopied(addr string) string {
+	return In(i18n.Locale()).SettingsLanSyncAddrCopied(addr)
+}
+
+// SettingsLanSyncAddrCopied says "已复制地址：{addr}"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncAddrCopied(addr string) string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncAddrCopied", map[string]any{"addr": addr})
+}
+
+// SettingsLanSyncTestBtn says "测试"
 // in the language the app shows.
 func SettingsLanSyncTestBtn() string { return In(i18n.Locale()).SettingsLanSyncTestBtn() }
 
-// SettingsLanSyncTestBtn says "测试连通"
+// SettingsLanSyncTestBtn says "测试"
 // in the language of msgs.
 func (msgs Messages) SettingsLanSyncTestBtn() string {
 	return Catalog.Format(msgs.locale, "settingsLanSyncTestBtn", nil)
@@ -4242,25 +4244,13 @@ func (msgs Messages) SettingsLanSyncStopCodeBtn() string {
 	return Catalog.Format(msgs.locale, "settingsLanSyncStopCodeBtn", nil)
 }
 
-// SettingsLanSyncCodeHint says "60 秒内有效，在另一台设备输入此配对码：{code}"
-// in the language the app shows.
-func SettingsLanSyncCodeHint(code string) string {
-	return In(i18n.Locale()).SettingsLanSyncCodeHint(code)
-}
-
-// SettingsLanSyncCodeHint says "60 秒内有效，在另一台设备输入此配对码：{code}"
-// in the language of msgs.
-func (msgs Messages) SettingsLanSyncCodeHint(code string) string {
-	return Catalog.Format(msgs.locale, "settingsLanSyncCodeHint", map[string]any{"code": code})
-}
-
-// SettingsLanSyncPairAddrPlaceholder says "对方地址，如 192.168.1.20:19847"
+// SettingsLanSyncPairAddrPlaceholder says "192.168.1.20:19847"
 // in the language the app shows.
 func SettingsLanSyncPairAddrPlaceholder() string {
 	return In(i18n.Locale()).SettingsLanSyncPairAddrPlaceholder()
 }
 
-// SettingsLanSyncPairAddrPlaceholder says "对方地址，如 192.168.1.20:19847"
+// SettingsLanSyncPairAddrPlaceholder says "192.168.1.20:19847"
 // in the language of msgs.
 func (msgs Messages) SettingsLanSyncPairAddrPlaceholder() string {
 	return Catalog.Format(msgs.locale, "settingsLanSyncPairAddrPlaceholder", nil)
@@ -4340,11 +4330,11 @@ func (msgs Messages) SettingsLanSyncTrustedTitle() string {
 	return Catalog.Format(msgs.locale, "settingsLanSyncTrustedTitle", nil)
 }
 
-// SettingsLanSyncTrustedEmpty says "暂无已配对设备，可生成配对码或输入对方地址配对"
+// SettingsLanSyncTrustedEmpty says "暂无已配对设备"
 // in the language the app shows.
 func SettingsLanSyncTrustedEmpty() string { return In(i18n.Locale()).SettingsLanSyncTrustedEmpty() }
 
-// SettingsLanSyncTrustedEmpty says "暂无已配对设备，可生成配对码或输入对方地址配对"
+// SettingsLanSyncTrustedEmpty says "暂无已配对设备"
 // in the language of msgs.
 func (msgs Messages) SettingsLanSyncTrustedEmpty() string {
 	return Catalog.Format(msgs.locale, "settingsLanSyncTrustedEmpty", nil)
@@ -4360,38 +4350,26 @@ func (msgs Messages) SettingsLanSyncRemoveBtn() string {
 	return Catalog.Format(msgs.locale, "settingsLanSyncRemoveBtn", nil)
 }
 
-// SettingsLanSyncDiscoveredTitle says "已发现设备"
+// SettingsLanSyncConfirmRemoveBtn says "确认移除"
 // in the language the app shows.
-func SettingsLanSyncDiscoveredTitle() string {
-	return In(i18n.Locale()).SettingsLanSyncDiscoveredTitle()
+func SettingsLanSyncConfirmRemoveBtn() string {
+	return In(i18n.Locale()).SettingsLanSyncConfirmRemoveBtn()
 }
 
-// SettingsLanSyncDiscoveredTitle says "已发现设备"
+// SettingsLanSyncConfirmRemoveBtn says "确认移除"
 // in the language of msgs.
-func (msgs Messages) SettingsLanSyncDiscoveredTitle() string {
-	return Catalog.Format(msgs.locale, "settingsLanSyncDiscoveredTitle", nil)
+func (msgs Messages) SettingsLanSyncConfirmRemoveBtn() string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncConfirmRemoveBtn", nil)
 }
 
-// SettingsLanSyncScanBtn says "扫描设备"
+// SettingsLanSyncScanBtn says "扫描附近设备"
 // in the language the app shows.
 func SettingsLanSyncScanBtn() string { return In(i18n.Locale()).SettingsLanSyncScanBtn() }
 
-// SettingsLanSyncScanBtn says "扫描设备"
+// SettingsLanSyncScanBtn says "扫描附近设备"
 // in the language of msgs.
 func (msgs Messages) SettingsLanSyncScanBtn() string {
 	return Catalog.Format(msgs.locale, "settingsLanSyncScanBtn", nil)
-}
-
-// SettingsLanSyncDiscoveredEmpty says "暂未发现其他局域网设备，点击「扫描设备」触发一次局域网探测"
-// in the language the app shows.
-func SettingsLanSyncDiscoveredEmpty() string {
-	return In(i18n.Locale()).SettingsLanSyncDiscoveredEmpty()
-}
-
-// SettingsLanSyncDiscoveredEmpty says "暂未发现其他局域网设备，点击「扫描设备」触发一次局域网探测"
-// in the language of msgs.
-func (msgs Messages) SettingsLanSyncDiscoveredEmpty() string {
-	return Catalog.Format(msgs.locale, "settingsLanSyncDiscoveredEmpty", nil)
 }
 
 // SettingsLanSyncPairingBadge says "等待配对"
@@ -4402,16 +4380,6 @@ func SettingsLanSyncPairingBadge() string { return In(i18n.Locale()).SettingsLan
 // in the language of msgs.
 func (msgs Messages) SettingsLanSyncPairingBadge() string {
 	return Catalog.Format(msgs.locale, "settingsLanSyncPairingBadge", nil)
-}
-
-// SettingsLanSyncFillPairBtn says "填入配对"
-// in the language the app shows.
-func SettingsLanSyncFillPairBtn() string { return In(i18n.Locale()).SettingsLanSyncFillPairBtn() }
-
-// SettingsLanSyncFillPairBtn says "填入配对"
-// in the language of msgs.
-func (msgs Messages) SettingsLanSyncFillPairBtn() string {
-	return Catalog.Format(msgs.locale, "settingsLanSyncFillPairBtn", nil)
 }
 
 // SettingsLanSyncLastSeen says "最近在线：{time}"

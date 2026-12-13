@@ -19,9 +19,12 @@ import (
 )
 
 const (
-	lanPeerProbeTimeout  = 1 * time.Second
-	lanPeerProbeCacheTTL = 2 * time.Second
+	lanPeerProbeTimeout     = 1 * time.Second
+	lanPeerProbeCacheTTL    = 2 * time.Second
+	lanPeerRemoveConfirmTTL = 3 * time.Second
 )
+
+var writeLanClipboardTextFn func(string)
 
 type lanPeerStatus uint8
 
@@ -112,23 +115,30 @@ func (p *lanPeerProbeState) reset() {
 }
 
 type lanSyncState struct {
-	mgr           *lansync.Manager
-	menuOpen      bool
-	menuWasOpen   bool
-	menuRoot      ui.Handle
-	probes        lanPeerProbeState
-	sendingSnap   bool
-	applyingSnap  bool
-	pendingSnap   *lansync.PendingSnapshot
-	portBuf       string
-	portLoaded    bool
-	pairAddrBuf   string
-	pairCodeBuf   string
-	pairingBusy   bool
-	testingPeerID string
-	lastAutoScan  time.Time
-	localIPs      []string
-	localIPsAt    time.Time
+	mgr                 *lansync.Manager
+	menuOpen            bool
+	menuWasOpen         bool
+	menuRoot            ui.Handle
+	probes              lanPeerProbeState
+	sendingSnap         bool
+	applyingSnap        bool
+	pendingSnap         *lansync.PendingSnapshot
+	portBuf             string
+	portLoaded          bool
+	portHandle          ui.Handle
+	portWasFocused      bool
+	pairAddrBuf         string
+	pairCodeBuf         string
+	pairAddrHandle      ui.Handle
+	pairCodeHandle      ui.Handle
+	pairingBusy         bool
+	testingPeerID       string
+	confirmRemovePeerID string
+	confirmRemoveHandle ui.Handle
+	confirmRemoveTimer  *time.Timer
+	lastAutoScan        time.Time
+	localIPs            []string
+	localIPsAt          time.Time
 }
 
 func (a *clipApp) runOnUI(fn func()) {
@@ -275,10 +285,58 @@ func (a *clipApp) syncLanSyncConfig() {
 
 func (a *clipApp) stopLanSync() {
 	a.lanSync.probes.reset()
+	a.clearRemoveTrustedPeerConfirm()
 	if a.lanSync.mgr != nil {
 		a.lanSync.mgr.Stop()
 	}
 	a.dismissPendingLanSnapshot()
+}
+
+func (a *clipApp) copyLanSyncText(text string) {
+	if text == "" {
+		return
+	}
+	a.clipWatch.markSelfCopyHash(store.TextContentHash(text, ""))
+	if writeLanClipboardTextFn != nil {
+		writeLanClipboardTextFn(text)
+		a.clipWatch.captureIgnoreSeq()
+	} else if mygo.App.IsReady() {
+		mygo.Clipboard.WriteText(text)
+		a.clipWatch.captureIgnoreSeq()
+	}
+}
+
+func (a *clipApp) clearRemoveTrustedPeerConfirm() {
+	if a.lanSync.confirmRemoveTimer != nil {
+		a.lanSync.confirmRemoveTimer.Stop()
+		a.lanSync.confirmRemoveTimer = nil
+	}
+	if a.lanSync.confirmRemovePeerID != "" {
+		a.lanSync.confirmRemovePeerID = ""
+		if a.panel != nil && a.panel.IsVisible() {
+			a.panel.Invalidate()
+		}
+	}
+}
+
+func (a *clipApp) armOrRemoveTrustedPeer(deviceID string) {
+	if a.lanSync.confirmRemovePeerID == deviceID {
+		a.clearRemoveTrustedPeerConfirm()
+		a.removeTrustedPeer(deviceID)
+		return
+	}
+	if a.lanSync.confirmRemoveTimer != nil {
+		a.lanSync.confirmRemoveTimer.Stop()
+		a.lanSync.confirmRemoveTimer = nil
+	}
+	a.lanSync.confirmRemovePeerID = deviceID
+	a.lanSync.confirmRemoveTimer = time.AfterFunc(lanPeerRemoveConfirmTTL, func() {
+		a.runOnUI(func() {
+			if a.lanSync.confirmRemovePeerID == deviceID {
+				a.clearRemoveTrustedPeerConfirm()
+			}
+		})
+	})
 }
 
 func (a *clipApp) upsertTrustedPeer(peer lansync.TrustedPeer) {
@@ -298,6 +356,9 @@ func (a *clipApp) upsertTrustedPeer(peer lansync.TrustedPeer) {
 }
 
 func (a *clipApp) removeTrustedPeer(deviceID string) {
+	if a.lanSync.confirmRemovePeerID == deviceID {
+		a.clearRemoveTrustedPeerConfirm()
+	}
 	a.settings.LanSyncTrustedPeers = slices.DeleteFunc(a.settings.LanSyncTrustedPeers, func(p store.LanTrustedPeer) bool { return p.DeviceID == deviceID })
 	a.lanSync.probes.delete(deviceID)
 	if a.lanSync.mgr != nil {

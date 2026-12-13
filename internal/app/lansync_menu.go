@@ -7,7 +7,6 @@ import (
 	"mytiez/internal/store"
 	"mytiez/locales"
 
-	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -90,11 +89,8 @@ func (a *clipApp) openLanSyncSettings() {
 }
 
 func (a *clipApp) startLanSyncPairingWithToast() {
-	a.startLanSyncPairing()
-	if a.lanSync.mgr != nil {
-		if code, _, ok := a.lanSync.mgr.PairingStatus(); ok {
-			a.setStatus(locales.SettingsLanSyncCodeHint(code))
-		}
+	if code, ok := a.startLanSyncPairing(); ok {
+		a.setStatus(locales.LanMenuPairCodeCopied(code))
 	}
 }
 
@@ -102,12 +98,8 @@ func (a *clipApp) copyLanSyncPairCode(code string) {
 	if code == "" {
 		return
 	}
-	a.clipWatch.markSelfCopyHash(store.TextContentHash(code, ""))
-	if mygo.App.IsReady() {
-		mygo.Clipboard.WriteText(code)
-		a.clipWatch.captureIgnoreSeq()
-	}
-	a.setStatus(locales.LanMenuPairCodeCopied(code))
+	a.copyLanSyncText(code)
+	a.setQuickStatus(locales.LanMenuPairCodeCopied(code))
 }
 
 func (a *clipApp) handleLanSyncMenuScrollDismiss(ev ui.InputEvent) bool {

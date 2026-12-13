@@ -7,12 +7,31 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
-func (s *Service) TriggerDiscovery() { s.sendDiscoveryBroadcast("probe") }
-func (s *Service) AnnounceOnline()   { s.sendDiscoveryBroadcast("announce") }
+func (s *Service) TriggerDiscovery() {
+	s.sendDiscoveryBroadcast("probe")
+	s.mu.Lock()
+	if s.probeRetryTimer != nil {
+		s.probeRetryTimer.Stop()
+		s.probeRetryTimer = nil
+	}
+	if s.running && s.udpConn != nil {
+		s.probeRetryTimer = time.AfterFunc(discoveryProbeRetryDelay, func() {
+			s.sendDiscoveryBroadcast("probe")
+		})
+	}
+	s.mu.Unlock()
+}
+
+func (s *Service) AnnounceOnline() { s.sendDiscoveryBroadcast("announce") }
 
 func (s *Service) stopDiscoveryLocked() {
+	if s.probeRetryTimer != nil {
+		s.probeRetryTimer.Stop()
+		s.probeRetryTimer = nil
+	}
 	if s.udpConn != nil {
 		_ = s.udpConn.Close()
 		s.udpConn = nil
@@ -76,11 +95,7 @@ func (s *Service) buildDiscoveryPacket(kind string) ([]byte, bool) {
 	if !running || selfID == "" {
 		return nil, false
 	}
-	pubName := ""
-	if pairing {
-		pubName = selfName
-	}
-	b, err := json.Marshal(discoveryPacket{Type: kind, Protocol: protocolVersion, DeviceID: selfID, DeviceName: pubName, Port: port, Pairing: pairing})
+	b, err := json.Marshal(discoveryPacket{Type: kind, Protocol: protocolVersion, DeviceID: selfID, DeviceName: selfName, Port: port, Pairing: pairing})
 	return b, err == nil
 }
 

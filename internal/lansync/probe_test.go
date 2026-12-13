@@ -163,3 +163,95 @@ func TestManagerProbePeersCancelStopAndPingCache(t *testing.T) {
 		t.Fatalf("expected Stop to clear probe cache, got %v", got)
 	}
 }
+
+func TestDiscoveryAnnounceOnPairingRenameAndStartProbe(t *testing.T) {
+	discoveredA := make(chan DiscoveredPeer, 8)
+	svcA := NewService(Config{
+		Port:              0,
+		DiscoveryBindAddr: "127.0.0.1:0",
+		DeviceID:          "fast-a",
+		DeviceName:        "Host-A",
+		OnDiscovered:      func(dp DiscoveredPeer) { discoveredA <- dp },
+	})
+	if err := svcA.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer svcA.Stop()
+
+	svcB := NewService(Config{
+		Port:              0,
+		DiscoveryBindAddr: "127.0.0.1:0",
+		DiscoveryTargets:  []string{svcA.DiscoveryAddr()},
+		DeviceID:          "fast-b",
+		DeviceName:        "Mac-B",
+	})
+	if err := svcB.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer svcB.Stop()
+
+	waitFor := func(ch <-chan DiscoveredPeer, desc string, pred func(DiscoveredPeer) bool) DiscoveredPeer {
+		t.Helper()
+		deadline := time.After(2 * time.Second)
+		for {
+			select {
+			case dp := <-ch:
+				if pred(dp) {
+					return dp
+				}
+			case <-deadline:
+				t.Fatalf("timed out waiting for %s", desc)
+			}
+		}
+	}
+
+	// 1. StartPairing immediately announces Pairing=true and DeviceName to listening peers.
+	if _, _, err := svcB.StartPairing(DefaultPairingTTL); err != nil {
+		t.Fatal(err)
+	}
+	dp := waitFor(discoveredA, "pairing start announce", func(dp DiscoveredPeer) bool {
+		return dp.DeviceID == "fast-b" && dp.Pairing && dp.DeviceName == "Mac-B"
+	})
+	if dp.DeviceName != "Mac-B" {
+		t.Fatalf("unexpected pairing peer: %+v", dp)
+	}
+
+	// 2. Renaming local DeviceName while pairing immediately broadcasts the new name.
+	if err := svcB.UpdateConfig(Config{
+		Port:              0,
+		DiscoveryBindAddr: "127.0.0.1:0",
+		DiscoveryTargets:  []string{svcA.DiscoveryAddr()},
+		DeviceID:          "fast-b",
+		DeviceName:        "Studio-Mac",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(discoveredA, "rename announce", func(dp DiscoveredPeer) bool {
+		return dp.DeviceID == "fast-b" && dp.DeviceName == "Studio-Mac"
+	})
+
+	// 3. StopPairing immediately announces Pairing=false.
+	svcB.StopPairing()
+	waitFor(discoveredA, "pairing stop announce", func(dp DiscoveredPeer) bool {
+		return dp.DeviceID == "fast-b" && !dp.Pairing
+	})
+
+	// 4. Starting a new service automatically probes targets and discovers peers with their display name
+	// even when pairing is NOT active.
+	discoveredC := make(chan DiscoveredPeer, 8)
+	svcC := NewService(Config{
+		Port:              0,
+		DiscoveryBindAddr: "127.0.0.1:0",
+		DiscoveryTargets:  []string{svcB.DiscoveryAddr()},
+		DeviceID:          "fast-c",
+		DeviceName:        "Host-C",
+		OnDiscovered:      func(dp DiscoveredPeer) { discoveredC <- dp },
+	})
+	if err := svcC.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer svcC.Stop()
+	waitFor(discoveredC, "startup probe discovery of B with name", func(dp DiscoveredPeer) bool {
+		return dp.DeviceID == "fast-b" && dp.DeviceName == "Studio-Mac" && !dp.Pairing
+	})
+}

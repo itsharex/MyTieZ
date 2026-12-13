@@ -26,10 +26,11 @@ const (
 	discoveryMaxPacketBytes = 1024
 	discoveryCatchUpLimit   = 20
 	discoveryMaxCatchUpPage = 25
-	discoveryPeerTTL        = 5 * time.Minute
-	discoveryMaxPeers       = 64
-	discoveryProbeCooldown  = 500 * time.Millisecond
-	maxConcurrentSends      = 8
+	discoveryPeerTTL         = 5 * time.Minute
+	discoveryMaxPeers        = 64
+	discoveryProbeCooldown   = 200 * time.Millisecond
+	discoveryProbeRetryDelay = 350 * time.Millisecond
+	maxConcurrentSends       = 8
 )
 
 type TrustedPeer struct {
@@ -143,10 +144,11 @@ type Service struct {
 	pairCode    string
 	pairExpires time.Time
 	pairFails   int
-	ln          net.Listener
-	srv         *http.Server
-	udpConn     *net.UDPConn
-	client      *http.Client
+	ln              net.Listener
+	srv             *http.Server
+	udpConn         *net.UDPConn
+	probeRetryTimer *time.Timer
+	client          *http.Client
 	sendSem     chan struct{}
 	running     bool
 	nowFn       func() time.Time
@@ -295,7 +297,11 @@ func (s *Service) Start() error {
 			s.mu.Unlock()
 		}
 	}()
-	go func() { s.AnnounceOnline(); s.CatchUpAllPeers() }()
+	go func() {
+		s.AnnounceOnline()
+		s.TriggerDiscovery()
+		s.CatchUpAllPeers()
+	}()
 	return nil
 }
 
@@ -346,6 +352,7 @@ func (s *Service) UpdateConfig(cfg Config) error {
 	s.mu.Lock()
 	wasRunning := s.running
 	portChanged := s.cfg.Port != cfg.Port
+	nameChanged := s.cfg.DeviceName != cfg.DeviceName
 	discChanged := s.cfg.DiscoveryPort != cfg.DiscoveryPort || strings.TrimSpace(s.cfg.DiscoveryBindAddr) != strings.TrimSpace(cfg.DiscoveryBindAddr)
 	s.cfg = cfg
 	s.applyTrustedPeersLocked(cfg.TrustedPeers)
@@ -357,6 +364,9 @@ func (s *Service) UpdateConfig(cfg Config) error {
 	if wasRunning && portChanged {
 		s.Stop()
 		return s.Start()
+	}
+	if wasRunning && nameChanged {
+		go s.AnnounceOnline()
 	}
 	return nil
 }

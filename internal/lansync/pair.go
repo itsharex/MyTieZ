@@ -17,7 +17,16 @@ import (
 	"time"
 )
 
-func (s *Service) StopPairing() { s.mu.Lock(); s.pairCode = ""; s.mu.Unlock() }
+func (s *Service) StopPairing() {
+	s.mu.Lock()
+	wasPairing := s.pairCode != ""
+	running := s.running
+	s.pairCode = ""
+	s.mu.Unlock()
+	if wasPairing && running {
+		go s.AnnounceOnline()
+	}
+}
 
 func (s *Service) StartPairing(ttl time.Duration) (string, time.Time, error) {
 	if ttl <= 0 {
@@ -30,7 +39,11 @@ func (s *Service) StartPairing(ttl time.Duration) (string, time.Time, error) {
 	exp := s.nowFn().Add(ttl)
 	s.mu.Lock()
 	s.pairCode, s.pairExpires, s.pairFails = code, exp, 0
+	running := s.running
 	s.mu.Unlock()
+	if running {
+		go s.AnnounceOnline()
+	}
 	return code, exp, nil
 }
 

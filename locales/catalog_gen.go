@@ -4116,6 +4116,16 @@ func (msgs Messages) SettingsLanSyncImagesDesc() string {
 	return Catalog.Format(msgs.locale, "settingsLanSyncImagesDesc", nil)
 }
 
+// SettingsLanSyncDeviceName says "本机显示名"
+// in the language the app shows.
+func SettingsLanSyncDeviceName() string { return In(i18n.Locale()).SettingsLanSyncDeviceName() }
+
+// SettingsLanSyncDeviceName says "本机显示名"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncDeviceName() string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncDeviceName", nil)
+}
+
 // SettingsLanSyncListen says "本机监听端口"
 // in the language the app shows.
 func SettingsLanSyncListen() string { return In(i18n.Locale()).SettingsLanSyncListen() }
@@ -4328,6 +4338,16 @@ func SettingsLanSyncTrustedTitle() string { return In(i18n.Locale()).SettingsLan
 // in the language of msgs.
 func (msgs Messages) SettingsLanSyncTrustedTitle() string {
 	return Catalog.Format(msgs.locale, "settingsLanSyncTrustedTitle", nil)
+}
+
+// SettingsLanSyncAliasLabel says "编辑设备别名"
+// in the language the app shows.
+func SettingsLanSyncAliasLabel() string { return In(i18n.Locale()).SettingsLanSyncAliasLabel() }
+
+// SettingsLanSyncAliasLabel says "编辑设备别名"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncAliasLabel() string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncAliasLabel", nil)
 }
 
 // SettingsLanSyncTrustedEmpty says "暂无已配对设备"

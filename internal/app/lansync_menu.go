@@ -25,6 +25,9 @@ func (a *clipApp) closeLanSyncMenu() {
 }
 
 func lanPeerDisplayName(p store.LanTrustedPeer) string {
+	if alias := strings.TrimSpace(p.Alias); alias != "" {
+		return alias
+	}
 	if name := strings.TrimSpace(p.DeviceName); name != "" {
 		return name
 	}
@@ -149,7 +152,7 @@ func (a *clipApp) renderHeaderLanSyncMenuBtn(c *ui.Context, msgs locales.Message
 
 	tip := msgs.HeaderLanSync()
 	if pending != nil {
-		tip = msgs.HeaderLanSyncTooltipPending(pending.OriginName)
+		tip = msgs.HeaderLanSyncTooltipPending(a.lanOriginDisplayName(pending.OriginDeviceID, pending.OriginName))
 	} else if enabled {
 		tip = msgs.HeaderLanSyncTooltipOn()
 	}
@@ -215,8 +218,9 @@ func (a *clipApp) buildLanSyncHeaderMenu(c *ui.Context, msgs locales.Messages, t
 		sub := menu.Submenu(pendingTitle, func(sm *ui.Menu) {
 			sm.MaxWidth(subMaxW)
 
-			sm.Item(snap.OriginName).ID("lan-menu:pending-origin").Disabled(true).Content(func(mc ui.MenuItemContent) {
-				ui.Text(mc.Context, snap.OriginName).
+			origin := a.lanOriginDisplayName(snap.OriginDeviceID, snap.OriginName)
+			sm.Item(origin).ID("lan-menu:pending-origin").Disabled(true).Content(func(mc ui.MenuItemContent) {
+				ui.Text(mc.Context, origin).
 					FontSize(11).FontWeight(600).TextColor(t.TextMuted).SingleLine()
 			})
 

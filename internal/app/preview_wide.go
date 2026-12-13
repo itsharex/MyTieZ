@@ -308,7 +308,10 @@ func (a *clipApp) renderWidePreviewPane(c *ui.Context, items []store.ClipItem, p
 		// 顶部元数据栏：来源图标 + 应用名 · 类型（含图片尺寸） + 右侧时间
 		ui.Row(c.Key("wide-preview-meta")).FillWidth().MinHeight(24).AlignItems(ui.Center).Gap(6).Children(func() {
 			kindIcon, kindLabel := kindMeta(msgs, fullItem.Kind)
-			if a.settings.ShowSourceIcon {
+			originName := a.lanOriginDisplayName(fullItem.OriginDeviceID, fullItem.OriginDeviceName)
+			if originName != "" {
+				ui.Icon(c, kindIcon).FontSize(15).TextColor(t.TextMuted)
+			} else if a.settings.ShowSourceIcon {
 				if appBmp := a.getOrLoadAppIcon(fullItem.SourcePath); appBmp != nil {
 					ui.Image(c, appBmp).Size(16, 16).Fit(ui.Contain).Radius(3)
 				} else {
@@ -318,7 +321,10 @@ func (a *clipApp) renderWidePreviewPane(c *ui.Context, items []store.ClipItem, p
 				ui.Icon(c, kindIcon).FontSize(15).TextColor(t.TextMuted)
 			}
 
-			sourceName := fullItem.SourceApp
+			sourceName := originName
+			if sourceName == "" {
+				sourceName = fullItem.SourceApp
+			}
 			if sourceName == "" {
 				sourceName = "Unknown"
 			}

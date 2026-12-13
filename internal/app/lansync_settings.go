@@ -14,6 +14,16 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+func (a *clipApp) applyLanSyncDeviceNameFromInput(raw string) {
+	name := store.TrimLanDisplayName(raw)
+	a.lanSync.deviceNameBuf = name
+	if a.settings.LanSyncDeviceName != name {
+		a.settings.LanSyncDeviceName = name
+		a.persistSettings()
+		a.syncLanSyncConfig()
+	}
+}
+
 func (a *clipApp) applyLanSyncPortFromInput(raw string) {
 	port, err := strconv.Atoi(strings.TrimSpace(raw))
 	if err != nil || port <= 0 || port > 65535 {
@@ -85,7 +95,7 @@ func (a *clipApp) pairWithLanPeer(addr, code string) {
 			}
 			a.lanSync.pairCodeBuf = ""
 			a.upsertTrustedPeer(peer)
-			a.setStatus(locales.SettingsLanSyncPairOK(peer.DeviceName))
+			a.setStatus(locales.SettingsLanSyncPairOK(a.lanOriginDisplayName(peer.DeviceID, peer.DeviceName)))
 		})
 	}()
 }
@@ -98,7 +108,7 @@ func (a *clipApp) testTrustedPeer(p store.LanTrustedPeer) {
 	mgr := a.ensureLanSyncMgr()
 	go func() {
 		start := time.Now()
-		res, err := mgr.PingPeer(lansync.TrustedPeer(p))
+		res, err := mgr.PingPeer(toLanPeer(p))
 		elapsed := max(int64(1), time.Since(start).Milliseconds())
 		now := time.Now()
 		if err != nil {
@@ -113,7 +123,7 @@ func (a *clipApp) testTrustedPeer(p store.LanTrustedPeer) {
 				return
 			}
 			a.syncPeerFromManager(lansync.TrustedPeer{DeviceID: p.DeviceID, DeviceName: res.DeviceName, LastSeen: now.UnixMilli()})
-			a.setStatus(locales.SettingsLanSyncTestOK(p.Addr, res.DeviceName))
+			a.setStatus(locales.SettingsLanSyncTestOK(p.Addr, a.lanOriginDisplayName(p.DeviceID, res.DeviceName)))
 		})
 	}()
 }
@@ -137,6 +147,15 @@ func (a *clipApp) renderLanSyncSettings(c *ui.Context, msgs locales.Messages) {
 		a.clearRemoveTrustedPeerConfirm()
 		a.persistSettings()
 	})
+	if !a.lanSync.deviceNameLoaded {
+		a.lanSync.deviceNameBuf, a.lanSync.deviceNameLoaded = a.settings.LanSyncDeviceName, true
+	}
+	deviceNameFocused := a.lanSync.deviceNameHandle.Focused(c)
+	if a.lanSync.deviceNameWasFocused && !deviceNameFocused {
+		a.applyLanSyncDeviceNameFromInput(a.lanSync.deviceNameBuf)
+	}
+	a.lanSync.deviceNameWasFocused = deviceNameFocused
+
 	if !a.lanSync.portLoaded {
 		a.lanSync.portBuf, a.lanSync.portLoaded = strconv.Itoa(a.settings.LanSyncPort), true
 	}
@@ -146,6 +165,16 @@ func (a *clipApp) renderLanSyncSettings(c *ui.Context, msgs locales.Messages) {
 		a.applyLanSyncPortFromInput(a.lanSync.portBuf)
 	}
 	a.lanSync.portWasFocused = portFocused
+
+	// Commit inline peer alias edit when focus leaves the active alias input.
+	if a.lanSync.editAliasPeerID != "" && !a.lanSync.editAliasFocusPending {
+		aliasFocused := a.lanSync.editAliasHandle.Focused(c)
+		if a.lanSync.editAliasWasFocused && !aliasFocused {
+			a.commitPeerAliasEdit()
+		} else {
+			a.lanSync.editAliasWasFocused = aliasFocused
+		}
+	}
 
 	const netControlHeight float32 = 28
 	inputRadius := min(m.RadiusGroup, float32(10))
@@ -214,11 +243,11 @@ func (a *clipApp) renderLanSyncSettings(c *ui.Context, msgs locales.Messages) {
 			ui.Text(c, text).FontSize(12).TextColor(t.TextMuted).Wrap()
 		})
 	}
-	peerCard := func(key, title, sub string, actions func()) {
+	peerCard := func(key string, header, actions func(), sub string) {
 		ui.Column(c).Key(key).FillWidth().Padding(9, 11).Gap(5).Radius(cardRadius).
 			Background(t.Background.Alpha(0.65)).Border(1, t.Border.Alpha(0.5)).Children(func() {
-			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
-				ui.Text(c, title).Grow(1).Shrink(1).FontSize(13).FontWeight(600).TextColor(t.Text).SingleLine()
+			ui.Row(c).FillWidth().MinHeight(26).AlignItems(ui.Center).Gap(8).Children(func() {
+				header()
 				ui.Row(c).AlignItems(ui.Center).Gap(6).Shrink(0).Children(actions)
 			})
 			ui.Text(c, sub).FillWidth().FontSize(11.5).TextColor(t.TextMuted).SingleLine()
@@ -230,6 +259,30 @@ func (a *clipApp) renderLanSyncSettings(c *ui.Context, msgs locales.Messages) {
 
 		// 本机网络信息与端口设置
 		ui.Column(c).Key("lan-sync-net-section").FillWidth().Gap(8).Children(func() {
+			ui.Row(c).Key("lan-sync-device-name-row").FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
+				ui.Text(c, msgs.SettingsLanSyncDeviceName()).FontSize(13).FontWeight(500).TextColor(t.Text).Grow(1)
+				nameBorder := t.Border.Alpha(0.8)
+				if deviceNameFocused {
+					nameBorder = t.Accent
+				}
+				nameBox := ui.TextInputBase(c.Key("lan-sync-device-name-input"), &a.lanSync.deviceNameBuf).
+					Bind(&a.lanSync.deviceNameHandle).
+					Height(netControlHeight).Width(156).Padding(0, 11).Radius(inputRadius).
+					FontSize(12.5).TextColor(t.Text).
+					Background(t.Background).Border(1, nameBorder).Transition(mo.Color).
+					Placeholder(defaultLanDeviceName()).
+					Label(msgs.SettingsLanSyncDeviceName()).
+					ObserveInput(func(ev ui.InputEvent) {
+						if ev.Kind == ui.InputPointerDown {
+							a.clearRemoveTrustedPeerConfirm()
+							a.activatePanelForInput()
+						}
+					})
+				if nameBox.Submitted() {
+					a.applyLanSyncDeviceNameFromInput(a.lanSync.deviceNameBuf)
+				}
+			})
+
 			if a.lanSync.localIPsAt.IsZero() || time.Since(a.lanSync.localIPsAt) > 15*time.Second {
 				a.lanSync.localIPs, a.lanSync.localIPsAt = lansync.LocalIPv4Addrs(), time.Now()
 			}
@@ -445,7 +498,57 @@ func (a *clipApp) renderLanSyncSettings(c *ui.Context, msgs locales.Messages) {
 					removeLabel = msgs.SettingsLanSyncConfirmRemoveBtn()
 					removeTone = lanToneDangerSolid
 				}
-				peerCard("trusted-"+p.DeviceID, lanPeerDisplayName(p), lanPeerTooltip(p, msgs), func() {
+				editingAlias := a.lanSync.editAliasPeerID == p.DeviceID
+				peerCard("trusted-"+p.DeviceID, func() {
+					if editingAlias {
+						placeholder := strings.TrimSpace(p.DeviceName)
+						if placeholder == "" {
+							placeholder = p.DeviceID
+						}
+						aliasBorder := t.Border.Alpha(0.8)
+						if a.lanSync.editAliasHandle.Focused(c) || a.lanSync.editAliasFocusPending {
+							aliasBorder = t.Accent
+						}
+						aliasIn := ui.TextInputBase(c.Key("lan-sync-alias-input-"+p.DeviceID), &a.lanSync.editAliasBuf).
+							Bind(&a.lanSync.editAliasHandle).
+							Grow(1).Shrink(1).MinWidth(0).Height(26).Padding(0, 8).Radius(m.ControlRadius(26)).
+							FontSize(12.5).TextColor(t.Text).
+							Background(t.Background).Border(1, aliasBorder).Transition(mo.Color).
+							Placeholder(placeholder).Label(msgs.SettingsLanSyncAliasLabel()).
+							ObserveInput(func(ev ui.InputEvent) {
+								if ev.Kind == ui.InputPointerDown {
+									a.clearRemoveTrustedPeerConfirm()
+									a.activatePanelForInput()
+								}
+							})
+						if a.lanSync.editAliasFocusPending {
+							a.lanSync.editAliasFocusPending = false
+							a.lanSync.editAliasHandle.Focus(c)
+						}
+						if aliasIn.Submitted() {
+							a.commitPeerAliasEdit()
+						}
+						return
+					}
+					title := lanPeerDisplayName(p)
+					nameBtn := ui.ButtonBase(c.Key("lan-sync-alias-btn-"+p.DeviceID)).
+						Grow(1).Shrink(1).MinWidth(0).Height(26).Padding(0, 4, 0, 0).
+						Radius(m.RadiusMicro).Label(msgs.SettingsLanSyncAliasLabel() + " " + title)
+					iconCol := t.TextMuted.Alpha(0.45)
+					bg := ui.Transparent
+					if nameBtn.Hovered() {
+						iconCol = t.TextMuted
+						bg = t.SurfaceHover
+					}
+					nameBtn.Background(bg).Transition(mo.Color).OnClick(func() {
+						a.beginPeerAliasEdit(p)
+					}).Children(func() {
+						ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(5).MinWidth(0).Children(func() {
+							ui.Text(c, title).Shrink(1).MinWidth(0).FontSize(13).FontWeight(600).TextColor(t.Text).SingleLine()
+							ui.Icon(c, iconEdit).FontSize(11.5).TextColor(iconCol).Shrink(0)
+						})
+					})
+				}, func() {
 					actionBtn(msgs.SettingsLanSyncTestBtn(), 26, 10, lanToneDefault, func() {
 						a.clearRemoveTrustedPeerConfirm()
 						a.testTrustedPeer(p)
@@ -456,7 +559,7 @@ func (a *clipApp) renderLanSyncSettings(c *ui.Context, msgs locales.Messages) {
 					if confirming {
 						btn.Bind(&a.lanSync.confirmRemoveHandle)
 					}
-				})
+				}, lanPeerTooltip(p, msgs))
 			}
 		})
 	})

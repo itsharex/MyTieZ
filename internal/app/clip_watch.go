@@ -454,6 +454,13 @@ func (a *clipApp) resetSettings() {
 	a.syncQuickPasteHotkeys()
 	a.clearPasteQueue()
 	a.exitMultiSelect()
+	a.lanSync.portLoaded = false
+	a.lanSync.deviceNameLoaded = false
+	a.cancelPeerAliasEdit()
+	a.clearRemoveTrustedPeerConfirm()
+	if a.lanSync.mgr != nil {
+		a.syncLanSyncConfig()
+	}
 	if a.loaded.sortMode != a.settings.SortMode {
 		a.reload()
 	}

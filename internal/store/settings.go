@@ -16,6 +16,7 @@ import (
 type LanTrustedPeer struct {
 	DeviceID   string `json:"device_id"`
 	DeviceName string `json:"device_name"`
+	Alias      string `json:"alias,omitempty"`
 	Addr       string `json:"addr"`
 	KeyBase64  string `json:"key_base64"`
 	LastSeen   int64  `json:"last_seen,omitempty"`
@@ -83,6 +84,7 @@ type Settings struct {
 	LastUpdateCheck          int64    `json:"last_update_check"`
 	LanSyncEnabled      bool             `json:"lan_sync_enabled"`
 	LanSyncDeviceID     string           `json:"lan_sync_device_id"`
+	LanSyncDeviceName   string           `json:"lan_sync_device_name,omitempty"`
 	LanSyncPort         int              `json:"lan_sync_port"`
 	LanSyncImages       bool             `json:"lan_sync_images"`
 	LanSyncWriteClip    bool             `json:"lan_sync_write_clip"`
@@ -240,6 +242,7 @@ func (s *Store) LoadSettings() (Settings, error) {
 		cfg.LanSyncDeviceID = newLanDeviceID()
 		deviceIDGenerated = true
 	}
+	cfg.LanSyncDeviceName = TrimLanDisplayName(cfg.LanSyncDeviceName)
 	if cfg.LanSyncPort <= 0 || cfg.LanSyncPort > 65535 {
 		cfg.LanSyncPort = 19847
 	}
@@ -248,6 +251,19 @@ func (s *Store) LoadSettings() (Settings, error) {
 		_ = s.SaveSettings(cfg)
 	}
 	return cfg, nil
+}
+
+// TrimLanDisplayName trims whitespace and caps a user-provided LAN device name or alias.
+func TrimLanDisplayName(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return ""
+	}
+	runes := []rune(s)
+	if len(runes) > 64 {
+		return strings.TrimSpace(string(runes[:64]))
+	}
+	return s
 }
 
 func normalizeLanTrustedPeers(in []LanTrustedPeer) []LanTrustedPeer {
@@ -259,6 +275,7 @@ func normalizeLanTrustedPeers(in []LanTrustedPeer) []LanTrustedPeer {
 	for _, p := range in {
 		p.DeviceID = strings.TrimSpace(p.DeviceID)
 		p.DeviceName = strings.TrimSpace(p.DeviceName)
+		p.Alias = TrimLanDisplayName(p.Alias)
 		p.Addr = strings.TrimSpace(p.Addr)
 		p.KeyBase64 = strings.TrimSpace(p.KeyBase64)
 		if p.DeviceID == "" || p.KeyBase64 == "" {

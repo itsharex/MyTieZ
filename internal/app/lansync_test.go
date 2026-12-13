@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"net"
+	"strings"
 	"testing"
 	"time"
 
@@ -846,5 +847,168 @@ func TestLanSyncSettingsUXImprovements(t *testing.T) {
 	tt.Frame()
 	if len(a.settings.LanSyncTrustedPeers) != 0 || a.lanSync.confirmRemovePeerID != "" {
 		t.Fatalf("expected peer removed after second click, peers=%d armed=%q", len(a.settings.LanSyncTrustedPeers), a.lanSync.confirmRemovePeerID)
+	}
+}
+
+func TestLanSyncDeviceNameAndPeerAlias(t *testing.T) {
+	stA, err := store.OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stA.Close()
+
+	stB, err := store.OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stB.Close()
+
+	a := newClipApp(stA, nil)
+	b := newClipApp(stB, nil)
+	startTestLanSync(t, a, "alias-a", "RawHost-A")
+	startTestLanSync(t, b, "alias-b", "DESKTOP-RAW99")
+	a.settings.LanSyncPort = a.lanSync.mgr.ListenPort()
+	b.settings.LanSyncPort = b.lanSync.mgr.ListenPort()
+
+	// Pair A <-> B so B can ping A to verify live DeviceName updates.
+	code, _, err := b.lanSync.mgr.StartPairing(time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	peerB, err := a.lanSync.mgr.PairWithPeer(fmt.Sprintf("127.0.0.1:%d", b.lanSync.mgr.ListenPort()), code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.upsertTrustedPeer(peerB)
+	for _, p := range b.lanSync.mgr.TrustedPeers() {
+		b.upsertTrustedPeer(p)
+	}
+	if len(b.settings.LanSyncTrustedPeers) != 1 {
+		t.Fatalf("expected B to have A paired, got %d", len(b.settings.LanSyncTrustedPeers))
+	}
+
+	// Save a historical clipboard item from B before any alias is configured.
+	if _, err := stA.SaveText("from-desktop", store.SaveOptions{
+		Deduplicate:      true,
+		MaxHistory:       50,
+		OriginDeviceID:   peerB.DeviceID,
+		OriginDeviceName: peerB.DeviceName,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	a.reload()
+
+	a.settingsPage.open = true
+	a.expanded.lanSync = true
+	tt := ui.NewTester(a.view, panelWidth, 1400)
+	tt.Frame()
+	msgs := locales.In("zh-Hans")
+
+	// 1. Local display name input matches port input height and applies on blur.
+	nameInfo, ok := tt.AccessByRole(ui.RoleTextField, msgs.SettingsLanSyncDeviceName())
+	if !ok {
+		t.Fatalf("expected local device name input")
+	}
+	portInfo, ok := tt.AccessByRole(ui.RoleTextField, msgs.SettingsLanSyncListen())
+	if !ok {
+		t.Fatalf("expected port input")
+	}
+	if nameInfo.Bounds.H != portInfo.Bounds.H {
+		t.Fatalf("expected device name height %.1f == port height %.1f", nameInfo.Bounds.H, portInfo.Bounds.H)
+	}
+	tt.ClickAt(nameInfo.Bounds.X+nameInfo.Bounds.W/2, nameInfo.Bounds.Y+nameInfo.Bounds.H/2)
+	tt.Frame()
+	a.lanSync.deviceNameBuf = "  工作室 Win  "
+	tt.Frame()
+	// Click blank title area to blur and auto-apply.
+	tt.ClickAt(180, 24)
+	tt.Frame()
+	if a.settings.LanSyncDeviceName != "工作室 Win" {
+		t.Fatalf("expected LanSyncDeviceName applied on blur, got %q", a.settings.LanSyncDeviceName)
+	}
+	// Verify peer B sees the updated DeviceName over live /sync/ping.
+	pingRes, err := b.lanSync.mgr.PingPeer(toLanPeer(b.settings.LanSyncTrustedPeers[0]))
+	if err != nil {
+		t.Fatalf("ping A after rename: %v", err)
+	}
+	if pingRes.DeviceName != "工作室 Win" {
+		t.Fatalf("expected live ping DeviceName=%q, got %q", "工作室 Win", pingRes.DeviceName)
+	}
+
+	// 2. Paired peer inline alias edit: Escape cancels without closing settings, blur commits.
+	aliasBtnLabel := msgs.SettingsLanSyncAliasLabel() + " " + peerB.DeviceName
+	aliasBtn, ok := tt.AccessByRole(ui.RoleButton, aliasBtnLabel)
+	if !ok {
+		t.Fatalf("expected peer alias button %q", aliasBtnLabel)
+	}
+	tt.ClickAt(aliasBtn.Bounds.X+aliasBtn.Bounds.W/2, aliasBtn.Bounds.Y+aliasBtn.Bounds.H/2)
+	tt.Frame()
+	if a.lanSync.editAliasPeerID != peerB.DeviceID {
+		t.Fatalf("expected inline alias edit started for %q, got %q", peerB.DeviceID, a.lanSync.editAliasPeerID)
+	}
+	aliasInput, ok := tt.AccessByRole(ui.RoleTextField, msgs.SettingsLanSyncAliasLabel())
+	if !ok {
+		t.Fatalf("expected inline alias text field")
+	}
+	if aliasInput.Bounds.H != aliasBtn.Bounds.H {
+		t.Fatalf("expected inline alias input height %.1f == button height %.1f", aliasInput.Bounds.H, aliasBtn.Bounds.H)
+	}
+	a.lanSync.editAliasBuf = "临时取消"
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	if !a.settingsPage.open || a.lanSync.editAliasPeerID != "" || a.settings.LanSyncTrustedPeers[0].Alias != "" {
+		t.Fatalf("expected Escape to cancel alias edit and stay in settings, open=%v editing=%q alias=%q",
+			a.settingsPage.open, a.lanSync.editAliasPeerID, a.settings.LanSyncTrustedPeers[0].Alias)
+	}
+
+	// Open again, set alias, and commit on blur.
+	aliasBtn, _ = tt.AccessByRole(ui.RoleButton, aliasBtnLabel)
+	tt.ClickAt(aliasBtn.Bounds.X+aliasBtn.Bounds.W/2, aliasBtn.Bounds.Y+aliasBtn.Bounds.H/2)
+	tt.Frame()
+	a.lanSync.editAliasBuf = "  书房 Mac  "
+	tt.Frame()
+	tt.ClickAt(180, 24)
+	tt.Frame()
+	if got := a.settings.LanSyncTrustedPeers[0].Alias; got != "书房 Mac" {
+		t.Fatalf("expected peer alias committed on blur, got %q", got)
+	}
+
+	// 3. Persistence round-trip (no DB schema migration needed) & remote sync preserves alias.
+	reloaded, err := stA.LoadSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reloaded.LanSyncDeviceName != "工作室 Win" || len(reloaded.LanSyncTrustedPeers) != 1 || reloaded.LanSyncTrustedPeers[0].Alias != "书房 Mac" {
+		t.Fatalf("expected persisted device name and peer alias, got %+v", reloaded)
+	}
+	a.syncPeerFromManager(lansync.TrustedPeer{DeviceID: peerB.DeviceID, DeviceName: "DESKTOP-NEWNAME", LastSeen: time.Now().UnixMilli()})
+	a.upsertTrustedPeer(lansync.TrustedPeer{
+		DeviceID:   peerB.DeviceID,
+		DeviceName: "DESKTOP-NEWNAME",
+		Addr:       peerB.Addr,
+		KeyBase64:  peerB.KeyBase64,
+	})
+	if p := a.settings.LanSyncTrustedPeers[0]; p.Alias != "书房 Mac" || p.DeviceName != "DESKTOP-NEWNAME" {
+		t.Fatalf("expected alias preserved while DeviceName refreshed, got %+v", p)
+	}
+	if sub := lanPeerTooltip(a.settings.LanSyncTrustedPeers[0], msgs); strings.Contains(sub, "DESKTOP-NEWNAME") {
+		t.Fatalf("expected card subtitle not to include original device name, got %q", sub)
+	}
+
+	// 4. Header sync menu and historical clipboard item dynamically display the alias.
+	a.closeSettings()
+	a.lanSync.menuOpen = true
+	tt.Frame()
+	if _, ok := tt.AccessByRole(ui.RoleMenuItem, "书房 Mac"); !ok {
+		t.Fatalf("expected header sync menu to display peer alias %q", "书房 Mac")
+	}
+	if got := a.lanOriginDisplayName(peerB.DeviceID, "DESKTOP-RAW99"); got != "书房 Mac" {
+		t.Fatalf("expected historical origin display name to resolve to alias, got %q", got)
+	}
+
+	// 5. Clearing alias restores original DeviceName.
+	a.setTrustedPeerAlias(peerB.DeviceID, "   ")
+	if got := lanPeerDisplayName(a.settings.LanSyncTrustedPeers[0]); got != "DESKTOP-NEWNAME" {
+		t.Fatalf("expected clearing alias to fall back to DeviceName, got %q", got)
 	}
 }

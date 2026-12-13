@@ -145,7 +145,9 @@ func (a *clipApp) view(c *ui.Context) {
 				if c.Shortcut(ui.Ctrl, ui.KeyF) {
 					a.openSettingsSearch()
 				} else if c.Shortcut(0, ui.KeyEscape) {
-					if a.settingsSearch.query != "" {
+					if a.lanSync.editAliasPeerID != "" {
+						a.cancelPeerAliasEdit()
+					} else if a.settingsSearch.query != "" {
 						a.clearSettingsSearch()
 					} else if a.settingsSearch.open {
 						a.closeSettingsSearch()
@@ -184,7 +186,8 @@ func (a *clipApp) view(c *ui.Context) {
 		a.resetSettings()
 	}
 	if snap := a.lanSync.pendingSnap; snap != nil {
-		switch ui.AlertDialogWith(c, &a.confirm.lanOverwrite, msgs.LanSnapConfirmOverwriteTitle(), msgs.LanSnapConfirmOverwriteMsg(snap.OriginName, snap.ItemCount),
+		originName := a.lanOriginDisplayName(snap.OriginDeviceID, snap.OriginName)
+		switch ui.AlertDialogWith(c, &a.confirm.lanOverwrite, msgs.LanSnapConfirmOverwriteTitle(), msgs.LanSnapConfirmOverwriteMsg(originName, snap.ItemCount),
 			ui.AlertButton{Label: msgs.DialogCancel()},
 			ui.AlertButton{Label: msgs.LanSnapOverwrite(), Destructive: true},
 		) {
@@ -812,9 +815,9 @@ func (a *clipApp) renderCard(row ui.ListRow, item *store.ClipItem, items []store
 					a.renderCardOrderBadge(c, t, queuePos, queuePos == 1)
 				}
 				kindIcon, _ := kindMeta(msgs, item.Kind)
-				if item.OriginDeviceName != "" {
+				if originName := a.lanOriginDisplayName(item.OriginDeviceID, item.OriginDeviceName); originName != "" {
 					ui.Icon(c, kindIcon).FontSize(13).TextColor(t.TextMuted)
-					ui.Text(c, item.OriginDeviceName).FontSize(11.5).FontWeight(700).TextColor(t.TextMuted).SingleLine()
+					ui.Text(c, originName).FontSize(11.5).FontWeight(700).TextColor(t.TextMuted).SingleLine()
 				} else {
 					if a.settings.ShowSourceIcon {
 						if appBmp := a.getOrLoadAppIcon(item.SourcePath); appBmp != nil {

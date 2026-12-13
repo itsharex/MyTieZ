@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"log"
+	"os"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -123,22 +125,71 @@ type lanSyncState struct {
 	sendingSnap         bool
 	applyingSnap        bool
 	pendingSnap         *lansync.PendingSnapshot
-	portBuf             string
-	portLoaded          bool
-	portHandle          ui.Handle
-	portWasFocused      bool
-	pairAddrBuf         string
-	pairCodeBuf         string
-	pairAddrHandle      ui.Handle
-	pairCodeHandle      ui.Handle
-	pairingBusy         bool
-	testingPeerID       string
-	confirmRemovePeerID string
-	confirmRemoveHandle ui.Handle
-	confirmRemoveTimer  *time.Timer
-	lastAutoScan        time.Time
-	localIPs            []string
-	localIPsAt          time.Time
+	portBuf               string
+	portLoaded            bool
+	portHandle            ui.Handle
+	portWasFocused        bool
+	deviceNameBuf         string
+	deviceNameLoaded      bool
+	deviceNameHandle      ui.Handle
+	deviceNameWasFocused  bool
+	pairAddrBuf           string
+	pairCodeBuf           string
+	pairAddrHandle        ui.Handle
+	pairCodeHandle        ui.Handle
+	pairingBusy           bool
+	testingPeerID         string
+	editAliasPeerID       string
+	editAliasBuf          string
+	editAliasHandle       ui.Handle
+	editAliasFocusPending bool
+	editAliasWasFocused   bool
+	confirmRemovePeerID   string
+	confirmRemoveHandle   ui.Handle
+	confirmRemoveTimer    *time.Timer
+	lastAutoScan          time.Time
+	localIPs              []string
+	localIPsAt            time.Time
+}
+
+func toLanPeer(p store.LanTrustedPeer) lansync.TrustedPeer {
+	return lansync.TrustedPeer{
+		DeviceID:   p.DeviceID,
+		DeviceName: p.DeviceName,
+		Addr:       p.Addr,
+		KeyBase64:  p.KeyBase64,
+		LastSeen:   p.LastSeen,
+		LastSeq:    p.LastSeq,
+	}
+}
+
+func fromLanPeer(p lansync.TrustedPeer) store.LanTrustedPeer {
+	return store.LanTrustedPeer{
+		DeviceID:   p.DeviceID,
+		DeviceName: p.DeviceName,
+		Addr:       p.Addr,
+		KeyBase64:  p.KeyBase64,
+		LastSeen:   p.LastSeen,
+		LastSeq:    p.LastSeq,
+	}
+}
+
+func defaultLanDeviceName() string {
+	if host, err := os.Hostname(); err == nil && strings.TrimSpace(host) != "" {
+		return strings.TrimSpace(host)
+	}
+	return "MyTieZ"
+}
+
+func (a *clipApp) lanOriginDisplayName(deviceID, fallbackName string) string {
+	if id := strings.TrimSpace(deviceID); id != "" {
+		if idx := slices.IndexFunc(a.settings.LanSyncTrustedPeers, func(p store.LanTrustedPeer) bool {
+			return p.DeviceID == id
+		}); idx >= 0 {
+			return lanPeerDisplayName(a.settings.LanSyncTrustedPeers[idx])
+		}
+	}
+	return strings.TrimSpace(fallbackName)
 }
 
 func (a *clipApp) runOnUI(fn func()) {
@@ -172,9 +223,14 @@ func (a *clipApp) lanSyncConfig() lansync.Config {
 	}
 	peers := make([]lansync.TrustedPeer, len(a.settings.LanSyncTrustedPeers))
 	for i, p := range a.settings.LanSyncTrustedPeers {
-		peers[i] = lansync.TrustedPeer(p)
+		peers[i] = toLanPeer(p)
 	}
-	return lansync.Config{Port: port, DeviceID: a.settings.LanSyncDeviceID, TrustedPeers: peers}
+	return lansync.Config{
+		Port:         port,
+		DeviceID:     a.settings.LanSyncDeviceID,
+		DeviceName:   store.TrimLanDisplayName(a.settings.LanSyncDeviceName),
+		TrustedPeers: peers,
+	}
 }
 
 func (a *clipApp) lanSyncCallbacks() lansync.ManagerCallbacks {
@@ -219,7 +275,7 @@ func (a *clipApp) lanSyncCallbacks() lansync.ManagerCallbacks {
 		OnPaired: func(peer lansync.TrustedPeer) {
 			a.runOnUI(func() {
 				a.upsertTrustedPeer(peer)
-				a.setStatus(locales.SettingsLanSyncPairOK(peer.DeviceName))
+				a.setStatus(locales.SettingsLanSyncPairOK(a.lanOriginDisplayName(peer.DeviceID, peer.DeviceName)))
 			})
 		},
 		OnPeerUpdated: func(peer lansync.TrustedPeer) {
@@ -237,7 +293,7 @@ func (a *clipApp) lanSyncCallbacks() lansync.ManagerCallbacks {
 				lansync.DismissSnapshot(a.lanSync.pendingSnap)
 				s := snap
 				a.lanSync.pendingSnap = &s
-				a.setStatus(locales.LanSnapReceivedToast(snap.OriginName, snap.ItemCount))
+				a.setStatus(locales.LanSnapReceivedToast(a.lanOriginDisplayName(snap.OriginDeviceID, snap.OriginName), snap.ItemCount))
 				if a.panel != nil && a.panel.IsVisible() {
 					a.panel.Invalidate()
 				}
@@ -340,10 +396,12 @@ func (a *clipApp) armOrRemoveTrustedPeer(deviceID string) {
 }
 
 func (a *clipApp) upsertTrustedPeer(peer lansync.TrustedPeer) {
-	sp := store.LanTrustedPeer(peer)
+	sp := fromLanPeer(peer)
 	if idx := slices.IndexFunc(a.settings.LanSyncTrustedPeers, func(p store.LanTrustedPeer) bool { return p.DeviceID == sp.DeviceID }); idx >= 0 {
+		prev := a.settings.LanSyncTrustedPeers[idx]
+		sp.Alias = prev.Alias
 		if sp.LastSeq == 0 {
-			sp.LastSeq = a.settings.LanSyncTrustedPeers[idx].LastSeq
+			sp.LastSeq = prev.LastSeq
 		}
 		a.settings.LanSyncTrustedPeers[idx] = sp
 	} else {
@@ -355,9 +413,54 @@ func (a *clipApp) upsertTrustedPeer(peer lansync.TrustedPeer) {
 	a.persistSettings()
 }
 
+func (a *clipApp) setTrustedPeerAlias(deviceID, rawAlias string) {
+	idx := slices.IndexFunc(a.settings.LanSyncTrustedPeers, func(p store.LanTrustedPeer) bool { return p.DeviceID == deviceID })
+	if idx < 0 {
+		return
+	}
+	alias := store.TrimLanDisplayName(rawAlias)
+	if a.settings.LanSyncTrustedPeers[idx].Alias == alias {
+		return
+	}
+	a.settings.LanSyncTrustedPeers[idx].Alias = alias
+	a.persistSettings()
+}
+
+func (a *clipApp) beginPeerAliasEdit(p store.LanTrustedPeer) {
+	if a.lanSync.editAliasPeerID != "" && a.lanSync.editAliasPeerID != p.DeviceID {
+		a.commitPeerAliasEdit()
+	}
+	a.clearRemoveTrustedPeerConfirm()
+	a.lanSync.editAliasPeerID = p.DeviceID
+	a.lanSync.editAliasBuf = p.Alias
+	a.lanSync.editAliasFocusPending = true
+	a.lanSync.editAliasWasFocused = false
+	a.activatePanelForInput()
+}
+
+func (a *clipApp) commitPeerAliasEdit() {
+	id := a.lanSync.editAliasPeerID
+	if id == "" {
+		return
+	}
+	raw := a.lanSync.editAliasBuf
+	a.cancelPeerAliasEdit()
+	a.setTrustedPeerAlias(id, raw)
+}
+
+func (a *clipApp) cancelPeerAliasEdit() {
+	a.lanSync.editAliasPeerID = ""
+	a.lanSync.editAliasBuf = ""
+	a.lanSync.editAliasFocusPending = false
+	a.lanSync.editAliasWasFocused = false
+}
+
 func (a *clipApp) removeTrustedPeer(deviceID string) {
 	if a.lanSync.confirmRemovePeerID == deviceID {
 		a.clearRemoveTrustedPeerConfirm()
+	}
+	if a.lanSync.editAliasPeerID == deviceID {
+		a.cancelPeerAliasEdit()
 	}
 	a.settings.LanSyncTrustedPeers = slices.DeleteFunc(a.settings.LanSyncTrustedPeers, func(p store.LanTrustedPeer) bool { return p.DeviceID == deviceID })
 	a.lanSync.probes.delete(deviceID)
@@ -488,7 +591,7 @@ func (a *clipApp) probeLanSyncPeers(force bool) {
 				}
 			}()
 			start := time.Now()
-			res, err := mgr.PingPeerContext(ctx, lansync.TrustedPeer(tp))
+			res, err := mgr.PingPeerContext(ctx, toLanPeer(tp))
 			elapsed := max(int64(1), time.Since(start).Milliseconds())
 			if errors.Is(ctx.Err(), context.Canceled) {
 				return
@@ -541,7 +644,7 @@ func (a *clipApp) sendAllHistoryToPeers(targets []store.LanTrustedPeer) {
 	}
 	peers := make([]lansync.TrustedPeer, len(targets))
 	for i, p := range targets {
-		peers[i] = lansync.TrustedPeer(p)
+		peers[i] = toLanPeer(p)
 	}
 	targetName := locales.LanMenuSendToAll()
 	if len(targets) == 1 {

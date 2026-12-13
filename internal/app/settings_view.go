@@ -192,6 +192,11 @@ func (a *clipApp) closeSettings() {
 	a.confirm.clearAll = false
 	a.confirm.resetSettings = false
 	a.clearRemoveTrustedPeerConfirm()
+	a.commitPeerAliasEdit()
+	if a.lanSync.deviceNameLoaded {
+		a.applyLanSyncDeviceNameFromInput(a.lanSync.deviceNameBuf)
+		a.lanSync.deviceNameWasFocused = false
+	}
 	if a.lanSync.portLoaded {
 		a.applyLanSyncPortFromInput(a.lanSync.portBuf)
 		a.lanSync.portWasFocused = false

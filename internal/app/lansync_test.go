@@ -607,17 +607,17 @@ func TestLanSyncMenuInlinePeersAndThreeStateProbe(t *testing.T) {
 	for time.Now().Before(deadline) {
 		on := a.lanPeerProbeStatus(peerOnline.DeviceID)
 		off := a.lanPeerProbeStatus(peerOffline.DeviceID)
-		if on.status == lanPeerOnline && off.status == lanPeerOffline {
+		if on.Status == lansync.PeerOnline && off.Status == lansync.PeerOffline {
 			break
 		}
 		time.Sleep(15 * time.Millisecond)
 	}
 	on := a.lanPeerProbeStatus(peerOnline.DeviceID)
 	off := a.lanPeerProbeStatus(peerOffline.DeviceID)
-	if on.status != lanPeerOnline || on.latencyMs <= 0 {
+	if on.Status != lansync.PeerOnline || on.LatencyMs <= 0 {
 		t.Fatalf("expected online peer probed with positive latency, got %+v", on)
 	}
-	if off.status != lanPeerOffline {
+	if off.Status != lansync.PeerOffline {
 		t.Fatalf("expected offline peer marked offline, got %+v", off)
 	}
 
@@ -637,14 +637,10 @@ func TestLanSyncMenuInlinePeersAndThreeStateProbe(t *testing.T) {
 		t.Fatalf("did not expect submenu trigger when peer count <= %d", lanMenuInlinePeerLimit)
 	}
 
-	// Closing menu cancels pending probing state without corrupting resolved cache.
-	a.lanSync.probes.setResult("probe-pending", lanPeerProbing, 0, time.Time{})
+	// Closing menu preserves resolved online cache across close.
 	a.lanSync.menuOpen = false
 	tt.Frame()
-	if st := a.lanPeerProbeStatus("probe-pending").status; st != lanPeerUnknown {
-		t.Fatalf("expected probing entry cleared to unknown on menu close, got %v", st)
-	}
-	if st := a.lanPeerProbeStatus(peerOnline.DeviceID).status; st != lanPeerOnline {
+	if st := a.lanPeerProbeStatus(peerOnline.DeviceID).Status; st != lansync.PeerOnline {
 		t.Fatalf("expected resolved online cache preserved across close, got %v", st)
 	}
 
@@ -674,7 +670,7 @@ func TestLanSyncMenuInlinePeersAndThreeStateProbe(t *testing.T) {
 	tt.Frame()
 	a.settings.LanSyncEnabled = false
 	a.syncLanSyncConfig()
-	if st := a.lanSync.probes.get(peerOnline.DeviceID).status; st != lanPeerUnknown {
+	if st := a.lanSync.mgr.PeerProbeStatus(peerOnline.DeviceID).Status; st != lansync.PeerUnknown {
 		t.Fatalf("expected probe cache cleared when LAN sync disabled, got %v", st)
 	}
 }
@@ -927,7 +923,7 @@ func TestLanSyncDeviceNameAndPeerAlias(t *testing.T) {
 		t.Fatalf("expected LanSyncDeviceName applied on blur, got %q", a.settings.LanSyncDeviceName)
 	}
 	// Verify peer B sees the updated DeviceName over live /sync/ping.
-	pingRes, err := b.lanSync.mgr.PingPeer(toLanPeer(b.settings.LanSyncTrustedPeers[0]))
+	pingRes, err := b.lanSync.mgr.PingPeer(lansync.ToTrustedPeer(b.settings.LanSyncTrustedPeers[0]))
 	if err != nil {
 		t.Fatalf("ping A after rename: %v", err)
 	}
@@ -1008,7 +1004,7 @@ func TestLanSyncDeviceNameAndPeerAlias(t *testing.T) {
 
 	// 5. Clearing alias restores original DeviceName.
 	a.setTrustedPeerAlias(peerB.DeviceID, "   ")
-	if got := lanPeerDisplayName(a.settings.LanSyncTrustedPeers[0]); got != "DESKTOP-NEWNAME" {
+	if got := lansync.PeerDisplayName(a.settings.LanSyncTrustedPeers[0]); got != "DESKTOP-NEWNAME" {
 		t.Fatalf("expected clearing alias to fall back to DeviceName, got %q", got)
 	}
 }

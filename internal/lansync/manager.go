@@ -54,13 +54,15 @@ type ManagerCallbacks struct {
 	OnPeerUpdated   func(peer TrustedPeer)
 	OnDiscovered    func(dp DiscoveredPeer)
 	OnSnapshotReady func(snap PendingSnapshot)
+	OnProbeUpdated  func()
 }
 
 // Manager bridges the encrypted LAN transport (Service) with persistent clipboard storage (store.Store).
 type Manager struct {
-	svc *Service
-	st  *store.Store
-	cb  ManagerCallbacks
+	svc    *Service
+	st     *store.Store
+	cb     ManagerCallbacks
+	probes peerProbeState
 
 	mu           sync.Mutex
 	opts         RuntimeOptions
@@ -90,6 +92,7 @@ func (m *Manager) bindServiceConfig(cfg Config) Config {
 		}
 	}
 	cfg.OnPeerSeen = func(deviceID, addr string, lastSeen int64) {
+		m.MarkPeerSeenOnline(deviceID, lastSeen)
 		if updated, changed := m.svc.UpdatePeerProgress(deviceID, addr, lastSeen, 0); changed && m.cb.OnPeerUpdated != nil {
 			m.cb.OnPeerUpdated(updated)
 		}
@@ -124,19 +127,37 @@ func (m *Manager) UpdateConfig(cfg Config) error {
 	return m.svc.UpdateConfig(m.bindServiceConfig(cfg))
 }
 
-func (m *Manager) Start() error                                      { return m.svc.Start() }
-func (m *Manager) Stop()                                             { m.svc.Stop() }
-func (m *Manager) Running() bool                                     { return m.svc.Running() }
-func (m *Manager) ListenPort() int                                   { return m.svc.ListenPort() }
-func (m *Manager) UpsertTrustedPeer(p TrustedPeer)                   { m.svc.UpsertTrustedPeer(p) }
-func (m *Manager) RemoveTrustedPeer(id string)                       { m.svc.RemoveTrustedPeer(id) }
+func (m *Manager) Start() error { return m.svc.Start() }
+func (m *Manager) Stop() {
+	m.probes.reset()
+	m.svc.Stop()
+}
+func (m *Manager) Running() bool                     { return m.svc.Running() }
+func (m *Manager) ListenPort() int                   { return m.svc.ListenPort() }
+func (m *Manager) UpsertTrustedPeer(p TrustedPeer)   { m.svc.UpsertTrustedPeer(p) }
+func (m *Manager) RemoveTrustedPeer(id string) {
+	m.probes.delete(id)
+	m.svc.RemoveTrustedPeer(id)
+}
 func (m *Manager) TrustedPeers() []TrustedPeer                       { return m.svc.TrustedPeers() }
 func (m *Manager) DiscoveredPeers() []DiscoveredPeer                 { return m.svc.DiscoveredPeers() }
 func (m *Manager) StartPairing(ttl time.Duration) (string, time.Time, error) { return m.svc.StartPairing(ttl) }
 func (m *Manager) StopPairing()                                      { m.svc.StopPairing() }
 func (m *Manager) PairingStatus() (string, time.Time, bool)          { return m.svc.PairingStatus() }
 func (m *Manager) PairWithPeer(addr, code string) (TrustedPeer, error) { return m.svc.PairWithPeer(addr, code) }
-func (m *Manager) PingPeer(peer TrustedPeer) (PingResponse, error) { return m.svc.PingPeer(peer) }
+func (m *Manager) PingPeer(peer TrustedPeer) (PingResponse, error) {
+	start := time.Now()
+	res, err := m.svc.PingPeer(peer)
+	elapsed := max(int64(1), time.Since(start).Milliseconds())
+	now := time.Now()
+	if err != nil {
+		m.probes.setResult(peer.DeviceID, PeerOffline, 0, now)
+	} else {
+		m.probes.setResult(peer.DeviceID, PeerOnline, elapsed, now)
+	}
+	m.notifyProbeUpdated()
+	return res, err
+}
 func (m *Manager) PingPeerContext(ctx context.Context, peer TrustedPeer) (PingResponse, error) {
 	return m.svc.PingPeerContext(ctx, peer)
 }

@@ -1,9 +1,9 @@
 package app
 
 import (
-	"strings"
 	"time"
 
+	"mytiez/internal/lansync"
 	"mytiez/internal/store"
 	"mytiez/locales"
 
@@ -24,16 +24,6 @@ func (a *clipApp) closeLanSyncMenu() {
 	a.cancelLanPeerProbes()
 }
 
-func lanPeerDisplayName(p store.LanTrustedPeer) string {
-	if alias := strings.TrimSpace(p.Alias); alias != "" {
-		return alias
-	}
-	if name := strings.TrimSpace(p.DeviceName); name != "" {
-		return name
-	}
-	return p.DeviceID
-}
-
 func lanPeerTooltip(p store.LanTrustedPeer, msgs locales.Messages) string {
 	meta := p.Addr
 	if p.LastSeen > 0 {
@@ -47,21 +37,21 @@ func lanPeerTooltip(p store.LanTrustedPeer, msgs locales.Messages) string {
 	return meta
 }
 
-func lanPeerDotColor(status lanPeerStatus, t *ui.Theme) ui.Color {
+func lanPeerDotColor(status lansync.PeerStatus, t *ui.Theme) ui.Color {
 	switch status {
-	case lanPeerOnline:
+	case lansync.PeerOnline:
 		if t.Success.A > 0 {
 			return t.Success
 		}
 		return ui.RGB(34, 197, 94)
-	case lanPeerOffline:
+	case lansync.PeerOffline:
 		return t.Danger
 	default:
 		return t.TextMuted.Alpha(0.48)
 	}
 }
 
-func styleLanPeerMenuItem(it *ui.MenuItem, name string, status lanPeerStatus, t *ui.Theme) *ui.MenuItem {
+func styleLanPeerMenuItem(it *ui.MenuItem, name string, status lansync.PeerStatus, t *ui.Theme) *ui.MenuItem {
 	dotColor := lanPeerDotColor(status, t)
 	return it.Content(func(mc ui.MenuItemContent) {
 		ui.Row(mc.Context).FillWidth().AlignItems(ui.Center).Gap(7).MinWidth(0).Children(func() {
@@ -278,9 +268,9 @@ func (a *clipApp) buildLanSyncHeaderMenu(c *ui.Context, msgs locales.Messages, t
 				sm.MaxWidth(subMaxW)
 				for _, peer := range peers {
 					p := peer
-					name := lanPeerDisplayName(p)
+					name := lansync.PeerDisplayName(p)
 					probe := a.lanPeerProbeStatus(p.DeviceID)
-					if styleLanPeerMenuItem(sm.Item(name).ID("lan-menu:send-peer:"+p.DeviceID), name, probe.status, t).Chosen() {
+					if styleLanPeerMenuItem(sm.Item(name).ID("lan-menu:send-peer:"+p.DeviceID), name, probe.Status, t).Chosen() {
 						a.sendAllHistoryToPeers([]store.LanTrustedPeer{p})
 					}
 				}
@@ -327,9 +317,9 @@ func (a *clipApp) buildLanSyncHeaderMenu(c *ui.Context, msgs locales.Messages, t
 		if len(peers) <= lanMenuInlinePeerLimit {
 			for _, peer := range peers {
 				p := peer
-				name := lanPeerDisplayName(p)
+				name := lansync.PeerDisplayName(p)
 				probe := a.lanPeerProbeStatus(p.DeviceID)
-				if styleLanPeerMenuItem(menu.Item(name).ID("lan-menu:peer:"+p.DeviceID), name, probe.status, t).Chosen() {
+				if styleLanPeerMenuItem(menu.Item(name).ID("lan-menu:peer:"+p.DeviceID), name, probe.Status, t).Chosen() {
 					a.testTrustedPeer(p)
 				}
 			}
@@ -339,9 +329,9 @@ func (a *clipApp) buildLanSyncHeaderMenu(c *ui.Context, msgs locales.Messages, t
 				sm.MaxWidth(subMaxW)
 				for _, peer := range peers {
 					p := peer
-					name := lanPeerDisplayName(p)
+					name := lansync.PeerDisplayName(p)
 					probe := a.lanPeerProbeStatus(p.DeviceID)
-					if styleLanPeerMenuItem(sm.Item(name).ID("lan-menu:peer:"+p.DeviceID), name, probe.status, t).Chosen() {
+					if styleLanPeerMenuItem(sm.Item(name).ID("lan-menu:peer:"+p.DeviceID), name, probe.Status, t).Chosen() {
 						a.testTrustedPeer(p)
 					}
 				}

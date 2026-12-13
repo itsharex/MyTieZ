@@ -2,7 +2,6 @@ package app
 
 import (
 	"errors"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -25,10 +24,7 @@ func (a *clipApp) applyLanSyncDeviceNameFromInput(raw string) {
 }
 
 func (a *clipApp) applyLanSyncPortFromInput(raw string) {
-	port, err := strconv.Atoi(strings.TrimSpace(raw))
-	if err != nil || port <= 0 || port > 65535 {
-		port = lansync.DefaultPort
-	}
+	port := lansync.ParsePort(raw)
 	a.lanSync.portBuf = strconv.Itoa(port)
 	if a.settings.LanSyncPort != port {
 		a.settings.LanSyncPort = port
@@ -107,15 +103,8 @@ func (a *clipApp) testTrustedPeer(p store.LanTrustedPeer) {
 	a.lanSync.testingPeerID = p.DeviceID
 	mgr := a.ensureLanSyncMgr()
 	go func() {
-		start := time.Now()
-		res, err := mgr.PingPeer(toLanPeer(p))
-		elapsed := max(int64(1), time.Since(start).Milliseconds())
+		res, err := mgr.PingPeer(lansync.ToTrustedPeer(p))
 		now := time.Now()
-		if err != nil {
-			a.lanSync.probes.setResult(p.DeviceID, lanPeerOffline, 0, now)
-		} else {
-			a.lanSync.probes.setResult(p.DeviceID, lanPeerOnline, elapsed, now)
-		}
 		a.runOnUI(func() {
 			a.lanSync.testingPeerID = ""
 			if err != nil {
@@ -270,7 +259,7 @@ func (a *clipApp) renderLanSyncSettings(c *ui.Context, msgs locales.Messages) {
 					Height(netControlHeight).Width(156).Padding(0, 11).Radius(inputRadius).
 					FontSize(12.5).TextColor(t.Text).
 					Background(t.Background).Border(1, nameBorder).Transition(mo.Color).
-					Placeholder(defaultLanDeviceName()).
+					Placeholder(lansync.DefaultDeviceName()).
 					Label(msgs.SettingsLanSyncDeviceName()).
 					ObserveInput(func(ev ui.InputEvent) {
 						if ev.Kind == ui.InputPointerDown {
@@ -436,11 +425,7 @@ func (a *clipApp) renderLanSyncSettings(c *ui.Context, msgs locales.Messages) {
 			})
 			var discovered []lansync.DiscoveredPeer
 			if a.lanSync.mgr != nil {
-				for _, dp := range a.lanSync.mgr.DiscoveredPeers() {
-					if !slices.ContainsFunc(a.settings.LanSyncTrustedPeers, func(tp store.LanTrustedPeer) bool { return tp.DeviceID == dp.DeviceID }) {
-						discovered = append(discovered, dp)
-					}
-				}
+				discovered = a.lanSync.mgr.UnpairedDiscoveredPeers()
 			}
 			if len(discovered) > 0 {
 				ui.Row(c.Key("lan-sync-nearby-row")).FillWidth().AlignItems(ui.Center).Gap(6).Wrap().Children(func() {
@@ -530,7 +515,7 @@ func (a *clipApp) renderLanSyncSettings(c *ui.Context, msgs locales.Messages) {
 						}
 						return
 					}
-					title := lanPeerDisplayName(p)
+					title := lansync.PeerDisplayName(p)
 					nameBtn := ui.ButtonBase(c.Key("lan-sync-alias-btn-"+p.DeviceID)).
 						Grow(1).Shrink(1).MinWidth(0).Height(26).Padding(0, 4, 0, 0).
 						Radius(m.RadiusMicro).Label(msgs.SettingsLanSyncAliasLabel() + " " + title)

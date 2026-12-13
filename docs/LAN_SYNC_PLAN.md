@@ -1,90 +1,55 @@
-# MyTieZ 局域网同步方案与演进计划
+# MyTieZ 局域网同步架构与协议说明
+
+协议版本：`mytiez-lan-v2`（默认 TCP 端口 `19847`，UDP 发现端口 `19848`）。
 
 ---
 
-## 1. 当前原型状态（分支 `feat/lan-sync-prototype`）
+## 1. 模块分层
 
-原型已实现核心同步链路与设置入口（暂未启用加密）：
+依赖方向严格单向：`internal/app` → `internal/lansync` → `internal/store`。
 
-- **传输层（`internal/lansync`）**：
-  - 基于 Go 标准库 `net/http` 提供 `GET /health` 与 `POST /sync/push` 接口，默认监听端口 `19847`，单条载荷上限 `16 MiB`。
-  - 支持文本（`text`）、富文本（`rich_text`）、链接（`link`）、图片（`image`）同步。
-  - 提供 `ParsePeers`、`NormalizePeerAddr`、`LocalIPv4Addrs`、`CheckPeer`。
-- **防回环机制**：
-  - `Payload` 携带 `origin_device_id`，本机收到自身 ID 直接忽略（`204 No Content`）。
-  - 接收端入库并写入系统剪贴板前，通过 `lanSync.markReceived` + `clipWatch.markSelfCopyHash` + `captureIgnoreSeq` 屏蔽本机二次捕获与重广播。
-- **配置与界面（`internal/store`、`internal/app`、`locales`）**：
-  - 持久化字段：`lan_sync_enabled`、`lan_sync_device_id`、`lan_sync_port`、`lan_sync_peers`。
+- **传输与加密层（`internal/lansync`）**：
+  - `service.go`：`Service` 生命周期、直连 HTTP 客户端（显式绕过 `HTTP_PROXY`/`HTTPS_PROXY`、禁用重定向、仅拨号内网/本地地址）、信任设备管理、防重放 Nonce 缓存（满容淘汰过期项，溢出直接拒绝）。
+  - `pair.go`：60 秒限时配对窗口、6 位一次性配对码、5 次失败锁定、`X25519` + `HKDF-SHA256` 两两密钥派生、`GET /health` 与 `POST /pair`。
+  - `rpc.go`：统一 `AES-256-GCM` 信封收发（`POST /sync/ping`、`/sync/push`、`/sync/event`、`/sync/since`），带并发信号量限制与失败日志。
+  - `snapshot.go`：`POST /sync/snapshot` 分块 AEAD 流式加密收发（单块 256 KiB，上限 256 MiB），首块验签通过后再记 Nonce 与落盘临时文件，同时延长读写超时。
+  - `discovery.go`：事件驱动 UDP 局域网广播发现（LRU 淘汰 + `probe` 限频）、已配对设备 IP 验签自动刷新、有界分页游标补齐（`CatchUpAllPeers` / `CatchUpPeer`）。
+  - `crypto.go`：二进制帧/批次编解码、长度前缀配对证明、流式分块加解密、换行归一化与虚拟网卡过滤。
+- **存储协同层（`internal/lansync/manager.go`）**：
+  - `Manager` 封装 `*Service` 与 `*store.Store`，负责 `ClipItem ↔ Payload` 转换、防回环 TTL 哈希缓冲（最近 32 条 / 5 秒）、跨平台换行哈希匹配、单条事件落库、`LastSeq` 空洞检测并触发单设备补齐，以及全量历史快照的过滤导出、校验与导入。
+- **应用 UI 外壳（`internal/app`）**：
+  - `lan_sync.go`：`lanSyncState` 与 `lansync.Manager` 桥接，仅处理 UI 线程宿主回调（写系统剪贴板、清缓存、刷新列表/热键、弹 Toast、持久化设置）。
+  - `lan_sync_menu.go`：顶栏同步按钮与 Popover 菜单（开关、待处理快照合并/覆盖/忽略、发送全部历史、扫描补齐、配对码快捷操作、已配对设备连通性测试）。
+  - `lan_sync_settings.go`：设置页顶层「局域网同步」分组（本机 IP、监听端口、生成/输入配对码、已发现设备、已配对设备管理）。
 
 ---
 
-## 2. 已确认的边界规范与设计决策
+## 2. 接口清单
+
+| 端点 | 方法 | 鉴权与加密 | 用途 |
+| --- | --- | --- | --- |
+| `/health` | `GET` | 仅限内网/本地来源 | 返回协议版本与是否处于配对窗口（不暴露主机名/设备 ID） |
+| `/pair` | `POST` | 6 位配对码 HMAC 证明 + X25519 | 两两配对并派生独立 256-bit 通信密钥 |
+| `/sync/ping` | `POST` | `AES-256-GCM` + ±5 分钟时间戳 + Nonce | 连通性测试、刷新对端最新 IP 与 `LatestSeq` |
+| `/sync/push` | `POST` | `AES-256-GCM` 二进制帧（上限 16 MiB） | 实时推送单条文本/富文本/链接/代码/图片 |
+| `/sync/event` | `POST` | `AES-256-GCM` JSON | 同步单条 `pin` / `tags` / `edit` / `delete` 变更 |
+| `/sync/since` | `POST` | `AES-256-GCM`（`after`/`limit` 在加密请求体中） | 按单调 `seq` 游标分页拉取离线遗漏记录 |
+| `/sync/snapshot` | `POST` | 分块 `AES-256-GCM` 流（上限 256 MiB） | 发送全量历史 ZIP 快照（自动排除 `file`，尊重图片开关） |
+
+---
+
+## 3. 核心边界与兼容性
 
 1. **剪贴板覆盖边界**：
-   - 实时推送默认写入系统剪贴板，并提供「仅入库不覆盖剪贴板」开关。
-   - 断线补齐（`GET /sync/since`）**仅入库，不覆盖系统剪贴板**。
-2. **同步内容与本机状态**：
-   - 文本类（`text` / `rich_text` / `url` / `code`）全同步；图片默认开启（提供开关可关闭）；本地文件（`file`）暂不同步。
-   - 从历史面板点选重新复制/粘贴某条记录时也触发向对端同步。
-   - 本机开启「暂停监听」时停止向外推送，但仍可在后台接收并入库远端记录。
-3. **信任与密钥模型**：
-   - 采用**两两配对**：每台信任设备拥有独立密钥（`HKDF-SHA256` 派生）与 `DeviceID`，支持单台设备独立吊销/移除。
-   - **严禁中继转发**：仅认直连（通过自动发现或手动列表两两直连），彻底杜绝多跳环路风暴。
-4. **安全暴露面与防重放**：
-   - 服务端仅接受**私有网段（RFC1918 / RFC4193）与链路本地/回环地址**来源请求。
-   - `GET /health` 仅返回协议版本与配对状态（不泄露主机名/设备名）。
-   - 配对握手仅在用户主动开启的限时窗口（60 秒）内放行。
-   - 防重放时间窗为 **±5 分钟** + Nonce 去重。
-5. **跨机时钟漂移与断线补齐**：
-   - 断线补齐使用**对端单调递增 `seq`/item ID 游标**，不依赖跨机时钟。
-6. **DHCP IP 变动与事件驱动（严禁常驻轮询）**：
-   - 已配对设备允许依据 `DeviceID` + 握手验签结果自动刷新最新可达 IP。
-   - 发现与补齐仅在以下事件点触发：应用启动、网络变更/休眠唤醒、打开设置页或手动刷新、收到对端上线通告。
-7. **大载荷与失败策略**：
-   - Phase 2 升级为**二进制载荷加密**（消除 base64 33% 膨胀与内存峰值）。
-   - 单条超限仅对本机主动复制弹一次 Toast 提醒。
-   - 实时推送失败不做后台重试队列，交由 Phase 3 游标补齐。
-8. **跨平台防回环**：
-   - 协议层统一规范化：文本换行统一 `\n`、HTML 统一纯片段，保证 Windows ↔ macOS 哈希一致。
-   - 接收防回环记录升级为有界 TTL 集合（最近 32 条 / 5 秒过期），防止快速连发击穿单槽位防回环。
-9. **持久化与 DB 变更**：
-   - 配对设备元数据（含独立密钥、最近 IP、最近在线时间、拉取游标）持久化在现有 `settings` 表的 JSON 字段中。
-   - `clips` 表新增 `origin_device_id` / `origin_device_name` 列记录远端来源设备（平滑 `ALTER TABLE ADD COLUMN` 兼容旧库）。
-10. **设置页布局**：
-    - 局域网同步作为设置页**一级目录（顶层分组）**展示，不嵌套在「剪贴板」分组内。
-
----
-
-## 3. 分阶段演进计划
-
-### Phase 1：原型验证与边界加固（已完成）
-- [x] `internal/lansync` 服务端/客户端与基础防回环
-- [x] `clipApp` 事件钩子与三语基础文案
-- [x] 设置页提升至一级目录
-- [x] 修复端口输入即时重置、虚拟网卡 IP 过滤、32 条 TTL 防回环、跨平台换行符归一化
-- [x] 新增同步开关（实时写剪贴板、包含图片）、历史重复制同步、暂停监听收发边界
-- [x] `clips` 表新增远端设备字段与卡片远端来源展示
-
-### Phase 2：安全配对与二进制传输加密（已完成）
-- [x] 私有网段限制、`/health` 最小暴露、60 秒限时配对窗口与 6 位临时配对码两两握手（`X25519` + `HKDF-SHA256` 独立密钥）
-- [x] 二进制载荷编码 + `AES-256-GCM` 加密（免 base64 膨胀）
-- [x] ±5 分钟时间戳 + Nonce 防重放 + `401 Unauthorized` 鉴权过滤
-- [x] 超限 Toast 提示与信任设备列表持久化（`settings` JSON）
-
-### Phase 3：事件驱动自动发现与游标断线补齐（已完成）
-- [x] UDP 局域网广播发现与上线通告（事件驱动，无常驻轮询）
-- [x] 已配对设备 IP 验签自动刷新
-- [x] `GET /sync/since?after=<seq>&limit=20` 游标增量补齐（仅入库不写剪贴板）
-
-### Phase 4：设备管理与体验打磨（已完成）
-- [x] 一级目录「局域网同步」完整设备管理 UI（配对码生成/配对、已发现设备、已配对设备名/IP/最近在线时间/测连通/移除、手动刷新）
-- [x] 卡片远端来源标识完善与全量三语（`zh-Hans` / `zh-Hant` / `en`）+ `go tool mygo generate`
-- [x] 全量单元测试与 `go tool mygo vet .` 回归验证
-
----
-
-## 4. 工程约束
-
-1. **禁止常驻轮询**：所有同步、发现与状态刷新均采用事件驱动或用户主动触发，不使用 `time.NewTicker` / 死循环轮询。
-2. **数据兼容**：新增设置字段均需在 `store.LoadSettings()` 提供安全默认值与边界归一化；`clips` 表新增列使用幂等 `ALTER TABLE ADD COLUMN` 保障旧库平滑兼容。
-3. **多语言与测试**：每次新增可见文本需同步更新 `locales/*.json` 并执行 `go tool mygo generate`；核心同步逻辑需配套无真实网卡依赖的本地回环测试与 `go tool mygo vet .` 检查。
+   - 实时推送默认写入系统剪贴板，提供「收到时写入剪贴板」开关；
+   - 断线补齐（`/sync/since`）与全量历史快照导入**仅入库，不覆盖系统剪贴板**。
+2. **同步范围与防回环**：
+   - 支持 `text`、`rich_text`、`url`、`code` 及可选 `image`，始终排除本机文件路径 `file`；
+   - 实时推送采用 `origin_device_id` + 32 条 TTL 哈希缓冲 + `clipWatch` 自写屏蔽防止环路，严禁多跳中继；
+   - 从历史记录重新粘贴远端条目时排除原发送设备（不反向推回）；触发「粘贴后删除」时跳过推送；
+   - 本机开启「暂停监听」时停止向外推送，仍可在后台接收远端记录。
+3. **无常驻轮询**：
+   - 发现与补齐仅在应用启动、打开设置页/手动刷新、收到对端上线通告、或实时推送检测到 `Seq` 空洞时触发。
+4. **数据持久化与旧库迁移**：
+   - 信任设备与同步设置保存在 `app_settings` 表中；首次生成的 `lan_sync_device_id` 在 `store.LoadSettings()` 时立即持久化；
+   - `clip_items` 表新增 `origin_device_id` 与 `origin_device_name` 列，`initSchema` 通过 `PRAGMA table_info` + 幂等 `ALTER TABLE` 自动兼容旧版 `mytiez.db`。

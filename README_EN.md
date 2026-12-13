@@ -68,6 +68,11 @@ A lightweight desktop clipboard manager built with Go and the native UI framewor
 ### Desktop Stickers
 - **Desktop Stickers**: Pin images as always-on-top borderless floating stickers with wheel zoom (`10%–800%`), `Ctrl+Wheel` opacity, 90° rotation, and horizontal flip.
 
+### LAN Sync
+- **Encrypted Real-Time Sync**: Pair devices over LAN with a 6-digit temporary code (`X25519` + `HKDF-SHA256` + `AES-256-GCM`) to sync text, rich text, links, code, and images in real time, along with single-item pin, tag, edit, and delete events.
+- **Event-Driven Discovery & Catch-Up**: UDP discovery and paginated cursor catch-up without background polling; items missed while offline are backfilled into history without overwriting the system clipboard.
+- **Full-History Transfer**: Stream encrypted history snapshots to one or all paired devices from the header sync menu, letting the receiver choose to merge or replace.
+
 ### Privacy Protection
 - **Sensitive Content Masking**: Built-in detection rules and custom regex auto-tag `#sensitive` with masked display; encrypted via DPAPI on Windows.
 - **App Blacklist**: Ignore specific source apps (with password manager presets) and auto-clean content before saving via regex rules.
@@ -118,6 +123,7 @@ go tool mygo build
 ├── docs/                # Custom theme guide, platform notes, and screenshots
 └── internal/
     ├── app/             # App UI and interaction logic
+    ├── lansync/         # Encrypted LAN sync transport and storage coordination
     ├── store/           # Local SQLite storage
     ├── sys/             # Platform-native system bridges
     └── theme/           # Theme engine, tokens, presets, and built-in themes

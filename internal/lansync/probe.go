@@ -81,6 +81,25 @@ func (p *peerProbeState) delete(deviceID string) {
 	p.mu.Unlock()
 }
 
+func (p *peerProbeState) retain(peers []TrustedPeer) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if len(p.entries) == 0 {
+		return
+	}
+	keep := make(map[string]struct{}, len(peers))
+	for _, peer := range peers {
+		if id := peer.DeviceID; id != "" {
+			keep[id] = struct{}{}
+		}
+	}
+	for id := range p.entries {
+		if _, ok := keep[id]; !ok {
+			delete(p.entries, id)
+		}
+	}
+}
+
 func (p *peerProbeState) cancelPending() {
 	p.mu.Lock()
 	cancel := p.cancel
@@ -154,6 +173,7 @@ func (m *Manager) ProbePeers(force bool) {
 		p.entries = make(map[string]PeerProbeEntry, len(peers))
 	}
 	toProbe := make([]TrustedPeer, 0, len(peers))
+	hasNewWork := false
 	for _, peer := range peers {
 		e := p.entries[peer.DeviceID]
 		fresh := !force && !e.CheckedAt.IsZero() && now.Sub(e.CheckedAt) < PeerProbeCacheTTL &&
@@ -161,12 +181,17 @@ func (m *Manager) ProbePeers(force bool) {
 		if fresh {
 			continue
 		}
-		p.entries[peer.DeviceID] = PeerProbeEntry{Status: PeerProbing}
+		if force || e.Status != PeerProbing {
+			hasNewWork = true
+		}
 		toProbe = append(toProbe, peer)
 	}
-	if len(toProbe) == 0 {
+	if len(toProbe) == 0 || !hasNewWork {
 		p.mu.Unlock()
 		return
+	}
+	for _, peer := range toProbe {
+		p.entries[peer.DeviceID] = PeerProbeEntry{Status: PeerProbing}
 	}
 	prevCancel := p.cancel
 	p.gen++
@@ -215,12 +240,10 @@ func (m *Manager) ProbePeers(force bool) {
 			}
 			p.mu.Unlock()
 
-			if err == nil && m.cb.OnPeerUpdated != nil {
-				m.cb.OnPeerUpdated(TrustedPeer{
-					DeviceID:   tp.DeviceID,
-					DeviceName: res.DeviceName,
-					LastSeen:   now.UnixMilli(),
-				})
+			if err == nil {
+				if updated, changed := m.svc.UpdatePeerProgress(tp.DeviceID, "", res.DeviceName, now.UnixMilli(), 0); changed && m.cb.OnPeerUpdated != nil {
+					m.cb.OnPeerUpdated(updated)
+				}
 			}
 			m.notifyProbeUpdated()
 		}()

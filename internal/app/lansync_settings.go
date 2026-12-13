@@ -104,14 +104,12 @@ func (a *clipApp) testTrustedPeer(p store.LanTrustedPeer) {
 	mgr := a.ensureLanSyncMgr()
 	go func() {
 		res, err := mgr.PingPeer(lansync.ToTrustedPeer(p))
-		now := time.Now()
 		a.runOnUI(func() {
 			a.lanSync.testingPeerID = ""
 			if err != nil {
 				a.setStatus(locales.SettingsLanSyncTestErr(p.Addr, err.Error()))
 				return
 			}
-			a.syncPeerFromManager(lansync.TrustedPeer{DeviceID: p.DeviceID, DeviceName: res.DeviceName, LastSeen: now.UnixMilli()})
 			a.setStatus(locales.SettingsLanSyncTestOK(p.Addr, a.lanOriginDisplayName(p.DeviceID, res.DeviceName)))
 		})
 	}()
@@ -449,6 +447,7 @@ func (a *clipApp) renderLanSyncSettings(c *ui.Context, msgs locales.Messages) {
 						chip.Background(bg).Border(1, border).Transition(mo.Color).OnClick(func() {
 							a.clearRemoveTrustedPeerConfirm()
 							a.lanSync.pairAddrBuf = d.Addr
+							a.activatePanelForInput()
 							a.lanSync.pairCodeHandle.Focus(c)
 						}).Children(func() {
 							ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {

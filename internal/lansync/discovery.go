@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"mytiez/internal/store"
 )
 
 func (s *Service) TriggerDiscovery() {
@@ -144,7 +146,7 @@ func (s *Service) handleDiscoveryPacket(conn *net.UDPConn, raw []byte, from *net
 	now := s.nowFn()
 	fromIP := from.IP.String()
 	peerAddr := net.JoinHostPort(fromIP, strconv.Itoa(pkt.Port))
-	dp := DiscoveredPeer{DeviceID: pkt.DeviceID, DeviceName: strings.TrimSpace(pkt.DeviceName), Addr: peerAddr, Pairing: pkt.Pairing, LastSeen: now.UnixMilli()}
+	dp := DiscoveredPeer{DeviceID: pkt.DeviceID, DeviceName: store.TrimLanDisplayName(pkt.DeviceName), Addr: peerAddr, Pairing: pkt.Pairing, LastSeen: now.UnixMilli()}
 
 	allowProbeReply := false
 	s.mu.Lock()
@@ -252,18 +254,13 @@ func (s *Service) verifyAndCatchUpPeer(deviceID, candidateAddr string) {
 		return
 	}
 	nowMs := s.nowFn().UnixMilli()
-	s.mu.Lock()
-	if cur, exists := s.peers[deviceID]; exists {
-		cur.peer.Addr, cur.peer.LastSeen = probePeer.Addr, nowMs
-		if pingRes.DeviceName != "" {
-			cur.peer.DeviceName = pingRes.DeviceName
-		}
-		s.peers[deviceID], probePeer = cur, cur.peer
+	updated, changed := s.UpdatePeerProgress(deviceID, probePeer.Addr, pingRes.DeviceName, nowMs, 0)
+	if updated.DeviceID == "" {
+		return
 	}
-	s.mu.Unlock()
-
+	probePeer = updated
 	if onPeerSeen != nil {
-		onPeerSeen(deviceID, probePeer.Addr, nowMs)
+		onPeerSeen(updated, changed)
 	}
 	if pingRes.LatestSeq <= probePeer.LastSeq {
 		return

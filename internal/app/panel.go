@@ -143,6 +143,7 @@ func (a *clipApp) hidePanel() {
 }
 
 func (a *clipApp) hidePanelWindow() {
+	a.flushLanSyncSettingsEdits()
 	a.flushPendingSettingsPersist()
 	a.closeFileMenus()
 	a.exitMultiSelect()

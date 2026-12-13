@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"unicode"
 )
 
 // LanTrustedPeer stores a paired LAN sync peer's identity, shared key, last address, and sync cursor.
@@ -253,9 +254,26 @@ func (s *Store) LoadSettings() (Settings, error) {
 	return cfg, nil
 }
 
-// TrimLanDisplayName trims whitespace and caps a user-provided LAN device name or alias.
+// TrimLanDisplayName trims whitespace, strips control characters, and caps a LAN device name or alias.
 func TrimLanDisplayName(raw string) string {
-	s := strings.TrimSpace(raw)
+	var b strings.Builder
+	b.Grow(min(len(raw), 128))
+	lastSpace := false
+	for _, r := range raw {
+		if r == '\n' || r == '\r' || r == '\t' {
+			if !lastSpace {
+				b.WriteByte(' ')
+				lastSpace = true
+			}
+			continue
+		}
+		if unicode.IsControl(r) {
+			continue
+		}
+		b.WriteRune(r)
+		lastSpace = r == ' '
+	}
+	s := strings.TrimSpace(b.String())
 	if s == "" {
 		return ""
 	}
@@ -274,7 +292,7 @@ func normalizeLanTrustedPeers(in []LanTrustedPeer) []LanTrustedPeer {
 	out := make([]LanTrustedPeer, 0, len(in))
 	for _, p := range in {
 		p.DeviceID = strings.TrimSpace(p.DeviceID)
-		p.DeviceName = strings.TrimSpace(p.DeviceName)
+		p.DeviceName = TrimLanDisplayName(p.DeviceName)
 		p.Alias = TrimLanDisplayName(p.Alias)
 		p.Addr = strings.TrimSpace(p.Addr)
 		p.KeyBase64 = strings.TrimSpace(p.KeyBase64)

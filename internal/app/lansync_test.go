@@ -1008,3 +1008,64 @@ func TestLanSyncDeviceNameAndPeerAlias(t *testing.T) {
 		t.Fatalf("expected clearing alias to fall back to DeviceName, got %q", got)
 	}
 }
+
+func TestLanSyncSettingsEditsFlushOnCollapseHideAndEmptyAddrTooltip(t *testing.T) {
+	st, err := store.OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	a := newClipApp(st, nil)
+	a.settings.LanSyncTrustedPeers = []store.LanTrustedPeer{{
+		DeviceID:   "dev-x",
+		DeviceName: "Mac-X",
+		Addr:       "192.168.1.50:19847",
+		KeyBase64:  "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+	}}
+	a.settingsPage.open = true
+	a.expanded.lanSync = true
+
+	tt := ui.NewTester(a.view, panelWidth, panelHeight)
+	tt.SetLocale("zh-Hans")
+	tt.Frame()
+
+	// Collapsing the LAN settings group commits pending alias/name edits and clears remove confirmation.
+	a.lanSync.deviceNameBuf = "折叠提交名"
+	a.beginPeerAliasEdit(a.settings.LanSyncTrustedPeers[0])
+	a.lanSync.editAliasBuf = "折叠别名"
+	a.armOrRemoveTrustedPeer("dev-x")
+	a.expanded.lanSync = false
+	tt.Frame()
+
+	if a.settings.LanSyncDeviceName != "折叠提交名" {
+		t.Fatalf("expected device name flushed on collapse, got %q", a.settings.LanSyncDeviceName)
+	}
+	if a.settings.LanSyncTrustedPeers[0].Alias != "折叠别名" || a.lanSync.editAliasPeerID != "" {
+		t.Fatalf("expected alias flushed on collapse, alias=%q editing=%q", a.settings.LanSyncTrustedPeers[0].Alias, a.lanSync.editAliasPeerID)
+	}
+	if a.lanSync.confirmRemovePeerID != "" {
+		t.Fatalf("expected confirmRemovePeerID cleared on collapse, got %q", a.lanSync.confirmRemovePeerID)
+	}
+
+	// Hiding the panel window also flushes in-progress LAN settings edits and clears confirmation state.
+	a.expanded.lanSync = true
+	tt.Frame()
+	a.lanSync.deviceNameBuf = "隐藏提交名"
+	a.beginPeerAliasEdit(a.settings.LanSyncTrustedPeers[0])
+	a.lanSync.editAliasBuf = "隐藏别名"
+	a.armOrRemoveTrustedPeer("dev-x")
+	a.hidePanelWindow()
+
+	if a.settings.LanSyncDeviceName != "隐藏提交名" || a.settings.LanSyncTrustedPeers[0].Alias != "隐藏别名" || a.lanSync.confirmRemovePeerID != "" {
+		t.Fatalf("expected hidePanelWindow to flush LAN edits, name=%q alias=%q confirm=%q",
+			a.settings.LanSyncDeviceName, a.settings.LanSyncTrustedPeers[0].Alias, a.lanSync.confirmRemovePeerID)
+	}
+
+	// Tooltip without Addr must not include a leading separator.
+	msgs := locales.In("zh-Hans")
+	tip := lanPeerTooltip(store.LanTrustedPeer{LastSeen: time.Now().UnixMilli()}, msgs)
+	if strings.HasPrefix(tip, " · ") || tip == "" {
+		t.Fatalf("unexpected empty-addr tooltip: %q", tip)
+	}
+}

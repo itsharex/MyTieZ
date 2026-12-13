@@ -3,9 +3,13 @@ package lansync
 import (
 	"fmt"
 	"net"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
+	"unicode/utf8"
+
+	"mytiez/internal/store"
 )
 
 func TestPeerHelpersAndAliasRules(t *testing.T) {
@@ -153,9 +157,37 @@ func TestManagerProbePeersCancelStopAndPingCache(t *testing.T) {
 		t.Fatalf("expected resolved online status kept on cancel, got %v", got)
 	}
 
-	// RemoveTrustedPeer drops its probe entry; Stop clears all cached probe states.
-	mgrA.RemoveTrustedPeer(peerOffline.DeviceID)
+	// Non-forced ProbePeers does not cancel or restart an already in-flight probe generation.
+	mgrA.probes.setResult(peerOnline.DeviceID, PeerProbing, 0, time.Time{})
+	mgrA.probes.mu.Lock()
+	genBefore := mgrA.probes.gen
+	mgrA.probes.mu.Unlock()
+	mgrA.ProbePeers(false)
+	mgrA.probes.mu.Lock()
+	genAfter := mgrA.probes.gen
+	mgrA.probes.mu.Unlock()
+	if genAfter != genBefore {
+		t.Fatalf("expected non-forced ProbePeers to keep in-flight probe gen=%d, got %d", genBefore, genAfter)
+	}
+	mgrA.probes.setResult(peerOnline.DeviceID, PeerOnline, 1, time.Now())
+
+	// UpdateConfig drops probe entries for peers removed from TrustedPeers.
+	if err := mgrA.UpdateConfig(Config{
+		Port:          mgrA.ListenPort(),
+		DiscoveryPort: -1,
+		DeviceID:      "p-a",
+		DeviceName:    "Host-A",
+		TrustedPeers:  []TrustedPeer{peerOnline},
+	}); err != nil {
+		t.Fatal(err)
+	}
 	if got := mgrA.PeerProbeStatus(peerOffline.DeviceID).Status; got != PeerUnknown {
+		t.Fatalf("expected UpdateConfig to prune removed peer probe, got %v", got)
+	}
+
+	// RemoveTrustedPeer drops its probe entry; Stop clears all cached probe states.
+	mgrA.RemoveTrustedPeer(peerOnline.DeviceID)
+	if got := mgrA.PeerProbeStatus(peerOnline.DeviceID).Status; got != PeerUnknown {
 		t.Fatalf("expected removed peer probe cleared, got %v", got)
 	}
 	mgrA.Stop()
@@ -254,4 +286,96 @@ func TestDiscoveryAnnounceOnPairingRenameAndStartProbe(t *testing.T) {
 	waitFor(discoveredC, "startup probe discovery of B with name", func(dp DiscoveredPeer) bool {
 		return dp.DeviceID == "fast-b" && dp.DeviceName == "Studio-Mac" && !dp.Pairing
 	})
+
+	// 5. Completing pairing automatically broadcasts Pairing=false to observers.
+	code, _, err := svcB.StartPairing(DefaultPairingTTL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitFor(discoveredA, "re-opened pairing announce", func(dp DiscoveredPeer) bool {
+		return dp.DeviceID == "fast-b" && dp.Pairing
+	})
+	if _, err := svcC.PairWithPeer(fmt.Sprintf("127.0.0.1:%d", svcB.ListenPort()), code); err != nil {
+		t.Fatalf("pair C->B: %v", err)
+	}
+	waitFor(discoveredA, "pairing consumed announce", func(dp DiscoveredPeer) bool {
+		return dp.DeviceID == "fast-b" && !dp.Pairing
+	})
+}
+
+func TestPairedPeerRenameAnnouncePropagatesAndSanitizesName(t *testing.T) {
+	// TrimLanDisplayName strips control chars, collapses whitespace, and caps at 64 runes.
+	dirty := "  Office\r\n\t\x00Mac-" + strings.Repeat("好", 80)
+	cleaned := store.TrimLanDisplayName(dirty)
+	if strings.ContainsAny(cleaned, "\r\n\t\x00") || !strings.HasPrefix(cleaned, "Office Mac-") || utf8.RuneCountInString(cleaned) != 64 {
+		t.Fatalf("unexpected cleaned display name: %q (runes=%d)", cleaned, utf8.RuneCountInString(cleaned))
+	}
+
+	updatedCh := make(chan TrustedPeer, 8)
+	mgrA := NewManager(nil, Config{
+		Port:              0,
+		DiscoveryBindAddr: "127.0.0.1:0",
+		DeviceID:          "ren-a",
+		DeviceName:        "Host-A",
+	}, RuntimeOptions{SelfID: "ren-a"}, ManagerCallbacks{
+		OnPeerUpdated: func(p TrustedPeer) { updatedCh <- p },
+	})
+	if err := mgrA.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer mgrA.Stop()
+
+	mgrB := NewManager(nil, Config{
+		Port:              0,
+		DiscoveryBindAddr: "127.0.0.1:0",
+		DiscoveryTargets:  []string{mgrA.Service().DiscoveryAddr()},
+		DeviceID:          "ren-b",
+		DeviceName:        "Old-B",
+	}, RuntimeOptions{SelfID: "ren-b"}, ManagerCallbacks{})
+	if err := mgrB.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer mgrB.Stop()
+
+	code, _, err := mgrB.StartPairing(DefaultPairingTTL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	peerB, err := mgrA.PairWithPeer(fmt.Sprintf("127.0.0.1:%d", mgrB.ListenPort()), code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mgrA.UpsertTrustedPeer(peerB)
+
+	// Drain any initial update events before triggering rename.
+	for len(updatedCh) > 0 {
+		<-updatedCh
+	}
+
+	if err := mgrB.UpdateConfig(Config{
+		Port:              mgrB.ListenPort(),
+		DiscoveryBindAddr: "127.0.0.1:0",
+		DiscoveryTargets:  []string{mgrA.Service().DiscoveryAddr()},
+		DeviceID:          "ren-b",
+		DeviceName:        "New\nStudio\x07B",
+		TrustedPeers:      mgrB.TrustedPeers(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	deadline := time.After(2 * time.Second)
+	for {
+		select {
+		case p := <-updatedCh:
+			if p.DeviceID == "ren-b" && p.DeviceName == "New StudioB" {
+				cur, ok := mgrA.Service().Peer("ren-b")
+				if !ok || cur.DeviceName != "New StudioB" {
+					t.Fatalf("expected service peer updated to New StudioB, got %+v (ok=%v)", cur, ok)
+				}
+				return
+			}
+		case <-deadline:
+			t.Fatalf("timed out waiting for paired peer rename propagation via OnPeerUpdated")
+		}
+	}
 }

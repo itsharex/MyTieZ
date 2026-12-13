@@ -138,8 +138,9 @@ func (s *Service) handleSnapshot(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	if cfg.OnPeerSeen != nil {
-		cfg.OnPeerSeen(senderID, "", now.UnixMilli())
+	updated, changed := s.UpdatePeerProgress(senderID, "", "", now.UnixMilli(), 0)
+	if cfg.OnPeerSeen != nil && updated.DeviceID != "" {
+		cfg.OnPeerSeen(updated, changed)
 	}
 	cfg.OnSnapshotReceive(HistorySnapshot{
 		OriginDeviceID: senderID,

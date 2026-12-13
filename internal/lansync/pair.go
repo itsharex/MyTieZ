@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"mytiez/internal/store"
 )
 
 func (s *Service) StopPairing() {
@@ -113,7 +115,7 @@ func (s *Service) PairWithPeer(peerAddr, code string) (TrustedPeer, error) {
 	if err != nil {
 		return TrustedPeer{}, err
 	}
-	peer := TrustedPeer{DeviceID: pr.DeviceID, DeviceName: pr.DeviceName, Addr: target, KeyBase64: base64.StdEncoding.EncodeToString(key), LastSeen: s.nowFn().UnixMilli()}
+	peer := TrustedPeer{DeviceID: pr.DeviceID, DeviceName: store.TrimLanDisplayName(pr.DeviceName), Addr: target, KeyBase64: base64.StdEncoding.EncodeToString(key), LastSeen: s.nowFn().UnixMilli()}
 	s.UpsertTrustedPeer(peer)
 	return peer, nil
 }
@@ -144,7 +146,7 @@ func (s *Service) handlePair(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "pairing closed", http.StatusForbidden)
 		return
 	}
-	selfID, selfName, onPaired, code := s.cfg.DeviceID, s.cfg.DeviceName, s.cfg.OnPaired, s.pairCode
+	selfID, selfName, onPaired, code, running := s.cfg.DeviceID, s.cfg.DeviceName, s.cfg.OnPaired, s.pairCode, s.running
 	if req.DeviceID == "" || req.DeviceID == selfID {
 		s.mu.Unlock()
 		http.Error(w, "invalid device id", http.StatusBadRequest)
@@ -152,15 +154,23 @@ func (s *Service) handlePair(w http.ResponseWriter, r *http.Request) {
 	}
 	if !hmac.Equal(req.Proof, computePairProof(code, "pair-req", req.PubKey, req.DeviceID, req.Nonce)) {
 		s.pairFails++
+		closed := false
 		if s.pairFails >= maxPairingFailures {
 			s.pairCode = ""
+			closed = true
 		}
 		s.mu.Unlock()
+		if closed && running {
+			go s.AnnounceOnline()
+		}
 		http.Error(w, "invalid pairing code", http.StatusUnauthorized)
 		return
 	}
 	s.pairCode = ""
 	s.mu.Unlock()
+	if running {
+		go s.AnnounceOnline()
+	}
 
 	hPriv, err := newX25519Key()
 	hNonce, err2 := randomBytes(16)
@@ -182,7 +192,7 @@ func (s *Service) handlePair(w http.ResponseWriter, r *http.Request) {
 		peerPort = DefaultPort
 	}
 	peer := TrustedPeer{
-		DeviceID: req.DeviceID, DeviceName: req.DeviceName,
+		DeviceID: req.DeviceID, DeviceName: store.TrimLanDisplayName(req.DeviceName),
 		Addr:      net.JoinHostPort(strings.Trim(remoteHost, "[]"), strconv.Itoa(peerPort)),
 		KeyBase64: base64.StdEncoding.EncodeToString(key), LastSeen: now.UnixMilli(),
 	}

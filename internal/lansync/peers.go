@@ -37,7 +37,7 @@ func ToTrustedPeers(peers []store.LanTrustedPeer) []TrustedPeer {
 func FromTrustedPeer(p TrustedPeer) store.LanTrustedPeer {
 	return store.LanTrustedPeer{
 		DeviceID:   p.DeviceID,
-		DeviceName: p.DeviceName,
+		DeviceName: store.TrimLanDisplayName(p.DeviceName),
 		Addr:       p.Addr,
 		KeyBase64:  p.KeyBase64,
 		LastSeen:   p.LastSeen,
@@ -122,8 +122,8 @@ func MergeStoredPeerUpdate(peers []store.LanTrustedPeer, update TrustedPeer) ([]
 	if update.Addr != "" {
 		p.Addr = update.Addr
 	}
-	if update.DeviceName != "" {
-		p.DeviceName = update.DeviceName
+	if name := store.TrimLanDisplayName(update.DeviceName); name != "" {
+		p.DeviceName = name
 	}
 	p.LastSeen = max(p.LastSeen, update.LastSeen)
 	p.LastSeq = max(p.LastSeq, update.LastSeq)

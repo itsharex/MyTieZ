@@ -32,7 +32,12 @@ func lanPeerTooltip(p store.LanTrustedPeer, msgs locales.Messages) string {
 		if time.Since(ts) < time.Minute {
 			seen = msgs.SettingsLanSyncJustNow()
 		}
-		meta += " · " + msgs.SettingsLanSyncLastSeen(seen)
+		lastSeen := msgs.SettingsLanSyncLastSeen(seen)
+		if meta != "" {
+			meta += " · " + lastSeen
+		} else {
+			meta = lastSeen
+		}
 	}
 	return meta
 }

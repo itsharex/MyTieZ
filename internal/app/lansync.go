@@ -296,6 +296,19 @@ func (a *clipApp) cancelPeerAliasEdit() {
 	a.lanSync.editAliasWasFocused = false
 }
 
+func (a *clipApp) flushLanSyncSettingsEdits() {
+	a.clearRemoveTrustedPeerConfirm()
+	a.commitPeerAliasEdit()
+	if a.lanSync.deviceNameLoaded {
+		a.applyLanSyncDeviceNameFromInput(a.lanSync.deviceNameBuf)
+		a.lanSync.deviceNameWasFocused = false
+	}
+	if a.lanSync.portLoaded {
+		a.applyLanSyncPortFromInput(a.lanSync.portBuf)
+		a.lanSync.portWasFocused = false
+	}
+}
+
 func (a *clipApp) removeTrustedPeer(deviceID string) {
 	if a.lanSync.confirmRemovePeerID == deviceID {
 		a.clearRemoveTrustedPeerConfirm()
@@ -311,9 +324,6 @@ func (a *clipApp) removeTrustedPeer(deviceID string) {
 }
 
 func (a *clipApp) syncPeerFromManager(peer lansync.TrustedPeer) {
-	if a.lanSync.mgr != nil {
-		a.lanSync.mgr.MarkPeerSeenOnline(peer.DeviceID, peer.LastSeen)
-	}
 	peers, changed := lansync.MergeStoredPeerUpdate(a.settings.LanSyncTrustedPeers, peer)
 	if !changed {
 		return

@@ -91,10 +91,10 @@ func (m *Manager) bindServiceConfig(cfg Config) Config {
 			m.cb.OnPaired(peer)
 		}
 	}
-	cfg.OnPeerSeen = func(deviceID, addr string, lastSeen int64) {
-		m.MarkPeerSeenOnline(deviceID, lastSeen)
-		if updated, changed := m.svc.UpdatePeerProgress(deviceID, addr, lastSeen, 0); changed && m.cb.OnPeerUpdated != nil {
-			m.cb.OnPeerUpdated(updated)
+	cfg.OnPeerSeen = func(peer TrustedPeer, changed bool) {
+		m.MarkPeerSeenOnline(peer.DeviceID, peer.LastSeen)
+		if changed && m.cb.OnPeerUpdated != nil {
+			m.cb.OnPeerUpdated(peer)
 		}
 	}
 	cfg.OnDiscovered = func(dp DiscoveredPeer) {
@@ -124,7 +124,11 @@ func (m *Manager) runtimeOptions() RuntimeOptions {
 }
 
 func (m *Manager) UpdateConfig(cfg Config) error {
-	return m.svc.UpdateConfig(m.bindServiceConfig(cfg))
+	if err := m.svc.UpdateConfig(m.bindServiceConfig(cfg)); err != nil {
+		return err
+	}
+	m.probes.retain(cfg.TrustedPeers)
+	return nil
 }
 
 func (m *Manager) Start() error { return m.svc.Start() }
@@ -154,6 +158,9 @@ func (m *Manager) PingPeer(peer TrustedPeer) (PingResponse, error) {
 		m.probes.setResult(peer.DeviceID, PeerOffline, 0, now)
 	} else {
 		m.probes.setResult(peer.DeviceID, PeerOnline, elapsed, now)
+		if updated, changed := m.svc.UpdatePeerProgress(peer.DeviceID, "", res.DeviceName, now.UnixMilli(), 0); changed && m.cb.OnPeerUpdated != nil {
+			m.cb.OnPeerUpdated(updated)
+		}
 	}
 	m.notifyProbeUpdated()
 	return res, err
@@ -376,6 +383,7 @@ func (m *Manager) handleReceive(p Payload, live bool) {
 
 	if p.OriginDeviceID != "" {
 		nowMs := time.Now().UnixMilli()
+		m.MarkPeerSeenOnline(p.OriginDeviceID, nowMs)
 		seqToAdvance := p.Seq
 		triggerCatchUp := false
 		if live && p.Seq > 0 {
@@ -384,7 +392,7 @@ func (m *Manager) handleReceive(p Payload, live bool) {
 				triggerCatchUp = true
 			}
 		}
-		if updated, changed := m.svc.UpdatePeerProgress(p.OriginDeviceID, "", nowMs, seqToAdvance); changed && m.cb.OnPeerUpdated != nil {
+		if updated, changed := m.svc.UpdatePeerProgress(p.OriginDeviceID, "", p.OriginName, nowMs, seqToAdvance); changed && m.cb.OnPeerUpdated != nil {
 			m.cb.OnPeerUpdated(updated)
 		}
 		if triggerCatchUp {

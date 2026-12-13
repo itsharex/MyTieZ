@@ -228,8 +228,9 @@ func (s *Service) readEncryptedReq(w http.ResponseWriter, r *http.Request, purpo
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return peerEntry{}, Config{}, "", nil, false
 	}
-	if cfg.OnPeerSeen != nil {
-		cfg.OnPeerSeen(senderID, "", now.UnixMilli())
+	updated, changed := s.UpdatePeerProgress(senderID, "", "", now.UnixMilli(), 0)
+	if cfg.OnPeerSeen != nil && updated.DeviceID != "" {
+		cfg.OnPeerSeen(updated, changed)
 	}
 	return e, cfg, nonceB64, plain, true
 }

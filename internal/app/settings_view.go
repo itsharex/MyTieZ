@@ -191,16 +191,7 @@ func (a *clipApp) closeSettings() {
 	a.fontPicker.list = ui.ListState{}
 	a.confirm.clearAll = false
 	a.confirm.resetSettings = false
-	a.clearRemoveTrustedPeerConfirm()
-	a.commitPeerAliasEdit()
-	if a.lanSync.deviceNameLoaded {
-		a.applyLanSyncDeviceNameFromInput(a.lanSync.deviceNameBuf)
-		a.lanSync.deviceNameWasFocused = false
-	}
-	if a.lanSync.portLoaded {
-		a.applyLanSyncPortFromInput(a.lanSync.portBuf)
-		a.lanSync.portWasFocused = false
-	}
+	a.flushLanSyncSettingsEdits()
 }
 
 func settingsMatchQuery(query string, fields ...string) bool {
@@ -283,6 +274,9 @@ func (a *clipApp) settingsView(c *ui.Context) {
 		})
 
 		a.cancelHotkeyRecordingIfUnmounted(c)
+		if !c.Resolve(a.lanSync.deviceNameHandle).Valid() || (!wideMode && !searching && !a.expanded.lanSync) {
+			a.flushLanSyncSettingsEdits()
+		}
 
 		a.renderBackupDialog(c)
 	})

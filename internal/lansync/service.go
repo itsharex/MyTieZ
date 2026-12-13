@@ -9,10 +9,11 @@ import (
 	"log"
 	"net"
 	"net/http"
-	"os"
 	"strings"
 	"sync"
 	"time"
+
+	"mytiez/internal/store"
 )
 
 const (
@@ -127,7 +128,7 @@ type Config struct {
 	OnSnapshotReceive func(HistorySnapshot)
 	OnItemEvent       func(ItemEvent)
 	OnPaired          func(TrustedPeer)
-	OnPeerSeen        func(deviceID, addr string, lastSeen int64)
+	OnPeerSeen        func(peer TrustedPeer, changed bool)
 	OnDiscovered      func(DiscoveredPeer)
 	OnListSince       func(afterSeq int64, limit int) []Payload
 	OnLatestSeq       func() int64
@@ -209,12 +210,9 @@ func NewService(cfg Config) *Service {
 }
 
 func normalizeConfig(cfg Config) Config {
-	if strings.TrimSpace(cfg.DeviceName) == "" {
-		if host, err := os.Hostname(); err == nil && strings.TrimSpace(host) != "" {
-			cfg.DeviceName = host
-		} else {
-			cfg.DeviceName = "MyTieZ"
-		}
+	cfg.DeviceName = store.TrimLanDisplayName(cfg.DeviceName)
+	if cfg.DeviceName == "" {
+		cfg.DeviceName = DefaultDeviceName()
 	}
 	if strings.TrimSpace(cfg.DeviceID) == "" {
 		cfg.DeviceID = cfg.DeviceName
@@ -224,6 +222,7 @@ func normalizeConfig(cfg Config) Config {
 
 func makePeerEntry(p TrustedPeer) (peerEntry, bool) {
 	p.DeviceID = strings.TrimSpace(p.DeviceID)
+	p.DeviceName = store.TrimLanDisplayName(p.DeviceName)
 	key, err := base64.StdEncoding.DecodeString(strings.TrimSpace(p.KeyBase64))
 	if p.DeviceID == "" || err != nil {
 		return peerEntry{}, false
@@ -413,7 +412,7 @@ func (s *Service) Peer(deviceID string) (TrustedPeer, bool) {
 	return e.peer, true
 }
 
-func (s *Service) UpdatePeerProgress(deviceID, addr string, lastSeen, seq int64) (TrustedPeer, bool) {
+func (s *Service) UpdatePeerProgress(deviceID, addr, deviceName string, lastSeen, seq int64) (TrustedPeer, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	e, ok := s.peers[deviceID]
@@ -425,6 +424,9 @@ func (s *Service) UpdatePeerProgress(deviceID, addr string, lastSeen, seq int64)
 		if norm := NormalizePeerAddr(addr, DefaultPort); norm != "" {
 			e.peer.Addr = norm
 		}
+	}
+	if name := store.TrimLanDisplayName(deviceName); name != "" {
+		e.peer.DeviceName = name
 	}
 	e.peer.LastSeen = max(e.peer.LastSeen, lastSeen)
 	e.peer.LastSeq = max(e.peer.LastSeq, seq)

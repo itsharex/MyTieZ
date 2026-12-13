@@ -88,9 +88,10 @@ type stickerWindow struct {
 	baseZoom     float64
 	angle        int // 0, 90, 180, 270 (clockwise before flipH)
 	flipH        bool
-	opacity      float64
-	bmp          *ui.Bitmap
-	hudText      string
+	opacity        float64
+	bmp            *ui.Bitmap
+	pixelsReleased bool
+	hudText        string
 	hudTimer     *time.Timer
 	hudSeq              uint64
 	pendingToast        string
@@ -188,14 +189,19 @@ func (a *clipApp) onStickerClosed(st *stickerWindow) {
 	if st == nil {
 		return
 	}
+	hadWindow := st.win != nil
 	st.closed = true
 	st.stopHUDTimer()
 	st.bmp = nil
+	st.pixelsReleased = false
 	st.pngBytes = nil
 	st.win = nil
 	a.stickers.windows = slices.DeleteFunc(a.stickers.windows, func(cur *stickerWindow) bool {
 		return cur == st
 	})
+	if hadWindow && !a.quitting {
+		a.releaseImagePasteMemory()
+	}
 }
 
 func (a *clipApp) closeAllStickers() {
@@ -474,6 +480,7 @@ func (st *stickerWindow) rebuildBitmap() {
 	if st.angle == 0 && !st.flipH {
 		if bmp, err := ui.DecodeBitmap(st.pngBytes); err == nil {
 			st.bmp = bmp
+			st.pixelsReleased = false
 		}
 		return
 	}
@@ -483,6 +490,27 @@ func (st *stickerWindow) rebuildBitmap() {
 		return
 	}
 	st.bmp = ui.NewBitmap(transformStickerImage(img, st.angle, st.flipH))
+	st.pixelsReleased = false
+}
+
+// schedulePixelRelease drops CPU-side RGBA pixels after the first frame uploads
+// the bitmap to the GPU. Only unmodified bitmaps decoded via ui.DecodeBitmap
+// have a compressed-PNG remake path (reusing st.pngBytes without extra copies);
+// rotated/flipped bitmaps created via ui.NewBitmap keep their own buffer so
+// ReleasePixels does not pin the temporary transformed image.
+func (st *stickerWindow) schedulePixelRelease() {
+	if st.closed || st.pixelsReleased || st.bmp == nil || st.win == nil || st.angle != 0 || st.flipH {
+		return
+	}
+	st.pixelsReleased = true
+	win := st.win
+	bmp := st.bmp
+	win.Update(func() {
+		if st.closed || st.bmp != bmp {
+			return
+		}
+		bmp.ReleasePixels()
+	})
 }
 
 func encodeStickerPNG(pngBytes []byte, angle int, flipH bool) ([]byte, error) {
@@ -880,6 +908,7 @@ func (st *stickerWindow) view(c *ui.Context) {
 						} else {
 							ui.Image(c, st.bmp).Fill().Fit(ui.Contain)
 						}
+						st.schedulePixelRelease()
 					}
 				})
 

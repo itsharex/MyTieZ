@@ -437,3 +437,39 @@ func TestStickerSmallImageFillsMinWindowAndCopyErrorRollsBackIgnore(t *testing.T
 		t.Fatalf("expected hudSeq to increase across showHUD calls (%d -> %d)", seq1, sw.hudSeq)
 	}
 }
+
+func TestStickerPixelReleaseAndCloseCleanup(t *testing.T) {
+	stubStickerDisplay(t, mygo.Rectangle{X: 0, Y: 0, Width: 1920, Height: 1080}, 1)
+	st, a := newTestAppWithStore(t)
+	item := saveAsymmetricTestImage(t, st, 80, 80)
+
+	sw := a.openImageSticker(item)
+	if sw == nil || sw.bmp == nil {
+		t.Fatalf("expected sticker opened with decoded bitmap")
+	}
+
+	// Releasing CPU pixels on the unmodified DecodeBitmap must still render intact via remake.
+	sw.bmp.ReleasePixels()
+	tt := ui.NewTester(sw.view, sw.bounds.Width, sw.bounds.Height)
+	rendered := tt.Image()
+	if got := rendered.RGBAAt(20, 20); got.R < 100 || got.A < 250 {
+		t.Fatalf("expected released-pixel sticker to remain renderable, got %v", got)
+	}
+
+	// Rotating rebuilds the bitmap and clears pixelsReleased; schedulePixelRelease stays false when rotated or headless.
+	sw.pixelsReleased = true
+	sw.rotateCW()
+	if sw.pixelsReleased {
+		t.Fatalf("expected rebuildBitmap after rotateCW to reset pixelsReleased")
+	}
+	sw.schedulePixelRelease()
+	if sw.pixelsReleased {
+		t.Fatalf("expected schedulePixelRelease skipped when rotated or without native window")
+	}
+
+	sw.close()
+	if !sw.closed || sw.bmp != nil || sw.pngBytes != nil || sw.pixelsReleased || len(a.stickers.windows) != 0 {
+		t.Fatalf("expected sticker close to release all references, got closed=%v bmp=%v png=%d rel=%v open=%d",
+			sw.closed, sw.bmp != nil, len(sw.pngBytes), sw.pixelsReleased, len(a.stickers.windows))
+	}
+}

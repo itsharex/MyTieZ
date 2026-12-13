@@ -289,8 +289,12 @@ func TestReleaseHiddenMemoryPreservesWarmCaches(t *testing.T) {
 	}
 	a.appIcons.put("i1", &ui.Bitmap{})
 	a.richCache.spans = map[int64][]ui.Span{1: {{Text: "span"}}}
+	a.widePreview.hydratedID = 42
+	a.widePreview.hydratedItem = store.ClipItem{ID: 42, Text: "large hydrated payload"}
+	a.widePreview.selectedItemID = 42
+	a.widePreview.selectedText = "selected"
 
-	// Immediate hide release keeps warm caches intact instead of triggering an instantaneous 128 MB trim.
+	// Immediate hide release drops hydrated wide-preview payload while keeping warm caches intact.
 	a.releaseHiddenMemory()
 	if a.thumbs.len() != warmThumbCacheLimit {
 		t.Fatalf("expected %d warm thumbnails preserved on hide, got %d", warmThumbCacheLimit, a.thumbs.len())
@@ -298,8 +302,12 @@ func TestReleaseHiddenMemoryPreservesWarmCaches(t *testing.T) {
 	if a.appIcons.len() != 1 || len(a.richCache.spans) != 1 {
 		t.Fatalf("expected icons and richCache.spans preserved on hide, got icons=%d spans=%d", a.appIcons.len(), len(a.richCache.spans))
 	}
+	if a.widePreview.hydratedID != 0 || a.widePreview.hydratedItem.Text != "" || a.widePreview.selectedItemID != 0 || a.widePreview.selectedText != "" {
+		t.Fatalf("expected widePreview hydrated item and selection cleared on hide, got id=%d text=%q selID=%d sel=%q",
+			a.widePreview.hydratedID, a.widePreview.hydratedItem.Text, a.widePreview.selectedItemID, a.widePreview.selectedText)
+	}
 
-	// Clearing warm caches (invoked only if total working set remains >128 MB after 5s FreeOSMemory) evicts them.
+	// Clearing warm caches (invoked only if total working set remains >128 MB after FreeOSMemory) evicts them.
 	a.clearHiddenWarmCaches()
 	if a.thumbs.len() != 0 || a.appIcons.len() != 0 || len(a.richCache.spans) != 0 {
 		t.Fatalf("expected warm caches cleared, got thumbs=%d icons=%d spans=%d", a.thumbs.len(), a.appIcons.len(), len(a.richCache.spans))

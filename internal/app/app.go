@@ -355,6 +355,7 @@ func (a *clipApp) releaseHiddenMemory() {
 		}
 	}
 	a.widePreview.clearImageCache()
+	a.widePreview.invalidateHydrated(0)
 	a.widePreview.clearSelection()
 }
 

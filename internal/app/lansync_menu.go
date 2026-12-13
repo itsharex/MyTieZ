@@ -191,40 +191,40 @@ func (a *clipApp) buildLanSyncHeaderMenu(c *ui.Context, msgs locales.Messages, t
 	}
 
 	peers := a.settings.LanSyncTrustedPeers
-	switch {
-	case a.lanSync.sendingSnap:
-		lbl := msgs.LanMenuSendingHistory()
-		styleCardMenuItem(menu.Item(lbl).ID("lan-menu:send-busy").Disabled(true), lbl, "")
-	case !a.settings.LanSyncEnabled || len(peers) == 0:
-		lbl := msgs.LanMenuSendHistory()
-		styleCardMenuItem(menu.Item(lbl).ID("lan-menu:send-disabled").Disabled(true), lbl, "")
-	case len(peers) == 1:
-		p := peers[0]
-		lbl := msgs.LanMenuSendHistory()
-		if styleCardMenuItem(menu.Item(lbl).ID("lan-menu:send-one"), lbl, "").Chosen() {
-			a.sendAllHistoryToPeers([]store.LanTrustedPeer{p})
-		}
-	default:
-		lbl := msgs.LanMenuSendHistory()
-		sub := menu.Submenu(lbl, func(sm *ui.Menu) {
-			sm.MaxWidth(subMaxW)
-			for _, peer := range peers {
-				p := peer
-				name := lanPeerDisplayName(p)
-				if styleCardMenuItem(sm.Item(name).ID("lan-menu:send-peer:"+p.DeviceID), name, "").Chosen() {
-					a.sendAllHistoryToPeers([]store.LanTrustedPeer{p})
-				}
-			}
-			sm.Separator()
-			allLbl := msgs.LanMenuSendToAll()
-			if styleCardMenuItem(sm.Item(allLbl).ID("lan-menu:send-all"), allLbl, "").Chosen() {
-				a.sendAllHistoryToPeers(peers)
-			}
-		}).ID("lan-menu:send-sub")
-		styleCardMenuItem(sub, lbl, "")
-	}
-
 	if a.settings.LanSyncEnabled {
+		switch {
+		case a.lanSync.sendingSnap:
+			lbl := msgs.LanMenuSendingHistory()
+			styleCardMenuItem(menu.Item(lbl).ID("lan-menu:send-busy").Disabled(true), lbl, "")
+		case len(peers) == 0:
+			lbl := msgs.LanMenuSendHistory()
+			styleCardMenuItem(menu.Item(lbl).ID("lan-menu:send-disabled").Disabled(true), lbl, "")
+		case len(peers) == 1:
+			p := peers[0]
+			lbl := msgs.LanMenuSendHistory()
+			if styleCardMenuItem(menu.Item(lbl).ID("lan-menu:send-one"), lbl, "").Chosen() {
+				a.sendAllHistoryToPeers([]store.LanTrustedPeer{p})
+			}
+		default:
+			lbl := msgs.LanMenuSendHistory()
+			sub := menu.Submenu(lbl, func(sm *ui.Menu) {
+				sm.MaxWidth(subMaxW)
+				for _, peer := range peers {
+					p := peer
+					name := lanPeerDisplayName(p)
+					if styleCardMenuItem(sm.Item(name).ID("lan-menu:send-peer:"+p.DeviceID), name, "").Chosen() {
+						a.sendAllHistoryToPeers([]store.LanTrustedPeer{p})
+					}
+				}
+				sm.Separator()
+				allLbl := msgs.LanMenuSendToAll()
+				if styleCardMenuItem(sm.Item(allLbl).ID("lan-menu:send-all"), allLbl, "").Chosen() {
+					a.sendAllHistoryToPeers(peers)
+				}
+			}).ID("lan-menu:send-sub")
+			styleCardMenuItem(sub, lbl, "")
+		}
+
 		scanTitle := msgs.LanMenuScanCatchUp()
 		if styleCardMenuItem(menu.Item(scanTitle).ID("lan-menu:scan"), scanTitle, "").Chosen() {
 			a.refreshLanSyncDiscovery()
@@ -267,7 +267,9 @@ func (a *clipApp) buildLanSyncHeaderMenu(c *ui.Context, msgs locales.Messages, t
 		styleCardMenuItem(sub, peersTitle, "")
 	}
 
-	menu.Separator()
+	if a.settings.LanSyncEnabled || len(peers) > 0 {
+		menu.Separator()
+	}
 
 	settingsTitle := msgs.LanMenuSettings()
 	if styleCardMenuItem(menu.Item(settingsTitle).ID("lan-menu:settings"), settingsTitle, "").Chosen() {

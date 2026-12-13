@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"net"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -665,13 +666,31 @@ func TestLanSyncMenuInlinePeersAndThreeStateProbe(t *testing.T) {
 		t.Fatalf("expected submenu item width >= %.0f, got %.1f", lanSubMenuMinWidth-16, subItem.Bounds.W)
 	}
 
-	// Turning LAN sync off stops manager and clears cached probe states.
+	// Turning LAN sync off stops manager, clears cached probe states,
+	// and hides paired peer entries from the header menu (leaving only toggle + settings).
 	a.lanSync.menuOpen = false
 	tt.Frame()
 	a.settings.LanSyncEnabled = false
 	a.syncLanSyncConfig()
 	if st := a.lanSync.mgr.PeerProbeStatus(peerOnline.DeviceID).Status; st != lansync.PeerUnknown {
 		t.Fatalf("expected probe cache cleared when LAN sync disabled, got %v", st)
+	}
+	a.lanSync.menuOpen = true
+	tt.Frame()
+	tt.Frame()
+	wantDisabledMenu := []string{msgs.LanMenuToggle(), "-", msgs.LanMenuSettings()}
+	if got := tt.Menu(); !slices.Equal(got, wantDisabledMenu) {
+		t.Fatalf("expected disabled menu with 4 peers to be %q, got %q", wantDisabledMenu, got)
+	}
+	a.settings.LanSyncTrustedPeers = a.settings.LanSyncTrustedPeers[:1]
+	tt.Frame()
+	if got := tt.Menu(); !slices.Equal(got, wantDisabledMenu) {
+		t.Fatalf("expected disabled menu with 1 peer to be %q, got %q", wantDisabledMenu, got)
+	}
+	a.settings.LanSyncTrustedPeers = nil
+	tt.Frame()
+	if got := tt.Menu(); !slices.Equal(got, wantDisabledMenu) {
+		t.Fatalf("expected disabled menu with 0 peers to be %q, got %q", wantDisabledMenu, got)
 	}
 }
 

@@ -252,8 +252,8 @@ func (a *clipApp) buildLanSyncHeaderMenu(c *ui.Context, msgs locales.Messages, t
 		menu.Separator()
 	}
 
-	peers := a.settings.LanSyncTrustedPeers
 	if a.settings.LanSyncEnabled {
+		peers := a.settings.LanSyncTrustedPeers
 		switch {
 		case a.lanSync.sendingSnap:
 			lbl := msgs.LanMenuSendingHistory()
@@ -313,39 +313,35 @@ func (a *clipApp) buildLanSyncHeaderMenu(c *ui.Context, msgs locales.Messages, t
 				a.startLanSyncPairingWithToast()
 			}
 		}
-	}
 
-	if len(peers) > 0 {
-		if a.settings.LanSyncEnabled {
+		if len(peers) > 0 {
 			menu.Separator()
-		}
-		if len(peers) <= lanMenuInlinePeerLimit {
-			for _, peer := range peers {
-				p := peer
-				name := lansync.PeerDisplayName(p)
-				probe := a.lanPeerProbeStatus(p.DeviceID)
-				if styleLanPeerMenuItem(menu.Item(name).ID("lan-menu:peer:"+p.DeviceID), name, probe.Status, t).Chosen() {
-					a.testTrustedPeer(p)
-				}
-			}
-		} else {
-			peersTitle := msgs.LanMenuPeers(len(peers))
-			sub := menu.Submenu(peersTitle, func(sm *ui.Menu) {
-				sm.MaxWidth(subMaxW)
+			if len(peers) <= lanMenuInlinePeerLimit {
 				for _, peer := range peers {
 					p := peer
 					name := lansync.PeerDisplayName(p)
 					probe := a.lanPeerProbeStatus(p.DeviceID)
-					if styleLanPeerMenuItem(sm.Item(name).ID("lan-menu:peer:"+p.DeviceID), name, probe.Status, t).Chosen() {
+					if styleLanPeerMenuItem(menu.Item(name).ID("lan-menu:peer:"+p.DeviceID), name, probe.Status, t).Chosen() {
 						a.testTrustedPeer(p)
 					}
 				}
-			}).ID("lan-menu:peers")
-			styleCardMenuItem(sub, peersTitle, "")
+			} else {
+				peersTitle := msgs.LanMenuPeers(len(peers))
+				sub := menu.Submenu(peersTitle, func(sm *ui.Menu) {
+					sm.MaxWidth(subMaxW)
+					for _, peer := range peers {
+						p := peer
+						name := lansync.PeerDisplayName(p)
+						probe := a.lanPeerProbeStatus(p.DeviceID)
+						if styleLanPeerMenuItem(sm.Item(name).ID("lan-menu:peer:"+p.DeviceID), name, probe.Status, t).Chosen() {
+							a.testTrustedPeer(p)
+						}
+					}
+				}).ID("lan-menu:peers")
+				styleCardMenuItem(sub, peersTitle, "")
+			}
 		}
-	}
 
-	if a.settings.LanSyncEnabled || len(peers) > 0 {
 		menu.Separator()
 	}
 

@@ -274,9 +274,13 @@ func (a *clipApp) togglePin(id int64) {
 	if a.store == nil {
 		return
 	}
-	if _, err := a.store.TogglePin(id); err != nil {
+	pinned, err := a.store.TogglePin(id)
+	if err != nil {
 		log.Printf("toggle pin: %v", err)
 		return
+	}
+	if item, ok := a.lanSyncSnapshotForEvent(id); ok {
+		a.pushLanSyncItemEvent(item, "pin", pinned, nil, "")
 	}
 	a.syncQuickPasteHotkeys()
 	a.reload()
@@ -287,9 +291,13 @@ func (a *clipApp) deleteItem(id int64) {
 		return
 	}
 	a.closeFileMenus()
+	snap, hasSnap := a.lanSyncSnapshotForEvent(id)
 	if err := a.store.Delete(id); err != nil {
 		log.Printf("delete item: %v", err)
 		return
+	}
+	if hasSnap {
+		a.pushLanSyncItemEvent(snap, "delete", false, nil, "")
 	}
 	a.removeTempFilesForID(id)
 	a.removeIDFromQueueAndSelection(id)
@@ -367,6 +375,7 @@ func (a *clipApp) clearAll() {
 }
 
 func (a *clipApp) persistSettings() {
+	a.refreshLanSyncRuntimeOpts()
 	if a.persist.timer != nil {
 		a.persist.timer.Stop()
 		a.persist.timer = nil
@@ -381,6 +390,7 @@ func (a *clipApp) persistSettings() {
 }
 
 func (a *clipApp) schedulePersistSettings() {
+	a.refreshLanSyncRuntimeOpts()
 	a.persist.pending = true
 	if a.persist.timer != nil {
 		a.persist.timer.Reset(300 * time.Millisecond)
@@ -565,7 +575,11 @@ func (a *clipApp) pasteItemWithOptions(raw store.ClipItem, opts pasteOptions) bo
 	}
 	copyOnly := a.settings.ClickCopyOnly && !opts.forcePaste
 	willAutoHide := !copyOnly && !opts.fromBackground && a.panel != nil && !a.panelWin.pinned
-	if !copyOnly && a.settings.DeleteAfterPaste && a.store != nil && item.ID > 0 {
+	willDeleteAfterPaste := !copyOnly && a.settings.DeleteAfterPaste && a.store != nil && item.ID > 0
+	if item.ID > 0 && !willDeleteAfterPaste {
+		a.pushHistoryItemToLanSync(item.ID)
+	}
+	if willDeleteAfterPaste {
 		if err := a.store.Delete(item.ID); err != nil {
 			log.Printf("delete after paste: %v", err)
 		} else {
@@ -901,6 +915,7 @@ func (a *clipApp) drainSaveQueue() {
 			id := savedID
 			panel.Update(func() {
 				a.onItemSaved(id)
+				a.pushItemToLanSync(id)
 				if !panel.IsVisible() {
 					if a.loaded.revision != 0 {
 						a.settleHiddenState()

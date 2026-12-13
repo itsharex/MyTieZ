@@ -148,6 +148,7 @@ func (a *clipApp) setupAppLifecycle() {
 		a.quitting = false
 	})
 	mygo.App.OnWillQuit(func(*mygo.QuitEvent) {
+		a.stopLanSync()
 		sys.CancelGameModePaste()
 		sys.StopGlobalHotkeyHook()
 		if a.hotkeys.plainPaste != "" && mygo.App.IsReady() {

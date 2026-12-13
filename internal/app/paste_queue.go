@@ -156,17 +156,6 @@ func (a *clipApp) queuePositionOf(id int64) int {
 	return 0
 }
 
-func (a *clipApp) toggleMultiSelectMode() {
-	if a.multiSelect.active {
-		a.exitMultiSelect()
-		return
-	}
-	a.closeFileMenus()
-	a.tags.closeEditor()
-	a.multiSelect.active = true
-	a.multiSelect.items = nil
-}
-
 func (a *clipApp) enterMultiSelectWith(id int64) {
 	a.closeFileMenus()
 	a.tags.closeEditor()

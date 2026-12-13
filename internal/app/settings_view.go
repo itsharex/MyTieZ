@@ -23,6 +23,7 @@ type settingsGroupExpanded struct {
 	window           bool
 	shortcuts        bool
 	clipboard        bool
+	lanSync          bool
 	privacy          bool
 	appearance       bool
 	listLayout       bool

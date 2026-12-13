@@ -1,0 +1,549 @@
+package app
+
+import (
+	"fmt"
+	"testing"
+	"time"
+
+	"mytiez/internal/lansync"
+	"mytiez/internal/store"
+
+	"github.com/egoist/mygo/ui"
+)
+
+func startTestLanSync(t *testing.T, a *clipApp, deviceID, deviceName string) {
+	t.Helper()
+	a.settings.LanSyncEnabled = true
+	a.settings.LanSyncDeviceID = deviceID
+	a.lanSync.mgr = lansync.NewManager(a.store, lansync.Config{
+		Port:          0,
+		DiscoveryPort: -1,
+		DeviceID:      deviceID,
+		DeviceName:    deviceName,
+	}, a.lanSyncRuntimeOpts(), a.lanSyncCallbacks())
+	if err := a.lanSync.mgr.Start(); err != nil {
+		t.Fatalf("start %s: %v", deviceID, err)
+	}
+	t.Cleanup(a.stopLanSync)
+}
+
+func TestLanSyncAppRoundTripAndSettingsUI(t *testing.T) {
+	stA, err := store.OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stA.Close()
+
+	stB, err := store.OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stB.Close()
+
+	a := newClipApp(stA, nil)
+	b := newClipApp(stB, nil)
+	startTestLanSync(t, a, "app-a", "App-A")
+	startTestLanSync(t, b, "app-b", "App-B")
+
+	// Pair A with B using 6-digit one-time pairing code.
+	code, _, err := b.lanSync.mgr.StartPairing(lansync.DefaultPairingTTL)
+	if err != nil {
+		t.Fatalf("start pairing: %v", err)
+	}
+	addrB := fmt.Sprintf("127.0.0.1:%d", b.lanSync.mgr.ListenPort())
+	peerB, err := a.lanSync.mgr.PairWithPeer(addrB, code)
+	if err != nil {
+		t.Fatalf("pair A->B: %v", err)
+	}
+	a.upsertTrustedPeer(peerB)
+
+	itemA, err := stA.SaveText("lan synced note", store.SaveOptions{Deduplicate: true, MaxHistory: 50})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.pushItemToLanSync(itemA.ID)
+
+	deadline := time.Now().Add(2 * time.Second)
+	var itemsB []store.ClipItem
+	for time.Now().Before(deadline) {
+		itemsB, err = stB.List("", "", 10)
+		if err == nil && len(itemsB) == 1 {
+			break
+		}
+		time.Sleep(15 * time.Millisecond)
+	}
+	if len(itemsB) != 1 || itemsB[0].Text != "lan synced note" {
+		t.Fatalf("expected B to receive synced note, got %+v (err=%v)", itemsB, err)
+	}
+	if itemsB[0].OriginDeviceID != "app-a" {
+		t.Fatalf("expected OriginDeviceID=app-a, got %q", itemsB[0].OriginDeviceID)
+	}
+	if !b.lanSync.mgr.WasRecentlyReceived(itemsB[0].Hash) {
+		t.Fatalf("expected B to mark received hash to prevent re-broadcast loop")
+	}
+
+	// Verify multi-entry recent-hash buffer resists burst loop races.
+	b.lanSync.mgr.MarkReceived("burst-1")
+	b.lanSync.mgr.MarkReceived("burst-2")
+	if !b.lanSync.mgr.WasRecentlyReceived("burst-1") || !b.lanSync.mgr.WasRecentlyReceived("burst-2") {
+		t.Fatalf("expected both burst hashes to remain tracked in TTL set")
+	}
+
+	// Verify paused watcher stops outgoing push.
+	a.clipWatch.paused = true
+	itemPaused, err := stA.SaveText("paused-not-pushed", store.SaveOptions{Deduplicate: true, MaxHistory: 50})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.pushItemToLanSync(itemPaused.ID)
+	time.Sleep(80 * time.Millisecond)
+	if itemsCheck, _ := stB.List("", "", 10); len(itemsCheck) != 1 {
+		t.Fatalf("expected paused device not to push outgoing items, got %d items on B", len(itemsCheck))
+	}
+	a.clipWatch.paused = false
+
+	// Verify catch-up receive persists to history without overwriting the system clipboard.
+	prevWriteFn := writeClipItemFn
+	clipWrites := 0
+	writeClipItemFn = func(store.ClipItem, bool) error {
+		clipWrites++
+		return nil
+	}
+	defer func() { writeClipItemFn = prevWriteFn }()
+	b.lanSync.mgr.ReceiveCatchUp(lansync.Payload{
+		Seq:            99,
+		OriginDeviceID: "app-a",
+		OriginName:     "App-A",
+		Kind:           "text",
+		Content:        "caught-up-only-history",
+	})
+	if clipWrites != 0 {
+		t.Fatalf("expected catch-up receive not to overwrite clipboard, got %d writes", clipWrites)
+	}
+	if itemsAfterCatchUp, _ := stB.List("", "", 10); len(itemsAfterCatchUp) != 2 {
+		t.Fatalf("expected catch-up item saved in history, got %d items", len(itemsAfterCatchUp))
+	}
+
+	// Verify LatestLocalID tracks highest local ID even after older item dedup or remote insert.
+	itemA2, err := stA.SaveText("lan synced note 2", store.SaveOptions{Deduplicate: true, MaxHistory: 50})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := stA.SaveText("lan synced note", store.SaveOptions{Deduplicate: true, MaxHistory: 50}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := stA.SaveText("from-remote", store.SaveOptions{Deduplicate: true, MaxHistory: 50, OriginDeviceID: "app-b", OriginDeviceName: "App-B"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := stA.LatestLocalID(true); err != nil || got != itemA2.ID {
+		t.Fatalf("LatestLocalID() = (%d, %v), want %d", got, err, itemA2.ID)
+	}
+
+	// Verify Settings UI renders LAN sync top-level group cleanly with paired device list.
+	a.settingsPage.open = true
+	a.expanded.lanSync = true
+	tt := ui.NewTester(a.view, panelWidth, panelHeight)
+	tt.SetLocale("zh-Hans")
+	tt.Frame()
+}
+
+func TestLanSyncSnapshotMergeOverwriteAndHeaderMenu(t *testing.T) {
+	stA, err := store.OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stA.Close()
+	stB, err := store.OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stB.Close()
+
+	a := newClipApp(stA, nil)
+	b := newClipApp(stB, nil)
+	startTestLanSync(t, a, "snap-a", "Mac-A")
+	startTestLanSync(t, b, "snap-b", "Win-B")
+
+	code, _, err := b.lanSync.mgr.StartPairing(lansync.DefaultPairingTTL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	peerB, err := a.lanSync.mgr.PairWithPeer(fmt.Sprintf("127.0.0.1:%d", b.lanSync.mgr.ListenPort()), code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.upsertTrustedPeer(peerB)
+
+	if _, err := stA.SaveText("history-a-1", store.SaveOptions{Deduplicate: true, MaxHistory: 50}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := stA.SaveText("history-a-2", store.SaveOptions{Deduplicate: true, MaxHistory: 50}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := stB.SaveText("local-b-only", store.SaveOptions{Deduplicate: true, MaxHistory: 50}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Send full history A -> B and wait for pending snapshot on B.
+	a.sendAllHistoryToPeers(a.settings.LanSyncTrustedPeers)
+	waitUntil := func(cond func() bool, msg string) {
+		t.Helper()
+		deadline := time.Now().Add(3 * time.Second)
+		for time.Now().Before(deadline) {
+			if cond() {
+				return
+			}
+			time.Sleep(15 * time.Millisecond)
+		}
+		t.Fatal(msg)
+	}
+	waitUntil(func() bool { return b.lanSync.pendingSnap != nil }, "timed out waiting for pending snapshot on B")
+	if b.lanSync.pendingSnap.ItemCount != 2 {
+		t.Fatalf("expected pending snapshot ItemCount=2, got %d", b.lanSync.pendingSnap.ItemCount)
+	}
+
+	// Render header sync menu with pending snapshot open cleanly.
+	b.lanSync.menuOpen = true
+	tt := ui.NewTester(b.view, panelWidth, panelHeight)
+	tt.SetLocale("zh-Hans")
+	tt.Frame()
+	tt.Frame()
+
+	// Merge: B keeps local-b-only and imports A's 2 items (total 3).
+	b.applyPendingLanSnapshot(false)
+	waitUntil(func() bool {
+		items, _ := stB.List("", "", 20)
+		return !b.lanSync.applyingSnap && len(items) == 3
+	}, "expected 3 items on B after merge")
+
+	mergedItems, _ := stB.List("", "", 20)
+	for _, it := range mergedItems {
+		if it.Text == "history-a-1" || it.Text == "history-a-2" {
+			if it.OriginDeviceID != "snap-a" || it.OriginDeviceName != "Mac-A" || it.SourcePath != "" {
+				t.Fatalf("expected snapshot item %q stamped with sender origin and empty SourcePath, got %+v", it.Text, it)
+			}
+		}
+		if it.Text == "local-b-only" && it.OriginDeviceID != "" {
+			t.Fatalf("expected local-b-only to remain local, got %+v", it)
+		}
+	}
+
+	// Send again (including an item that originated from snap-b) and Overwrite.
+	if _, err := stA.SaveText("from-b-roundtrip", store.SaveOptions{
+		Deduplicate: true, MaxHistory: 50,
+		SourceApp: "wps.exe", SourcePath: "/foreign/wps",
+		OriginDeviceID: "snap-b", OriginDeviceName: "Win-B",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	waitUntil(func() bool { return !a.lanSync.sendingSnap }, "sender still busy")
+	a.sendAllHistoryToPeers(a.settings.LanSyncTrustedPeers)
+	waitUntil(func() bool { return b.lanSync.pendingSnap != nil }, "timed out waiting for 2nd snapshot")
+
+	b.applyPendingLanSnapshot(true)
+	waitUntil(func() bool {
+		items, _ := stB.List("", "", 20)
+		return !b.lanSync.applyingSnap && len(items) == 3
+	}, "expected 3 items on B after overwrite")
+	items, _ := stB.List("", "", 20)
+	for _, it := range items {
+		if it.Text == "local-b-only" {
+			t.Fatalf("expected local-b-only removed after overwrite")
+		}
+		if it.Text == "from-b-roundtrip" && (it.OriginDeviceID != "" || it.OriginDeviceName != "") {
+			t.Fatalf("expected self-origin item restored as local, got %+v", it)
+		}
+	}
+}
+
+func TestLanSyncSingleItemMutationEvents(t *testing.T) {
+	stA, err := store.OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stA.Close()
+	stB, err := store.OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stB.Close()
+
+	a := newClipApp(stA, nil)
+	b := newClipApp(stB, nil)
+	startTestLanSync(t, a, "evt-a", "Win-A")
+	startTestLanSync(t, b, "evt-b", "Mac-B")
+
+	code, _, err := b.lanSync.mgr.StartPairing(lansync.DefaultPairingTTL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	peerB, err := a.lanSync.mgr.PairWithPeer(fmt.Sprintf("127.0.0.1:%d", b.lanSync.mgr.ListenPort()), code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.upsertTrustedPeer(peerB)
+	for _, p := range b.lanSync.mgr.TrustedPeers() {
+		p.Addr = fmt.Sprintf("127.0.0.1:%d", a.lanSync.mgr.ListenPort())
+		b.upsertTrustedPeer(p)
+	}
+
+	waitUntil := func(cond func() bool, msg string) {
+		t.Helper()
+		deadline := time.Now().Add(2 * time.Second)
+		for time.Now().Before(deadline) {
+			if cond() {
+				return
+			}
+			time.Sleep(15 * time.Millisecond)
+		}
+		t.Fatal(msg)
+	}
+
+	// Save a Windows CRLF multi-line item on A and push to B (B stores LF).
+	itemA, err := stA.SaveText("line1\r\nline2", store.SaveOptions{Deduplicate: true, MaxHistory: 50})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.pushItemToLanSync(itemA.ID)
+	waitUntil(func() bool {
+		items, _ := stB.List("", "", 10)
+		return len(items) == 1
+	}, "expected B to receive CRLF item")
+
+	// 1. Pin on A -> B becomes pinned.
+	a.togglePin(itemA.ID)
+	waitUntil(func() bool {
+		items, _ := stB.List("", "", 10)
+		return len(items) == 1 && items[0].Pinned
+	}, "expected B item to become pinned")
+
+	// 2. Add tag on B (LF hash) -> A (CRLF hash) receives the tag.
+	itemsB, _ := stB.List("", "", 10)
+	b.addTagToItem(itemsB[0], "work")
+	waitUntil(func() bool {
+		got, err := stA.GetByID(itemA.ID)
+		return err == nil && len(got.Tags) == 1 && got.Tags[0] == "work"
+	}, "expected A CRLF item to receive tag from B")
+
+	// 3. Edit text on A -> B text updates.
+	a.textEditor.itemID = itemA.ID
+	a.textEditor.content = "edited-across-lan"
+	a.saveTextEditor()
+	waitUntil(func() bool {
+		items, _ := stB.List("", "", 10)
+		return len(items) == 1 && items[0].Text == "edited-across-lan"
+	}, "expected B item text updated after edit on A")
+
+	// 4. Delete edited item on B -> A deletes it too.
+	itemsB, _ = stB.List("", "", 10)
+	b.deleteItem(itemsB[0].ID)
+	waitUntil(func() bool {
+		items, _ := stA.List("", "", 10)
+		return len(items) == 0
+	}, "expected A item deleted after delete on B")
+
+	// 5. RichText pin & delete events must also sync across devices (KindRichText = "rich_text").
+	richA, err := stA.SaveText("wps rich note", store.SaveOptions{
+		Deduplicate: true, MaxHistory: 50,
+		HTML: "<p><b>wps rich note</b></p>", SourceApp: "wps.exe",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.pushItemToLanSync(richA.ID)
+	waitUntil(func() bool {
+		items, _ := stB.List("", store.KindRichText, 10)
+		return len(items) == 1 && items[0].Text == "wps rich note"
+	}, "expected B to receive rich_text item")
+	a.togglePin(richA.ID)
+	waitUntil(func() bool {
+		items, _ := stB.List("", store.KindRichText, 10)
+		return len(items) == 1 && items[0].Pinned
+	}, "expected B rich_text item to become pinned")
+	richItemsB, _ := stB.List("", store.KindRichText, 10)
+	b.deleteItem(richItemsB[0].ID)
+	waitUntil(func() bool {
+		items, _ := stA.List("", store.KindRichText, 10)
+		return len(items) == 0
+	}, "expected A rich_text item deleted after delete on B")
+
+	// 6. Remote dedup echo must NOT overwrite an existing local item's origin.
+	if _, err := stA.SaveText("local-echo-test", store.SaveOptions{
+		Deduplicate: true, MaxHistory: 50,
+		SourceApp: "baocode.exe", SourcePath: "/local/baocode.exe",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	echoSaved, err := stA.SaveText("local-echo-test", store.SaveOptions{
+		Deduplicate: true, MaxHistory: 50,
+		OriginDeviceID: "evt-b", OriginDeviceName: "Mac-B",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if echoSaved.OriginDeviceID != "" || echoSaved.OriginDeviceName != "" || echoSaved.SourceApp != "baocode.exe" {
+		t.Fatalf("expected dedup echo to preserve local origin, got %+v", echoSaved)
+	}
+
+	// 7. ClearAll on A must NOT wipe B's local items.
+	if _, err := stA.SaveText("temp-a", store.SaveOptions{Deduplicate: true, MaxHistory: 50}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := stB.SaveText("keep-b", store.SaveOptions{Deduplicate: true, MaxHistory: 50}); err != nil {
+		t.Fatal(err)
+	}
+	a.clearAll()
+	time.Sleep(100 * time.Millisecond)
+	if itemsCheck, _ := stB.List("", "", 10); len(itemsCheck) != 1 || itemsCheck[0].Text != "keep-b" {
+		t.Fatalf("expected ClearAll on A not to clear B, got %+v", itemsCheck)
+	}
+}
+
+func TestLanSyncHeaderButtonStylesAcrossThemes(t *testing.T) {
+	st, err := store.OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	a := newClipApp(st, nil)
+	tt := ui.NewTester(a.view, panelWidth, panelHeight)
+	tt.SetLocale("zh-Hans")
+
+	for _, themeID := range []string{"default", "matcha", "cyberpunk", "terminal"} {
+		a.settings.Theme = themeID
+		a.settings.LanSyncEnabled = false
+		a.lanSync.pendingSnap = nil
+		a.lanSync.menuOpen = false
+		tt.Frame()
+
+		a.settings.LanSyncEnabled = true
+		tt.Frame()
+
+		a.lanSync.pendingSnap = &lansync.PendingSnapshot{OriginName: "Mac-A", ItemCount: 3}
+		tt.Frame()
+
+		a.lanSync.menuOpen = true
+		tt.Frame()
+		a.lanSync.menuOpen = false
+		a.lanSync.pendingSnap = nil
+		tt.Frame()
+	}
+}
+
+func TestLanSyncGapCatchUpSnapshotFilterAndPasteNoEcho(t *testing.T) {
+	dirA, dirB := t.TempDir(), t.TempDir()
+	stA, err := store.OpenStore(dirA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stA.Close()
+	stB, err := store.OpenStore(dirB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stB.Close()
+
+	// Verify freshly generated LanSyncDeviceID is persisted across reloads.
+	cfg1, err := stA.LoadSettings()
+	if err != nil || cfg1.LanSyncDeviceID == "" {
+		t.Fatalf("LoadSettings #1: cfg=%+v err=%v", cfg1, err)
+	}
+	cfg2, err := stA.LoadSettings()
+	if err != nil || cfg2.LanSyncDeviceID != cfg1.LanSyncDeviceID {
+		t.Fatalf("expected persistent LanSyncDeviceID %q, got %q (err=%v)", cfg1.LanSyncDeviceID, cfg2.LanSyncDeviceID, err)
+	}
+
+	a := newClipApp(stA, nil)
+	b := newClipApp(stB, nil)
+	a.settings.LanSyncImages = false
+	b.settings.LanSyncImages = false
+	startTestLanSync(t, a, "gap-a", "A")
+	startTestLanSync(t, b, "gap-b", "B")
+
+	code, _, err := b.lanSync.mgr.StartPairing(lansync.DefaultPairingTTL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	peerB, err := a.lanSync.mgr.PairWithPeer(fmt.Sprintf("127.0.0.1:%d", b.lanSync.mgr.ListenPort()), code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.upsertTrustedPeer(peerB)
+	for _, p := range b.lanSync.mgr.TrustedPeers() {
+		p.Addr = fmt.Sprintf("127.0.0.1:%d", a.lanSync.mgr.ListenPort())
+		b.upsertTrustedPeer(p)
+	}
+
+	waitUntil := func(cond func() bool, msg string) {
+		t.Helper()
+		deadline := time.Now().Add(3 * time.Second)
+		for time.Now().Before(deadline) {
+			if cond() {
+				return
+			}
+			time.Sleep(15 * time.Millisecond)
+		}
+		t.Fatal(msg)
+	}
+
+	// 1. Live push seq 1 -> B advances LastSeq to 1.
+	it1, err := stA.SaveText("msg-1", store.SaveOptions{Deduplicate: true, MaxHistory: 50})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.pushItemToLanSync(it1.ID)
+	waitUntil(func() bool {
+		items, _ := stB.List("", "", 10)
+		return len(items) == 1 && b.lanSync.mgr.PeerLastSeq("gap-a") == it1.ID
+	}, "expected B to receive msg-1 and advance LastSeq")
+
+	// 2. Simulate B offline during msg-2 and msg-3, then live push msg-4.
+	// B must NOT jump LastSeq past 2 & 3; it must trigger catch-up and pull them.
+	if _, err := stA.SaveText("msg-2", store.SaveOptions{Deduplicate: true, MaxHistory: 50}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := stA.SaveText("msg-3", store.SaveOptions{Deduplicate: true, MaxHistory: 50}); err != nil {
+		t.Fatal(err)
+	}
+	it4, err := stA.SaveText("msg-4", store.SaveOptions{Deduplicate: true, MaxHistory: 50})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.pushItemToLanSync(it4.ID)
+	waitUntil(func() bool {
+		items, _ := stB.List("", "", 10)
+		return len(items) == 4 && b.lanSync.mgr.PeerLastSeq("gap-a") == it4.ID
+	}, "expected B to catch up missed msg-2 & msg-3 when live push msg-4 arrives with seq gap")
+
+	// 3. Pasting a remote-origin item on B must NOT echo it back to its origin peer A.
+	itemsB, _ := stB.List("", "", 10)
+	var remoteOnB store.ClipItem
+	for _, it := range itemsB {
+		if it.Text == "msg-1" {
+			remoteOnB = it
+			break
+		}
+	}
+	if err := stA.Delete(it1.ID); err != nil {
+		t.Fatal(err)
+	}
+	b.pushHistoryItemToLanSync(remoteOnB.ID)
+	time.Sleep(100 * time.Millisecond)
+	if itemsA, _ := stA.List("msg-1", "", 10); len(itemsA) != 0 {
+		t.Fatalf("expected pasting remote item on B not to echo back to origin A, got %+v", itemsA)
+	}
+
+	// 4. Full snapshot export must exclude KindFile and respect LanSyncImages=false.
+	if _, err := stA.SaveFiles([]string{"/local/only/file.txt"}, store.SaveOptions{Deduplicate: true, MaxHistory: 50}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := stA.SaveImage([]byte{0x89, 0x50, 0x4e, 0x47, 1, 2, 3}, store.SaveOptions{Deduplicate: true, MaxHistory: 50}); err != nil {
+		t.Fatal(err)
+	}
+	a.sendAllHistoryToPeers(a.settings.LanSyncTrustedPeers)
+	waitUntil(func() bool { return b.lanSync.pendingSnap != nil }, "timed out waiting for filtered snapshot")
+	if b.lanSync.pendingSnap.ItemCount != 3 || b.lanSync.pendingSnap.ImageCount != 0 {
+		t.Fatalf("expected 3 text items and 0 images in snapshot, got items=%d images=%d", b.lanSync.pendingSnap.ItemCount, b.lanSync.pendingSnap.ImageCount)
+	}
+}

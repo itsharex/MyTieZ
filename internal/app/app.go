@@ -86,6 +86,7 @@ type clipApp struct {
 	textEditor     textEditorState
 	widePreview    widePreviewState
 	stickers       stickerManagerState
+	lanSync        lanSyncState
 }
 
 type memTrimState struct {
@@ -114,6 +115,7 @@ func newClipApp(st *store.Store, iconPNG []byte) *clipApp {
 		thumbs:     newBitmapCacheWithBudget(1, maxThumbCacheBytes),
 		appIcons:   newBitmapCacheWithBudget(2, maxAppIconCacheBytes),
 	}
+	a.refreshLanSyncRuntimeOpts()
 	return a
 }
 
@@ -476,6 +478,7 @@ func (a *clipApp) ready() {
 		a.syncEdgeDocking()
 	}
 	a.reload()
+	a.initLanSync()
 	if supportsAutoUpdater() {
 		a.updater.timer = time.AfterFunc(5*time.Second, func() {
 			if a.panel != nil {

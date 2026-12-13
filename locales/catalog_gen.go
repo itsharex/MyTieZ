@@ -3326,16 +3326,6 @@ func (msgs Messages) SettingsCopyCleanupInvalid(lines string) string {
 	return Catalog.Format(msgs.locale, "settingsCopyCleanupInvalid", map[string]any{"lines": lines})
 }
 
-// HeaderMultiSelect says "多选"
-// in the language the app shows.
-func HeaderMultiSelect() string { return In(i18n.Locale()).HeaderMultiSelect() }
-
-// HeaderMultiSelect says "多选"
-// in the language of msgs.
-func (msgs Messages) HeaderMultiSelect() string {
-	return Catalog.Format(msgs.locale, "headerMultiSelect", nil)
-}
-
 // CardMenuMultiSelect says "选择多条"
 // in the language the app shows.
 func CardMenuMultiSelect() string { return In(i18n.Locale()).CardMenuMultiSelect() }
@@ -4054,4 +4044,644 @@ func SettingsAccessibilityOpenBtn() string { return In(i18n.Locale()).SettingsAc
 // in the language of msgs.
 func (msgs Messages) SettingsAccessibilityOpenBtn() string {
 	return Catalog.Format(msgs.locale, "settingsAccessibilityOpenBtn", nil)
+}
+
+// SettingsGroupLanSync says "局域网同步"
+// in the language the app shows.
+func SettingsGroupLanSync() string { return In(i18n.Locale()).SettingsGroupLanSync() }
+
+// SettingsGroupLanSync says "局域网同步"
+// in the language of msgs.
+func (msgs Messages) SettingsGroupLanSync() string {
+	return Catalog.Format(msgs.locale, "settingsGroupLanSync", nil)
+}
+
+// SettingsLanSync says "启用局域网同步"
+// in the language the app shows.
+func SettingsLanSync() string { return In(i18n.Locale()).SettingsLanSync() }
+
+// SettingsLanSync says "启用局域网同步"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSync() string {
+	return Catalog.Format(msgs.locale, "settingsLanSync", nil)
+}
+
+// SettingsLanSyncDesc says "在同网段设备间同步文本、富文本与图片"
+// in the language the app shows.
+func SettingsLanSyncDesc() string { return In(i18n.Locale()).SettingsLanSyncDesc() }
+
+// SettingsLanSyncDesc says "在同网段设备间同步文本、富文本与图片"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncDesc() string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncDesc", nil)
+}
+
+// SettingsLanSyncWriteClip says "实时写入系统剪贴板"
+// in the language the app shows.
+func SettingsLanSyncWriteClip() string { return In(i18n.Locale()).SettingsLanSyncWriteClip() }
+
+// SettingsLanSyncWriteClip says "实时写入系统剪贴板"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncWriteClip() string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncWriteClip", nil)
+}
+
+// SettingsLanSyncWriteClipDesc says "关闭后，收到的远端记录仅写入历史列表，不覆盖当前系统剪贴板"
+// in the language the app shows.
+func SettingsLanSyncWriteClipDesc() string { return In(i18n.Locale()).SettingsLanSyncWriteClipDesc() }
+
+// SettingsLanSyncWriteClipDesc says "关闭后，收到的远端记录仅写入历史列表，不覆盖当前系统剪贴板"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncWriteClipDesc() string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncWriteClipDesc", nil)
+}
+
+// SettingsLanSyncImages says "同步图片"
+// in the language the app shows.
+func SettingsLanSyncImages() string { return In(i18n.Locale()).SettingsLanSyncImages() }
+
+// SettingsLanSyncImages says "同步图片"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncImages() string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncImages", nil)
+}
+
+// SettingsLanSyncImagesDesc says "关闭后仅同步纯文本、富文本、链接与代码"
+// in the language the app shows.
+func SettingsLanSyncImagesDesc() string { return In(i18n.Locale()).SettingsLanSyncImagesDesc() }
+
+// SettingsLanSyncImagesDesc says "关闭后仅同步纯文本、富文本、链接与代码"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncImagesDesc() string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncImagesDesc", nil)
+}
+
+// SettingsLanSyncListen says "本机监听端口"
+// in the language the app shows.
+func SettingsLanSyncListen() string { return In(i18n.Locale()).SettingsLanSyncListen() }
+
+// SettingsLanSyncListen says "本机监听端口"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncListen() string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncListen", nil)
+}
+
+// SettingsLanSyncPortApply says "应用"
+// in the language the app shows.
+func SettingsLanSyncPortApply() string { return In(i18n.Locale()).SettingsLanSyncPortApply() }
+
+// SettingsLanSyncPortApply says "应用"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncPortApply() string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncPortApply", nil)
+}
+
+// SettingsLanSyncLocalIPs says "本机局域网地址"
+// in the language the app shows.
+func SettingsLanSyncLocalIPs() string { return In(i18n.Locale()).SettingsLanSyncLocalIPs() }
+
+// SettingsLanSyncLocalIPs says "本机局域网地址"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncLocalIPs() string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncLocalIPs", nil)
+}
+
+// SettingsLanSyncTestBtn says "测试连通"
+// in the language the app shows.
+func SettingsLanSyncTestBtn() string { return In(i18n.Locale()).SettingsLanSyncTestBtn() }
+
+// SettingsLanSyncTestBtn says "测试连通"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncTestBtn() string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncTestBtn", nil)
+}
+
+// SettingsLanSyncTestEmpty says "请先填写对端设备地址"
+// in the language the app shows.
+func SettingsLanSyncTestEmpty() string { return In(i18n.Locale()).SettingsLanSyncTestEmpty() }
+
+// SettingsLanSyncTestEmpty says "请先填写对端设备地址"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncTestEmpty() string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncTestEmpty", nil)
+}
+
+// SettingsLanSyncTestOK says "连通成功：{peer}（{name}）"
+// in the language the app shows.
+func SettingsLanSyncTestOK(peer string, name string) string {
+	return In(i18n.Locale()).SettingsLanSyncTestOK(peer, name)
+}
+
+// SettingsLanSyncTestOK says "连通成功：{peer}（{name}）"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncTestOK(peer string, name string) string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncTestOK", map[string]any{"peer": peer, "name": name})
+}
+
+// SettingsLanSyncTestErr says "连接失败（{peer}）：{err}"
+// in the language the app shows.
+func SettingsLanSyncTestErr(peer string, err string) string {
+	return In(i18n.Locale()).SettingsLanSyncTestErr(peer, err)
+}
+
+// SettingsLanSyncTestErr says "连接失败（{peer}）：{err}"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncTestErr(peer string, err string) string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncTestErr", map[string]any{"peer": peer, "err": err})
+}
+
+// SettingsLanSyncStartErr says "局域网同步启动失败：{err}"
+// in the language the app shows.
+func SettingsLanSyncStartErr(err string) string {
+	return In(i18n.Locale()).SettingsLanSyncStartErr(err)
+}
+
+// SettingsLanSyncStartErr says "局域网同步启动失败：{err}"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncStartErr(err string) string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncStartErr", map[string]any{"err": err})
+}
+
+// SettingsLanSyncOversize says "内容超过 16 MiB 上限，未通过局域网同步"
+// in the language the app shows.
+func SettingsLanSyncOversize() string { return In(i18n.Locale()).SettingsLanSyncOversize() }
+
+// SettingsLanSyncOversize says "内容超过 16 MiB 上限，未通过局域网同步"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncOversize() string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncOversize", nil)
+}
+
+// SettingsLanSyncPairSection says "设备配对"
+// in the language the app shows.
+func SettingsLanSyncPairSection() string { return In(i18n.Locale()).SettingsLanSyncPairSection() }
+
+// SettingsLanSyncPairSection says "设备配对"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncPairSection() string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncPairSection", nil)
+}
+
+// SettingsLanSyncGenCodeBtn says "生成配对码"
+// in the language the app shows.
+func SettingsLanSyncGenCodeBtn() string { return In(i18n.Locale()).SettingsLanSyncGenCodeBtn() }
+
+// SettingsLanSyncGenCodeBtn says "生成配对码"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncGenCodeBtn() string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncGenCodeBtn", nil)
+}
+
+// SettingsLanSyncStopCodeBtn says "关闭配对"
+// in the language the app shows.
+func SettingsLanSyncStopCodeBtn() string { return In(i18n.Locale()).SettingsLanSyncStopCodeBtn() }
+
+// SettingsLanSyncStopCodeBtn says "关闭配对"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncStopCodeBtn() string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncStopCodeBtn", nil)
+}
+
+// SettingsLanSyncCodeHint says "60 秒内有效，在另一台设备输入此配对码：{code}"
+// in the language the app shows.
+func SettingsLanSyncCodeHint(code string) string {
+	return In(i18n.Locale()).SettingsLanSyncCodeHint(code)
+}
+
+// SettingsLanSyncCodeHint says "60 秒内有效，在另一台设备输入此配对码：{code}"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncCodeHint(code string) string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncCodeHint", map[string]any{"code": code})
+}
+
+// SettingsLanSyncPairAddrPlaceholder says "对方地址，如 192.168.1.20:19847"
+// in the language the app shows.
+func SettingsLanSyncPairAddrPlaceholder() string {
+	return In(i18n.Locale()).SettingsLanSyncPairAddrPlaceholder()
+}
+
+// SettingsLanSyncPairAddrPlaceholder says "对方地址，如 192.168.1.20:19847"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncPairAddrPlaceholder() string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncPairAddrPlaceholder", nil)
+}
+
+// SettingsLanSyncPairCodePlaceholder says "6 位配对码"
+// in the language the app shows.
+func SettingsLanSyncPairCodePlaceholder() string {
+	return In(i18n.Locale()).SettingsLanSyncPairCodePlaceholder()
+}
+
+// SettingsLanSyncPairCodePlaceholder says "6 位配对码"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncPairCodePlaceholder() string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncPairCodePlaceholder", nil)
+}
+
+// SettingsLanSyncPairBtn says "配对"
+// in the language the app shows.
+func SettingsLanSyncPairBtn() string { return In(i18n.Locale()).SettingsLanSyncPairBtn() }
+
+// SettingsLanSyncPairBtn says "配对"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncPairBtn() string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncPairBtn", nil)
+}
+
+// SettingsLanSyncPairOK says "已配对设备：{name}"
+// in the language the app shows.
+func SettingsLanSyncPairOK(name string) string { return In(i18n.Locale()).SettingsLanSyncPairOK(name) }
+
+// SettingsLanSyncPairOK says "已配对设备：{name}"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncPairOK(name string) string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncPairOK", map[string]any{"name": name})
+}
+
+// SettingsLanSyncPairErr says "配对失败：{err}"
+// in the language the app shows.
+func SettingsLanSyncPairErr(err string) string { return In(i18n.Locale()).SettingsLanSyncPairErr(err) }
+
+// SettingsLanSyncPairErr says "配对失败：{err}"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncPairErr(err string) string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncPairErr", map[string]any{"err": err})
+}
+
+// SettingsLanSyncPairClosed says "对方未开启配对窗口或已超时"
+// in the language the app shows.
+func SettingsLanSyncPairClosed() string { return In(i18n.Locale()).SettingsLanSyncPairClosed() }
+
+// SettingsLanSyncPairClosed says "对方未开启配对窗口或已超时"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncPairClosed() string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncPairClosed", nil)
+}
+
+// SettingsLanSyncPairInvalidCode says "配对码不正确"
+// in the language the app shows.
+func SettingsLanSyncPairInvalidCode() string {
+	return In(i18n.Locale()).SettingsLanSyncPairInvalidCode()
+}
+
+// SettingsLanSyncPairInvalidCode says "配对码不正确"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncPairInvalidCode() string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncPairInvalidCode", nil)
+}
+
+// SettingsLanSyncTrustedTitle says "已配对设备"
+// in the language the app shows.
+func SettingsLanSyncTrustedTitle() string { return In(i18n.Locale()).SettingsLanSyncTrustedTitle() }
+
+// SettingsLanSyncTrustedTitle says "已配对设备"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncTrustedTitle() string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncTrustedTitle", nil)
+}
+
+// SettingsLanSyncTrustedEmpty says "暂无已配对设备，可生成配对码或输入对方地址配对"
+// in the language the app shows.
+func SettingsLanSyncTrustedEmpty() string { return In(i18n.Locale()).SettingsLanSyncTrustedEmpty() }
+
+// SettingsLanSyncTrustedEmpty says "暂无已配对设备，可生成配对码或输入对方地址配对"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncTrustedEmpty() string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncTrustedEmpty", nil)
+}
+
+// SettingsLanSyncRemoveBtn says "移除"
+// in the language the app shows.
+func SettingsLanSyncRemoveBtn() string { return In(i18n.Locale()).SettingsLanSyncRemoveBtn() }
+
+// SettingsLanSyncRemoveBtn says "移除"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncRemoveBtn() string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncRemoveBtn", nil)
+}
+
+// SettingsLanSyncDiscoveredTitle says "已发现设备"
+// in the language the app shows.
+func SettingsLanSyncDiscoveredTitle() string {
+	return In(i18n.Locale()).SettingsLanSyncDiscoveredTitle()
+}
+
+// SettingsLanSyncDiscoveredTitle says "已发现设备"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncDiscoveredTitle() string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncDiscoveredTitle", nil)
+}
+
+// SettingsLanSyncScanBtn says "扫描设备"
+// in the language the app shows.
+func SettingsLanSyncScanBtn() string { return In(i18n.Locale()).SettingsLanSyncScanBtn() }
+
+// SettingsLanSyncScanBtn says "扫描设备"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncScanBtn() string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncScanBtn", nil)
+}
+
+// SettingsLanSyncDiscoveredEmpty says "暂未发现其他局域网设备，点击「扫描设备」触发一次局域网探测"
+// in the language the app shows.
+func SettingsLanSyncDiscoveredEmpty() string {
+	return In(i18n.Locale()).SettingsLanSyncDiscoveredEmpty()
+}
+
+// SettingsLanSyncDiscoveredEmpty says "暂未发现其他局域网设备，点击「扫描设备」触发一次局域网探测"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncDiscoveredEmpty() string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncDiscoveredEmpty", nil)
+}
+
+// SettingsLanSyncPairingBadge says "等待配对"
+// in the language the app shows.
+func SettingsLanSyncPairingBadge() string { return In(i18n.Locale()).SettingsLanSyncPairingBadge() }
+
+// SettingsLanSyncPairingBadge says "等待配对"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncPairingBadge() string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncPairingBadge", nil)
+}
+
+// SettingsLanSyncFillPairBtn says "填入配对"
+// in the language the app shows.
+func SettingsLanSyncFillPairBtn() string { return In(i18n.Locale()).SettingsLanSyncFillPairBtn() }
+
+// SettingsLanSyncFillPairBtn says "填入配对"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncFillPairBtn() string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncFillPairBtn", nil)
+}
+
+// SettingsLanSyncLastSeen says "最近在线：{time}"
+// in the language the app shows.
+func SettingsLanSyncLastSeen(time_ string) string {
+	return In(i18n.Locale()).SettingsLanSyncLastSeen(time_)
+}
+
+// SettingsLanSyncLastSeen says "最近在线：{time}"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncLastSeen(time_ string) string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncLastSeen", map[string]any{"time": time_})
+}
+
+// SettingsLanSyncJustNow says "刚刚"
+// in the language the app shows.
+func SettingsLanSyncJustNow() string { return In(i18n.Locale()).SettingsLanSyncJustNow() }
+
+// SettingsLanSyncJustNow says "刚刚"
+// in the language of msgs.
+func (msgs Messages) SettingsLanSyncJustNow() string {
+	return Catalog.Format(msgs.locale, "settingsLanSyncJustNow", nil)
+}
+
+// HeaderLanSync says "局域网同步"
+// in the language the app shows.
+func HeaderLanSync() string { return In(i18n.Locale()).HeaderLanSync() }
+
+// HeaderLanSync says "局域网同步"
+// in the language of msgs.
+func (msgs Messages) HeaderLanSync() string {
+	return Catalog.Format(msgs.locale, "headerLanSync", nil)
+}
+
+// HeaderLanSyncTooltipOn says "局域网同步（已开启）"
+// in the language the app shows.
+func HeaderLanSyncTooltipOn() string { return In(i18n.Locale()).HeaderLanSyncTooltipOn() }
+
+// HeaderLanSyncTooltipOn says "局域网同步（已开启）"
+// in the language of msgs.
+func (msgs Messages) HeaderLanSyncTooltipOn() string {
+	return Catalog.Format(msgs.locale, "headerLanSyncTooltipOn", nil)
+}
+
+// HeaderLanSyncTooltipPending says "收到来自 {name} 的全部历史"
+// in the language the app shows.
+func HeaderLanSyncTooltipPending(name string) string {
+	return In(i18n.Locale()).HeaderLanSyncTooltipPending(name)
+}
+
+// HeaderLanSyncTooltipPending says "收到来自 {name} 的全部历史"
+// in the language of msgs.
+func (msgs Messages) HeaderLanSyncTooltipPending(name string) string {
+	return Catalog.Format(msgs.locale, "headerLanSyncTooltipPending", map[string]any{"name": name})
+}
+
+// LanMenuToggle says "局域网同步"
+// in the language the app shows.
+func LanMenuToggle() string { return In(i18n.Locale()).LanMenuToggle() }
+
+// LanMenuToggle says "局域网同步"
+// in the language of msgs.
+func (msgs Messages) LanMenuToggle() string {
+	return Catalog.Format(msgs.locale, "lanMenuToggle", nil)
+}
+
+// LanMenuSendHistory says "发送全部历史"
+// in the language the app shows.
+func LanMenuSendHistory() string { return In(i18n.Locale()).LanMenuSendHistory() }
+
+// LanMenuSendHistory says "发送全部历史"
+// in the language of msgs.
+func (msgs Messages) LanMenuSendHistory() string {
+	return Catalog.Format(msgs.locale, "lanMenuSendHistory", nil)
+}
+
+// LanMenuSendingHistory says "正在发送历史..."
+// in the language the app shows.
+func LanMenuSendingHistory() string { return In(i18n.Locale()).LanMenuSendingHistory() }
+
+// LanMenuSendingHistory says "正在发送历史..."
+// in the language of msgs.
+func (msgs Messages) LanMenuSendingHistory() string {
+	return Catalog.Format(msgs.locale, "lanMenuSendingHistory", nil)
+}
+
+// LanMenuSendToAll says "所有已配对设备"
+// in the language the app shows.
+func LanMenuSendToAll() string { return In(i18n.Locale()).LanMenuSendToAll() }
+
+// LanMenuSendToAll says "所有已配对设备"
+// in the language of msgs.
+func (msgs Messages) LanMenuSendToAll() string {
+	return Catalog.Format(msgs.locale, "lanMenuSendToAll", nil)
+}
+
+// LanMenuScanCatchUp says "扫描并补齐"
+// in the language the app shows.
+func LanMenuScanCatchUp() string { return In(i18n.Locale()).LanMenuScanCatchUp() }
+
+// LanMenuScanCatchUp says "扫描并补齐"
+// in the language of msgs.
+func (msgs Messages) LanMenuScanCatchUp() string {
+	return Catalog.Format(msgs.locale, "lanMenuScanCatchUp", nil)
+}
+
+// LanMenuPairCodeActive says "配对码：{code}"
+// in the language the app shows.
+func LanMenuPairCodeActive(code string) string { return In(i18n.Locale()).LanMenuPairCodeActive(code) }
+
+// LanMenuPairCodeActive says "配对码：{code}"
+// in the language of msgs.
+func (msgs Messages) LanMenuPairCodeActive(code string) string {
+	return Catalog.Format(msgs.locale, "lanMenuPairCodeActive", map[string]any{"code": code})
+}
+
+// LanMenuPairCodeCopied says "已复制配对码：{code}"
+// in the language the app shows.
+func LanMenuPairCodeCopied(code string) string { return In(i18n.Locale()).LanMenuPairCodeCopied(code) }
+
+// LanMenuPairCodeCopied says "已复制配对码：{code}"
+// in the language of msgs.
+func (msgs Messages) LanMenuPairCodeCopied(code string) string {
+	return Catalog.Format(msgs.locale, "lanMenuPairCodeCopied", map[string]any{"code": code})
+}
+
+// LanMenuPeers says "已配对设备（{count}）"
+// in the language the app shows.
+func LanMenuPeers(count int) string { return In(i18n.Locale()).LanMenuPeers(count) }
+
+// LanMenuPeers says "已配对设备（{count}）"
+// in the language of msgs.
+func (msgs Messages) LanMenuPeers(count int) string {
+	return Catalog.Format(msgs.locale, "lanMenuPeers", map[string]any{"count": count})
+}
+
+// LanMenuSettings says "同步设置..."
+// in the language the app shows.
+func LanMenuSettings() string { return In(i18n.Locale()).LanMenuSettings() }
+
+// LanMenuSettings says "同步设置..."
+// in the language of msgs.
+func (msgs Messages) LanMenuSettings() string {
+	return Catalog.Format(msgs.locale, "lanMenuSettings", nil)
+}
+
+// LanSnapPendingMenu says "收到历史（{count}）"
+// in the language the app shows.
+func LanSnapPendingMenu(count int) string { return In(i18n.Locale()).LanSnapPendingMenu(count) }
+
+// LanSnapPendingMenu says "收到历史（{count}）"
+// in the language of msgs.
+func (msgs Messages) LanSnapPendingMenu(count int) string {
+	return Catalog.Format(msgs.locale, "lanSnapPendingMenu", map[string]any{"count": count})
+}
+
+// LanSnapMerge says "合并历史"
+// in the language the app shows.
+func LanSnapMerge() string { return In(i18n.Locale()).LanSnapMerge() }
+
+// LanSnapMerge says "合并历史"
+// in the language of msgs.
+func (msgs Messages) LanSnapMerge() string {
+	return Catalog.Format(msgs.locale, "lanSnapMerge", nil)
+}
+
+// LanSnapOverwrite says "覆盖全部历史"
+// in the language the app shows.
+func LanSnapOverwrite() string { return In(i18n.Locale()).LanSnapOverwrite() }
+
+// LanSnapOverwrite says "覆盖全部历史"
+// in the language of msgs.
+func (msgs Messages) LanSnapOverwrite() string {
+	return Catalog.Format(msgs.locale, "lanSnapOverwrite", nil)
+}
+
+// LanSnapIgnore says "忽略"
+// in the language the app shows.
+func LanSnapIgnore() string { return In(i18n.Locale()).LanSnapIgnore() }
+
+// LanSnapIgnore says "忽略"
+// in the language of msgs.
+func (msgs Messages) LanSnapIgnore() string {
+	return Catalog.Format(msgs.locale, "lanSnapIgnore", nil)
+}
+
+// LanSnapReceivedToast says "收到来自 {name} 的全部历史（{count} 条），请在同步菜单处理"
+// in the language the app shows.
+func LanSnapReceivedToast(name string, count int) string {
+	return In(i18n.Locale()).LanSnapReceivedToast(name, count)
+}
+
+// LanSnapReceivedToast says "收到来自 {name} 的全部历史（{count} 条），请在同步菜单处理"
+// in the language of msgs.
+func (msgs Messages) LanSnapReceivedToast(name string, count int) string {
+	return Catalog.Format(msgs.locale, "lanSnapReceivedToast", map[string]any{"name": name, "count": count})
+}
+
+// LanSnapSendDone says "已发送全部历史给 {name}（{count} 条）"
+// in the language the app shows.
+func LanSnapSendDone(name string, count int) string {
+	return In(i18n.Locale()).LanSnapSendDone(name, count)
+}
+
+// LanSnapSendDone says "已发送全部历史给 {name}（{count} 条）"
+// in the language of msgs.
+func (msgs Messages) LanSnapSendDone(name string, count int) string {
+	return Catalog.Format(msgs.locale, "lanSnapSendDone", map[string]any{"name": name, "count": count})
+}
+
+// LanSnapSendErr says "发送历史失败：{err}"
+// in the language the app shows.
+func LanSnapSendErr(err string) string { return In(i18n.Locale()).LanSnapSendErr(err) }
+
+// LanSnapSendErr says "发送历史失败：{err}"
+// in the language of msgs.
+func (msgs Messages) LanSnapSendErr(err string) string {
+	return Catalog.Format(msgs.locale, "lanSnapSendErr", map[string]any{"err": err})
+}
+
+// LanSnapSendPartial says "已发送给 {sent}/{total} 台设备，部分失败：{err}"
+// in the language the app shows.
+func LanSnapSendPartial(sent int, total int, err string) string {
+	return In(i18n.Locale()).LanSnapSendPartial(sent, total, err)
+}
+
+// LanSnapSendPartial says "已发送给 {sent}/{total} 台设备，部分失败：{err}"
+// in the language of msgs.
+func (msgs Messages) LanSnapSendPartial(sent int, total int, err string) string {
+	return Catalog.Format(msgs.locale, "lanSnapSendPartial", map[string]any{"sent": sent, "total": total, "err": err})
+}
+
+// LanSnapApplyErr says "导入历史失败：{err}"
+// in the language the app shows.
+func LanSnapApplyErr(err string) string { return In(i18n.Locale()).LanSnapApplyErr(err) }
+
+// LanSnapApplyErr says "导入历史失败：{err}"
+// in the language of msgs.
+func (msgs Messages) LanSnapApplyErr(err string) string {
+	return Catalog.Format(msgs.locale, "lanSnapApplyErr", map[string]any{"err": err})
+}
+
+// LanSnapReplaceDone says "已覆盖全部历史，共导入 {count} 条"
+// in the language the app shows.
+func LanSnapReplaceDone(count int) string { return In(i18n.Locale()).LanSnapReplaceDone(count) }
+
+// LanSnapReplaceDone says "已覆盖全部历史，共导入 {count} 条"
+// in the language of msgs.
+func (msgs Messages) LanSnapReplaceDone(count int) string {
+	return Catalog.Format(msgs.locale, "lanSnapReplaceDone", map[string]any{"count": count})
+}
+
+// LanSnapConfirmOverwriteTitle says "覆盖全部历史"
+// in the language the app shows.
+func LanSnapConfirmOverwriteTitle() string { return In(i18n.Locale()).LanSnapConfirmOverwriteTitle() }
+
+// LanSnapConfirmOverwriteTitle says "覆盖全部历史"
+// in the language of msgs.
+func (msgs Messages) LanSnapConfirmOverwriteTitle() string {
+	return Catalog.Format(msgs.locale, "lanSnapConfirmOverwriteTitle", nil)
+}
+
+// LanSnapConfirmOverwriteMsg says "将清空本机全部剪贴板历史（含置顶与标签），并替换为来自 {name} 的 {count} …"
+// in the language the app shows.
+func LanSnapConfirmOverwriteMsg(name string, count int) string {
+	return In(i18n.Locale()).LanSnapConfirmOverwriteMsg(name, count)
+}
+
+// LanSnapConfirmOverwriteMsg says "将清空本机全部剪贴板历史（含置顶与标签），并替换为来自 {name} 的 {count} …"
+// in the language of msgs.
+func (msgs Messages) LanSnapConfirmOverwriteMsg(name string, count int) string {
+	return Catalog.Format(msgs.locale, "lanSnapConfirmOverwriteMsg", map[string]any{"name": name, "count": count})
 }

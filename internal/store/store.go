@@ -59,9 +59,11 @@ type ClipItem struct {
 	ImagePath  string
 	Files      []string
 	Preview    string
-	SourceApp  string
-	SourcePath string
-	ByteSize   int64
+	SourceApp        string
+	SourcePath       string
+	OriginDeviceID   string
+	OriginDeviceName string
+	ByteSize         int64
 	Pinned     bool
 	Tags       []string
 	UseCount   int
@@ -71,13 +73,15 @@ type ClipItem struct {
 }
 
 type SaveOptions struct {
-	Deduplicate     bool
-	MaxHistory      int
-	SourceApp       string
-	SourcePath      string
-	HTML            string
-	Tags            []string
-	PrecomputedHash string
+	Deduplicate      bool
+	MaxHistory       int
+	SourceApp        string
+	SourcePath       string
+	OriginDeviceID   string
+	OriginDeviceName string
+	HTML             string
+	Tags             []string
+	PrecomputedHash  string
 }
 
 type Store struct {
@@ -235,6 +239,8 @@ CREATE TABLE IF NOT EXISTS clip_items (
 	preview TEXT NOT NULL DEFAULT '',
 	source_app TEXT NOT NULL DEFAULT '',
 	source_path TEXT NOT NULL DEFAULT '',
+	origin_device_id TEXT NOT NULL DEFAULT '',
+	origin_device_name TEXT NOT NULL DEFAULT '',
 	byte_size INTEGER NOT NULL DEFAULT 0,
 	pinned INTEGER NOT NULL DEFAULT 0,
 	pin_order INTEGER NOT NULL DEFAULT 0,
@@ -252,6 +258,9 @@ CREATE TABLE IF NOT EXISTS app_settings (
 	if _, err := db.Exec(schema); err != nil {
 		return err
 	}
+	if err := ensureClipItemsColumns(db); err != nil {
+		return err
+	}
 	const indexes = `
 CREATE INDEX IF NOT EXISTS idx_clip_items_order ON clip_items(pinned DESC, pin_order ASC, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_clip_items_order_id ON clip_items(pinned DESC, pin_order ASC, updated_at DESC, id DESC);
@@ -263,6 +272,50 @@ CREATE INDEX IF NOT EXISTS idx_clip_items_tags ON clip_items(tags_json) WHERE ta
 `
 	_, err := db.Exec(indexes)
 	return err
+}
+
+func ensureClipItemsColumns(db *sql.DB) error {
+	rows, err := db.Query(`PRAGMA table_info(clip_items)`)
+	if err != nil {
+		return err
+	}
+	existing := make(map[string]struct{})
+	for rows.Next() {
+		var (
+			cid         int
+			name, ctype string
+			notNull     int
+			dfltValue   sql.NullString
+			pk          int
+		)
+		if err := rows.Scan(&cid, &name, &ctype, &notNull, &dfltValue, &pk); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		existing[name] = struct{}{}
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	migrations := []struct {
+		col string
+		ddl string
+	}{
+		{"origin_device_id", `ALTER TABLE clip_items ADD COLUMN origin_device_id TEXT NOT NULL DEFAULT ''`},
+		{"origin_device_name", `ALTER TABLE clip_items ADD COLUMN origin_device_name TEXT NOT NULL DEFAULT ''`},
+	}
+	for _, m := range migrations {
+		if _, ok := existing[m.col]; ok {
+			continue
+		}
+		if _, err := db.Exec(m.ddl); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *Store) BaseDir() string {
@@ -309,6 +362,8 @@ func scanRawItem(r rowScanner) (ClipItem, error) {
 		&it.Preview,
 		&it.SourceApp,
 		&it.SourcePath,
+		&it.OriginDeviceID,
+		&it.OriginDeviceName,
 		&it.ByteSize,
 		&pinnedInt,
 		&tagsJSON,

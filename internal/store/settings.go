@@ -1,7 +1,9 @@
 package store
 
 import (
+	"crypto/rand"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -9,6 +11,16 @@ import (
 	"slices"
 	"strings"
 )
+
+// LanTrustedPeer stores a paired LAN sync peer's identity, shared key, last address, and sync cursor.
+type LanTrustedPeer struct {
+	DeviceID   string `json:"device_id"`
+	DeviceName string `json:"device_name"`
+	Addr       string `json:"addr"`
+	KeyBase64  string `json:"key_base64"`
+	LastSeen   int64  `json:"last_seen,omitempty"`
+	LastSeq    int64  `json:"last_seq,omitempty"`
+}
 
 // Settings holds persisted user preferences for the clipboard manager.
 type Settings struct {
@@ -69,6 +81,12 @@ type Settings struct {
 	WindowWidth              int      `json:"window_width"`
 	WindowHeight             int      `json:"window_height"`
 	LastUpdateCheck          int64    `json:"last_update_check"`
+	LanSyncEnabled      bool             `json:"lan_sync_enabled"`
+	LanSyncDeviceID     string           `json:"lan_sync_device_id"`
+	LanSyncPort         int              `json:"lan_sync_port"`
+	LanSyncImages       bool             `json:"lan_sync_images"`
+	LanSyncWriteClip    bool             `json:"lan_sync_write_clip"`
+	LanSyncTrustedPeers []LanTrustedPeer `json:"lan_sync_trusted_peers,omitempty"`
 }
 
 func defaultPasteMethodForOS(goos string) string {
@@ -130,7 +148,19 @@ func DefaultSettings() Settings {
 		ShowSourceIcon:      true,
 		WindowWidth:         defW,
 		WindowHeight:        defH,
+		LanSyncDeviceID:     newLanDeviceID(),
+		LanSyncPort:         19847,
+		LanSyncImages:       true,
+		LanSyncWriteClip:    true,
 	}
+}
+
+func newLanDeviceID() string {
+	var b [8]byte
+	if _, err := rand.Read(b[:]); err == nil {
+		return hex.EncodeToString(b[:])
+	}
+	return "mytiez-device"
 }
 
 func (s *Store) LoadSettings() (Settings, error) {
@@ -138,11 +168,13 @@ func (s *Store) LoadSettings() (Settings, error) {
 	var raw string
 	err := s.db.QueryRow(`SELECT value FROM app_settings WHERE key = 'config'`).Scan(&raw)
 	if err == sql.ErrNoRows {
+		_ = s.SaveSettings(cfg)
 		return cfg, nil
 	}
 	if err != nil {
 		return cfg, err
 	}
+	cfg.LanSyncDeviceID = ""
 	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
 		return DefaultSettings(), err
 	}
@@ -203,7 +235,51 @@ func (s *Store) LoadSettings() (Settings, error) {
 	if cfg.WindowHeight < 300 {
 		cfg.WindowHeight = DefaultSettings().WindowHeight
 	}
+	deviceIDGenerated := false
+	if strings.TrimSpace(cfg.LanSyncDeviceID) == "" {
+		cfg.LanSyncDeviceID = newLanDeviceID()
+		deviceIDGenerated = true
+	}
+	if cfg.LanSyncPort <= 0 || cfg.LanSyncPort > 65535 {
+		cfg.LanSyncPort = 19847
+	}
+	cfg.LanSyncTrustedPeers = normalizeLanTrustedPeers(cfg.LanSyncTrustedPeers)
+	if deviceIDGenerated {
+		_ = s.SaveSettings(cfg)
+	}
 	return cfg, nil
+}
+
+func normalizeLanTrustedPeers(in []LanTrustedPeer) []LanTrustedPeer {
+	if len(in) == 0 {
+		return nil
+	}
+	seen := make(map[string]struct{}, len(in))
+	out := make([]LanTrustedPeer, 0, len(in))
+	for _, p := range in {
+		p.DeviceID = strings.TrimSpace(p.DeviceID)
+		p.DeviceName = strings.TrimSpace(p.DeviceName)
+		p.Addr = strings.TrimSpace(p.Addr)
+		p.KeyBase64 = strings.TrimSpace(p.KeyBase64)
+		if p.DeviceID == "" || p.KeyBase64 == "" {
+			continue
+		}
+		if _, dup := seen[p.DeviceID]; dup {
+			continue
+		}
+		seen[p.DeviceID] = struct{}{}
+		if p.LastSeq < 0 {
+			p.LastSeq = 0
+		}
+		if p.LastSeen < 0 {
+			p.LastSeen = 0
+		}
+		out = append(out, p)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 func (s *Store) SaveSettings(cfg Settings) error {

@@ -155,3 +155,63 @@ func TestBackupZipEncryptedPasswordFlow(t *testing.T) {
 		t.Fatalf("expected 1 imported, got %+v", imp)
 	}
 }
+
+func TestBackupReplaceMode(t *testing.T) {
+	srcStore, err := OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer srcStore.Close()
+
+	if _, err := srcStore.SaveText("from-src-1", SaveOptions{Deduplicate: true, MaxHistory: 50, OriginDeviceID: "dev-a", OriginDeviceName: "DevA"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := srcStore.SaveText("from-src-2", SaveOptions{Deduplicate: true, MaxHistory: 50}); err != nil {
+		t.Fatal(err)
+	}
+	zipPath := filepath.Join(t.TempDir(), "snap.zip")
+	if _, err := srcStore.ExportBackupZip(zipPath, ""); err != nil {
+		t.Fatalf("export: %v", err)
+	}
+
+	dstStore, err := OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dstStore.Close()
+
+	oldItem, err := dstStore.SaveText("old-pinned", SaveOptions{Deduplicate: true, MaxHistory: 50})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := dstStore.TogglePin(oldItem.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	imp, err := dstStore.ImportBackupZipMode(zipPath, "", true)
+	if err != nil {
+		t.Fatalf("replace import: %v", err)
+	}
+	if imp.Imported != 2 {
+		t.Fatalf("expected 2 imported, got %+v", imp)
+	}
+	items, err := dstStore.List("", "", 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 2 {
+		t.Fatalf("expected exactly 2 items after replace, got %d", len(items))
+	}
+	foundOrigin := false
+	for _, it := range items {
+		if it.Text == "old-pinned" {
+			t.Fatalf("expected old-pinned to be cleared on replace")
+		}
+		if it.Text == "from-src-1" && it.OriginDeviceID == "dev-a" && it.OriginDeviceName == "DevA" {
+			foundOrigin = true
+		}
+	}
+	if !foundOrigin {
+		t.Fatalf("expected OriginDeviceID/Name preserved across backup export/import, got %+v", items)
+	}
+}

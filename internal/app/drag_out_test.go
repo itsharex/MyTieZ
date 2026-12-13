@@ -161,7 +161,7 @@ func TestCardDragGestureLifecycleAndClickCoexistence(t *testing.T) {
 	}
 
 	// 4. Multi-select mode disables drag-out so clicks/drags only select.
-	a.toggleMultiSelectMode()
+	a.enterMultiSelectWith(0)
 	tt.Frame()
 	rect, _ = tt.Find("drag me out")
 	tt.Press(rect.X+20, rect.Y+rect.H/2)

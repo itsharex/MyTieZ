@@ -213,6 +213,7 @@ func (a *clipApp) applyExternalEdit(itemID int64, tmpPath, newText string) bool 
 	if _, ok := a.extEdit.watches[tmpPath]; !ok {
 		return false
 	}
+	oldItem, hasOld := a.lanSyncSnapshotForEvent(itemID)
 	if _, err := a.store.UpdateText(itemID, newText, a.updateTextOptions()); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			a.stopExternalEditWatch(tmpPath)
@@ -222,6 +223,9 @@ func (a *clipApp) applyExternalEdit(itemID int64, tmpPath, newText string) bool 
 		}
 		log.Printf("sync external edit item %d: %v", itemID, err)
 		return false
+	}
+	if hasOld {
+		a.pushLanSyncItemEvent(oldItem, "edit", false, nil, newText)
 	}
 	a.richCache.invalidate(itemID)
 	if a.panel == nil || a.panel.IsVisible() {

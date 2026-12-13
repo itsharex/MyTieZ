@@ -141,7 +141,7 @@ func TestSettingsAndQuickPaste(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(250 * time.Millisecond)
-	tt.Wheel(panelWidth/2, panelHeight/2, 0, 180)
+	tt.Wheel(panelWidth/2, panelHeight/2, 0, 240)
 	tt.Advance(250 * time.Millisecond)
 	for _, tc := range []struct {
 		itemLabel string

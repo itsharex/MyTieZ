@@ -94,9 +94,13 @@ func (a *clipApp) addTagToItem(item store.ClipItem, raw string) {
 		}
 	}
 	next := append(append([]string{}, item.Tags...), tag)
-	if _, err := a.store.UpdateTags(item.ID, next); err != nil {
+	updated, err := a.store.UpdateTags(item.ID, next)
+	if err != nil {
 		log.Printf("update tags: %v", err)
 		return
+	}
+	if snap, ok := a.lanSyncSnapshotForEvent(item.ID); ok {
+		a.pushLanSyncItemEvent(snap, "tags", false, updated, "")
 	}
 	a.tags.input = ""
 	if a.tags.editingID != 0 {
@@ -125,9 +129,13 @@ func (a *clipApp) removeTagFromItem(item store.ClipItem, target string) {
 			next = append(next, existing)
 		}
 	}
-	if _, err := a.store.UpdateTags(item.ID, next); err != nil {
+	updated, err := a.store.UpdateTags(item.ID, next)
+	if err != nil {
 		log.Printf("update tags: %v", err)
 		return
+	}
+	if snap, ok := a.lanSyncSnapshotForEvent(item.ID); ok {
+		a.pushLanSyncItemEvent(snap, "tags", false, updated, "")
 	}
 	a.widePreview.invalidateHydrated(item.ID)
 	a.reload()
@@ -353,45 +361,45 @@ func (a *clipApp) renderTagEditorInline(c *ui.Context, t *ui.Theme, item store.C
 				}
 			}).
 			Children(func() {
-			m := a.themeMetrics()
-			inp := ui.TextInput(c, &a.tags.input).Bind(&a.tags.inputHandle).
-				Placeholder(msgs.TagsInputPlaceholder()).
-				Grow(1).Height(26).Padding(0, 8).Radius(m.RadiusMicro).
-				FontSize(12).Background(t.Background).Border(1, t.Border).Label(msgs.TagsInputLabel())
-			if a.tags.focusPending {
-				a.tags.focusPending = false
-				a.tags.inputHandle.Focus(c)
-			}
-			if inp.Submitted() {
-				a.addTagToItem(item, a.tags.input)
-			}
-
-			addBtn := ui.ButtonBase(c).Height(26).Padding(0, 9).Radius(m.RadiusMicro).Label(msgs.TagsAddA11y())
-			addBg := t.Accent
-			if addBtn.Hovered() {
-				addBg = t.AccentHover
-			}
-			addBtn.Background(addBg).
-				OnClick(func() {
+				m := a.themeMetrics()
+				inp := ui.TextInput(c, &a.tags.input).Bind(&a.tags.inputHandle).
+					Placeholder(msgs.TagsInputPlaceholder()).
+					Grow(1).Height(26).Padding(0, 8).Radius(m.RadiusMicro).
+					FontSize(12).Background(t.Background).Border(1, t.Border).Label(msgs.TagsInputLabel())
+				if a.tags.focusPending {
+					a.tags.focusPending = false
+					a.tags.inputHandle.Focus(c)
+				}
+				if inp.Submitted() {
 					a.addTagToItem(item, a.tags.input)
-				}).
-				Children(func() {
-					ui.Text(c, msgs.TagsAddBtn()).FontSize(11.5).FontWeight(600).TextColor(t.AccentText)
-				})
+				}
 
-			doneBtn := ui.ButtonBase(c).Height(26).Padding(0, 9).Radius(m.RadiusMicro).Label(msgs.TagsDoneA11y())
-			doneBg := t.Surface
-			if doneBtn.Hovered() {
-				doneBg = t.SurfaceHover
-			}
-			doneBtn.Background(doneBg).Border(1, t.Border).
-				OnClick(func() {
-					a.tags.closeEditor()
-				}).
-				Children(func() {
-					ui.Text(c, msgs.TagsDoneBtn()).FontSize(11.5).FontWeight(600).TextColor(t.TextMuted)
-				})
-		})
+				addBtn := ui.ButtonBase(c).Height(26).Padding(0, 9).Radius(m.RadiusMicro).Label(msgs.TagsAddA11y())
+				addBg := t.Accent
+				if addBtn.Hovered() {
+					addBg = t.AccentHover
+				}
+				addBtn.Background(addBg).
+					OnClick(func() {
+						a.addTagToItem(item, a.tags.input)
+					}).
+					Children(func() {
+						ui.Text(c, msgs.TagsAddBtn()).FontSize(11.5).FontWeight(600).TextColor(t.AccentText)
+					})
+
+				doneBtn := ui.ButtonBase(c).Height(26).Padding(0, 9).Radius(m.RadiusMicro).Label(msgs.TagsDoneA11y())
+				doneBg := t.Surface
+				if doneBtn.Hovered() {
+					doneBg = t.SurfaceHover
+				}
+				doneBtn.Background(doneBg).Border(1, t.Border).
+					OnClick(func() {
+						a.tags.closeEditor()
+					}).
+					Children(func() {
+						ui.Text(c, msgs.TagsDoneBtn()).FontSize(11.5).FontWeight(600).TextColor(t.TextMuted)
+					})
+			})
 
 		if len(suggestions) > 0 {
 			ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(ts.Gap + 1).Children(func() {

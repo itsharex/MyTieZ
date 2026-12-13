@@ -1,13 +1,11 @@
 {
   "@@locale": "zh-Hans",
-
   "trayTooltip": "MyTieZ",
   "trayOpen": "打开剪贴板",
   "trayPauseWatch": "暂停监听剪贴板",
   "trayClearUnpinned": "清空未置顶记录",
   "trayAutostart": "开机自启动",
   "trayQuit": "退出",
-
   "headerPin": "固定窗口",
   "headerClearUnpinned": "清空记录",
   "headerSettings": "设置",
@@ -20,7 +18,9 @@
   "sortButtonLabel": "记录排序: {mode}",
   "@sortButtonLabel": {
     "placeholders": {
-      "mode": { "type": "String" }
+      "mode": {
+        "type": "String"
+      }
     }
   },
   "sortModeActivity": "最近活动",
@@ -34,7 +34,6 @@
   "tabImage": "图片",
   "tabFile": "文件",
   "scrollTop": "回到顶部",
-
   "emptyTitle": "暂无剪贴板记录",
   "emptySubtitle": "复制文本、图片或文件后将自动出现在这里",
   "cardPinned": "置顶",
@@ -49,43 +48,60 @@
   "cardFilesMore": "等共 {count} 个文件",
   "@cardFilesMore": {
     "placeholders": {
-      "count": { "type": "int", "example": "3" }
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
     }
   },
   "fileMenuShowInFolder": "在文件夹中显示",
   "fileMenuShowNamedFolder": "在文件夹中显示：{name}",
   "@fileMenuShowNamedFolder": {
     "placeholders": {
-      "name": { "type": "String", "example": "docs" }
+      "name": {
+        "type": "String",
+        "example": "docs"
+      }
     }
   },
   "fileMenuMissing": "文件不存在或已移动",
   "fileMenuMoreOmitted": "其余 {count} 个文件未显示，请在文件夹中查看",
   "@fileMenuMoreOmitted": {
     "placeholders": {
-      "count": { "type": "int", "example": "10" }
+      "count": {
+        "type": "int",
+        "example": "10"
+      }
     }
   },
   "timeJustNow": "< 1分钟",
   "timeMinutesAgo": "{count}分钟前",
   "@timeMinutesAgo": {
     "placeholders": {
-      "count": { "type": "int", "example": "5" }
+      "count": {
+        "type": "int",
+        "example": "5"
+      }
     }
   },
   "timeHoursAgo": "{count}小时前",
   "@timeHoursAgo": {
     "placeholders": {
-      "count": { "type": "int", "example": "2" }
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
     }
   },
   "timeDaysAgo": "{count}天前",
   "@timeDaysAgo": {
     "placeholders": {
-      "count": { "type": "int", "example": "1" }
+      "count": {
+        "type": "int",
+        "example": "1"
+      }
     }
   },
-
   "statusCopied": "已复制到剪贴板",
   "statusAccessibilityRequired": "需要授予「辅助功能」权限才能自动粘贴（已复制到剪贴板）",
   "statusOpenUrlErr": "打开链接失败: {err}",
@@ -96,7 +112,6 @@
   "statusOpenFileErr": "打开文件失败: {err}",
   "statusFileMissing": "文件不存在或已移动",
   "errAppNotFound": "未找到指定程序: {name}",
-
   "openAppDefault": "系统默认",
   "openAppFilterExe": "应用程序",
   "openAppDialogTitle": "选择{kind}默认打开程序",
@@ -107,7 +122,6 @@
   "openAppResetA11y": "恢复{kind}默认打开方式",
   "openAppPickBtn": "选择程序",
   "openAppPickA11y": "选择{kind}打开程序",
-
   "tagsExpandAll": "展开全部标签",
   "tagsRemoveA11y": "移除标签 {tag}",
   "tagsInputPlaceholder": "输入标签回车添加...",
@@ -119,7 +133,6 @@
   "tagsSelectA11y": "选择标签 {tag}",
   "tagsPopoverTitle": "标签",
   "tagsFilterA11y": "筛选标签 {tag}",
-
   "settingsTitle": "设置",
   "settingsSearchPlaceholder": "搜索设置…",
   "settingsSearchLabel": "搜索设置",
@@ -139,7 +152,6 @@
   "settingsSectionCapture": "采集与历史",
   "settingsSectionPasteBehavior": "粘贴行为",
   "settingsSwitchA11y": "切换{title}",
-
   "settingsAutostart": "开机自启动",
   "settingsAutostartDesc": "开启后会写入当前用户注册表启动项",
   "settingsAutostartMacDesc": "开启后在登录 macOS 时自动启动",
@@ -155,7 +167,9 @@
   "settingsTrayCreateErr": "创建系统托盘图标失败: {err}",
   "@settingsTrayCreateErr": {
     "placeholders": {
-      "err": { "type": "String" }
+      "err": {
+        "type": "String"
+      }
     }
   },
   "settingsQuitApp": "退出应用",
@@ -177,7 +191,6 @@
   "settingsRestartAdminDesc": "用于向管理员权限窗口粘贴内容",
   "settingsRestartBtn": "重启",
   "settingsRestartAdminErr": "以管理员身份重启失败: {err}",
-
   "settingsHotkey": "呼出快捷键",
   "settingsHotkeyDesc": "点击右侧按钮后按下组合键",
   "settingsHotkeyDescRecording": "按下目标组合键，按 Esc 取消",
@@ -223,7 +236,6 @@
   "settingsPasteMethodShiftInsertDesc": "标准粘贴方式，兼容性最强",
   "settingsPasteMethodCtrlVDesc": "模拟 Ctrl+V，适用于部分编辑器或旧应用",
   "settingsPasteMethodGameModeDesc": "逐字符模拟键盘输入（仅文本），适合全屏游戏",
-
   "settingsLanguage": "语言",
   "settingsLangZh": "简体",
   "settingsLangTw": "繁體",
@@ -269,7 +281,6 @@
   "settingsShowAllCardActionsDesc": "开启后显示打开、标签等全部快捷按钮；关闭后仅保留置顶、删除及富文本纯文本粘贴，其余操作仍可通过右键菜单使用",
   "settingsHideCardActions": "悬停显示卡片操作",
   "settingsShowSourceIcon": "显示来源应用图标",
-
   "settingsDataDir": "本地存储目录",
   "settingsOpenDir": "打开目录",
   "settingsOpenDirErr": "打开目录失败: {err}",
@@ -318,13 +329,19 @@
   "clearItemCount": "{count} 条",
   "@clearItemCount": {
     "placeholders": {
-      "count": { "type": "int", "example": "12" }
+      "count": {
+        "type": "int",
+        "example": "12"
+      }
     }
   },
   "statusClearedCount": "已清空 {count} 条记录",
   "@statusClearedCount": {
     "placeholders": {
-      "count": { "type": "int", "example": "5" }
+      "count": {
+        "type": "int",
+        "example": "5"
+      }
     }
   },
   "toastUndo": "撤销",
@@ -384,7 +401,9 @@
   "settingsCopyAppToggleA11y": "启用或停用 {app} 规则",
   "@settingsCopyAppToggleA11y": {
     "placeholders": {
-      "app": { "type": "String" }
+      "app": {
+        "type": "String"
+      }
     }
   },
   "settingsCopyActionIgnore": "不记录",
@@ -392,19 +411,25 @@
   "settingsCopyActionToggleA11y": "切换 {app} 的处理方式",
   "@settingsCopyActionToggleA11y": {
     "placeholders": {
-      "app": { "type": "String" }
+      "app": {
+        "type": "String"
+      }
     }
   },
   "settingsCopyAppDeleteA11y": "删除 {app} 规则",
   "@settingsCopyAppDeleteA11y": {
     "placeholders": {
-      "app": { "type": "String" }
+      "app": {
+        "type": "String"
+      }
     }
   },
   "settingsCopyAppCleanupA11y": "{app} 专属清洗规则",
   "@settingsCopyAppCleanupA11y": {
     "placeholders": {
-      "app": { "type": "String" }
+      "app": {
+        "type": "String"
+      }
     }
   },
   "settingsCopyCleanupRules": "全局文本清洗规则",
@@ -413,15 +438,19 @@
   "settingsCopyCleanupInvalid": "第 {lines} 行清洗规则无效，已自动忽略",
   "@settingsCopyCleanupInvalid": {
     "placeholders": {
-      "lines": { "type": "String" }
+      "lines": {
+        "type": "String"
+      }
     }
   },
-  "headerMultiSelect": "多选",
   "cardMenuMultiSelect": "选择多条",
   "multiSelectCount": "已选 {count} 项",
   "@multiSelectCount": {
     "placeholders": {
-      "count": { "type": "int", "example": "3" }
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
     }
   },
   "multiSelectStartQueue": "顺序粘贴",
@@ -431,14 +460,23 @@
   "multiSelectCopiedPartial": "已复制 {copied}/{total} 项（已跳过不兼容类型）",
   "@multiSelectCopiedPartial": {
     "placeholders": {
-      "copied": { "type": "int", "example": "2" },
-      "total": { "type": "int", "example": "3" }
+      "copied": {
+        "type": "int",
+        "example": "2"
+      },
+      "total": {
+        "type": "int",
+        "example": "3"
+      }
     }
   },
   "queueRemaining": "队列剩余 {count} 项",
   "@queueRemaining": {
     "placeholders": {
-      "count": { "type": "int", "example": "2" }
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
     }
   },
   "queuePasteNext": "下一条",
@@ -446,14 +484,23 @@
   "queueStartedToast": "顺序粘贴队列已就绪（{count} 项），按 {hotkey} 依次粘贴",
   "@queueStartedToast": {
     "placeholders": {
-      "count": { "type": "int", "example": "3" },
-      "hotkey": { "type": "String", "example": "Alt+Shift+V" }
+      "count": {
+        "type": "int",
+        "example": "3"
+      },
+      "hotkey": {
+        "type": "String",
+        "example": "Alt+Shift+V"
+      }
     }
   },
   "queueStartedNoHotkeyToast": "顺序粘贴队列已就绪（{count} 项），请点击底部「下一条」或在设置中配置快捷键",
   "@queueStartedNoHotkeyToast": {
     "placeholders": {
-      "count": { "type": "int", "example": "3" }
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
     }
   },
   "settingsSequentialPaste": "顺序粘贴模式",
@@ -469,7 +516,9 @@
   "statusSaveImageErr": "保存图片失败: {err}",
   "@statusSaveImageErr": {
     "placeholders": {
-      "err": { "type": "String" }
+      "err": {
+        "type": "String"
+      }
     }
   },
   "cardMenuCopyPaths": "复制文件路径",
@@ -483,14 +532,18 @@
   "textEditorSaveErr": "保存失败: {err}",
   "@textEditorSaveErr": {
     "placeholders": {
-      "err": { "type": "String" }
+      "err": {
+        "type": "String"
+      }
     }
   },
   "settingsElevatedAutostart": "以管理员身份开机自启",
   "settingsElevatedAutostartErr": "设置管理员开机自启失败: {err}",
   "@settingsElevatedAutostartErr": {
     "placeholders": {
-      "err": { "type": "String" }
+      "err": {
+        "type": "String"
+      }
     }
   },
   "cardActionPinSticker": "桌面贴图",
@@ -505,19 +558,27 @@
   "stickerOpacityHUD": "透明度 {pct}%",
   "@stickerOpacityHUD": {
     "placeholders": {
-      "pct": { "type": "int", "example": "80" }
+      "pct": {
+        "type": "int",
+        "example": "80"
+      }
     }
   },
   "stickerZoomHUD": "缩放 {pct}%",
   "@stickerZoomHUD": {
     "placeholders": {
-      "pct": { "type": "int", "example": "100" }
+      "pct": {
+        "type": "int",
+        "example": "100"
+      }
     }
   },
   "statusStickerOpenErr": "打开桌面贴图失败: {err}",
   "@statusStickerOpenErr": {
     "placeholders": {
-      "err": { "type": "String" }
+      "err": {
+        "type": "String"
+      }
     }
   },
   "previewActionPaste": "粘贴",
@@ -537,36 +598,261 @@
   "settingsThemeExportErr": "导出主题失败: {err}",
   "@settingsThemeExportErr": {
     "placeholders": {
-      "err": { "type": "String" }
+      "err": {
+        "type": "String"
+      }
     }
   },
   "settingsThemeImportDone": "已导入主题「{name}」",
   "@settingsThemeImportDone": {
     "placeholders": {
-      "name": { "type": "String" }
+      "name": {
+        "type": "String"
+      }
     }
   },
   "settingsThemeImportErr": "导入主题失败: {err}",
   "@settingsThemeImportErr": {
     "placeholders": {
-      "err": { "type": "String" }
+      "err": {
+        "type": "String"
+      }
     }
   },
   "settingsThemeDeleteA11y": "删除自定义主题 {name}",
   "@settingsThemeDeleteA11y": {
     "placeholders": {
-      "name": { "type": "String" }
+      "name": {
+        "type": "String"
+      }
     }
   },
   "settingsThemeDeleted": "已删除主题「{name}」",
   "@settingsThemeDeleted": {
     "placeholders": {
-      "name": { "type": "String" }
+      "name": {
+        "type": "String"
+      }
     }
   },
   "toastOpenSettings": "前往授权",
   "settingsAccessibility": "辅助功能权限",
   "settingsAccessibilityGrantedDesc": "已授权，自动粘贴与全局快捷键粘贴可正常使用",
   "settingsAccessibilityRequiredDesc": "未授权，当前仅能复制；授权后支持自动粘贴",
-  "settingsAccessibilityOpenBtn": "打开设置"
+  "settingsAccessibilityOpenBtn": "打开设置",
+  "settingsGroupLanSync": "局域网同步",
+  "settingsLanSync": "启用局域网同步",
+  "settingsLanSyncDesc": "在同网段设备间同步文本、富文本与图片",
+  "settingsLanSyncWriteClip": "实时写入系统剪贴板",
+  "settingsLanSyncWriteClipDesc": "关闭后，收到的远端记录仅写入历史列表，不覆盖当前系统剪贴板",
+  "settingsLanSyncImages": "同步图片",
+  "settingsLanSyncImagesDesc": "关闭后仅同步纯文本、富文本、链接与代码",
+  "settingsLanSyncListen": "本机监听端口",
+  "settingsLanSyncPortApply": "应用",
+  "settingsLanSyncLocalIPs": "本机局域网地址",
+  "settingsLanSyncTestBtn": "测试连通",
+  "settingsLanSyncTestEmpty": "请先填写对端设备地址",
+  "settingsLanSyncTestOK": "连通成功：{peer}（{name}）",
+  "@settingsLanSyncTestOK": {
+    "placeholders": {
+      "peer": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsLanSyncTestErr": "连接失败（{peer}）：{err}",
+  "@settingsLanSyncTestErr": {
+    "placeholders": {
+      "peer": {
+        "type": "String"
+      },
+      "err": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsLanSyncStartErr": "局域网同步启动失败：{err}",
+  "@settingsLanSyncStartErr": {
+    "placeholders": {
+      "err": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsLanSyncOversize": "内容超过 16 MiB 上限，未通过局域网同步",
+  "settingsLanSyncPairSection": "设备配对",
+  "settingsLanSyncGenCodeBtn": "生成配对码",
+  "settingsLanSyncStopCodeBtn": "关闭配对",
+  "settingsLanSyncCodeHint": "60 秒内有效，在另一台设备输入此配对码：{code}",
+  "@settingsLanSyncCodeHint": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsLanSyncPairAddrPlaceholder": "对方地址，如 192.168.1.20:19847",
+  "settingsLanSyncPairCodePlaceholder": "6 位配对码",
+  "settingsLanSyncPairBtn": "配对",
+  "settingsLanSyncPairOK": "已配对设备：{name}",
+  "@settingsLanSyncPairOK": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsLanSyncPairErr": "配对失败：{err}",
+  "@settingsLanSyncPairErr": {
+    "placeholders": {
+      "err": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsLanSyncPairClosed": "对方未开启配对窗口或已超时",
+  "settingsLanSyncPairInvalidCode": "配对码不正确",
+  "settingsLanSyncTrustedTitle": "已配对设备",
+  "settingsLanSyncTrustedEmpty": "暂无已配对设备，可生成配对码或输入对方地址配对",
+  "settingsLanSyncRemoveBtn": "移除",
+  "settingsLanSyncDiscoveredTitle": "已发现设备",
+  "settingsLanSyncScanBtn": "扫描设备",
+  "settingsLanSyncDiscoveredEmpty": "暂未发现其他局域网设备，点击「扫描设备」触发一次局域网探测",
+  "settingsLanSyncPairingBadge": "等待配对",
+  "settingsLanSyncFillPairBtn": "填入配对",
+  "settingsLanSyncLastSeen": "最近在线：{time}",
+  "@settingsLanSyncLastSeen": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsLanSyncJustNow": "刚刚",
+  "headerLanSync": "局域网同步",
+  "headerLanSyncTooltipOn": "局域网同步（已开启）",
+  "headerLanSyncTooltipPending": "收到来自 {name} 的全部历史",
+  "@headerLanSyncTooltipPending": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lanMenuToggle": "局域网同步",
+  "lanMenuSendHistory": "发送全部历史",
+  "lanMenuSendingHistory": "正在发送历史...",
+  "lanMenuSendToAll": "所有已配对设备",
+  "lanMenuScanCatchUp": "扫描并补齐",
+  "lanMenuPairCodeActive": "配对码：{code}",
+  "@lanMenuPairCodeActive": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "lanMenuPairCodeCopied": "已复制配对码：{code}",
+  "@lanMenuPairCodeCopied": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "lanMenuPeers": "已配对设备（{count}）",
+  "@lanMenuPeers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lanMenuSettings": "同步设置...",
+  "lanSnapPendingMenu": "收到历史（{count}）",
+  "@lanSnapPendingMenu": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lanSnapMerge": "合并历史",
+  "lanSnapOverwrite": "覆盖全部历史",
+  "lanSnapIgnore": "忽略",
+  "lanSnapReceivedToast": "收到来自 {name} 的全部历史（{count} 条），请在同步菜单处理",
+  "@lanSnapReceivedToast": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lanSnapSendDone": "已发送全部历史给 {name}（{count} 条）",
+  "@lanSnapSendDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lanSnapSendErr": "发送历史失败：{err}",
+  "@lanSnapSendErr": {
+    "placeholders": {
+      "err": {
+        "type": "String"
+      }
+    }
+  },
+  "lanSnapSendPartial": "已发送给 {sent}/{total} 台设备，部分失败：{err}",
+  "@lanSnapSendPartial": {
+    "placeholders": {
+      "sent": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "err": {
+        "type": "String"
+      }
+    }
+  },
+  "lanSnapApplyErr": "导入历史失败：{err}",
+  "@lanSnapApplyErr": {
+    "placeholders": {
+      "err": {
+        "type": "String"
+      }
+    }
+  },
+  "lanSnapReplaceDone": "已覆盖全部历史，共导入 {count} 条",
+  "@lanSnapReplaceDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lanSnapConfirmOverwriteTitle": "覆盖全部历史",
+  "lanSnapConfirmOverwriteMsg": "将清空本机全部剪贴板历史（含置顶与标签），并替换为来自 {name} 的 {count} 条记录，此操作无法撤销。",
+  "@lanSnapConfirmOverwriteMsg": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

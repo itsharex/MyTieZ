@@ -175,9 +175,14 @@ func (a *clipApp) saveTextEditor() {
 	}
 
 	id := a.textEditor.itemID
-	if _, err := a.store.UpdateText(id, a.textEditor.content, a.updateTextOptions()); err != nil {
+	newText := a.textEditor.content
+	oldItem, hasOld := a.lanSyncSnapshotForEvent(id)
+	if _, err := a.store.UpdateText(id, newText, a.updateTextOptions()); err != nil {
 		a.setStatus(locales.TextEditorSaveErr(err.Error()))
 		return
+	}
+	if hasOld {
+		a.pushLanSyncItemEvent(oldItem, "edit", false, nil, newText)
 	}
 	a.richCache.invalidate(id)
 	a.widePreview.invalidateHydrated(id)

@@ -24,13 +24,10 @@ const (
 	topSettleDuration             = 72 * time.Millisecond
 )
 
-func (a *clipApp) renderHeaderIconBtn(c *ui.Context, icon *ui.SVG, label string, active, danger bool, onClick func()) ui.Element {
+func (a *clipApp) styleHeaderChromeBtn(c *ui.Context, btn ui.Element, active, danger bool) ui.Color {
 	t := c.Theme()
-	m := a.themeMetrics()
 	mo := a.themeMotion()
 	cs := a.compiledTheme(t)
-	btn := ui.ButtonBase(c).Size(m.HeaderBtnSize, m.HeaderBtnSize).Center().Radius(m.HeaderBtnRadius).Label(label)
-	a.attachTooltip(c, btn, label)
 	bg, border := cs.ChromeRestColors()
 	fg := t.Text
 	hovered := btn.Hovered()
@@ -61,10 +58,18 @@ func (a *clipApp) renderHeaderIconBtn(c *ui.Context, icon *ui.SVG, label string,
 	sa := shadowAlpha(t, 0.06, 0.22)
 	btn.Background(bg).
 		Shadow(0, 1, 3, 0, ui.RGBA(0, 0, 0, sa)).
-		Transition(mo.Color).
-		OnClick(onClick).
-		Children(func() { ui.Icon(c, icon).FontSize(16).TextColor(fg) })
+		Transition(mo.Color)
 	cs.ApplyChromeDecorations(btn, cs.ChromeBorderWidth(), border, active, hovered, solidBorder)
+	return fg
+}
+
+func (a *clipApp) renderHeaderIconBtn(c *ui.Context, icon *ui.SVG, label string, active, danger bool, onClick func()) ui.Element {
+	m := a.themeMetrics()
+	btn := ui.ButtonBase(c).Size(m.HeaderBtnSize, m.HeaderBtnSize).Center().Radius(m.HeaderBtnRadius).Label(label)
+	a.attachTooltip(c, btn, label)
+	fg := a.styleHeaderChromeBtn(c, btn, active, danger)
+	btn.OnClick(onClick).
+		Children(func() { ui.Icon(c, icon).FontSize(16).TextColor(fg) })
 	return btn
 }
 
@@ -97,11 +102,12 @@ type confirmDialogState struct {
 	clearUnpinned bool
 	clearAll      bool
 	resetSettings bool
+	lanOverwrite  bool
 	clear         clearDialogState
 }
 
 func (s *confirmDialogState) anyOpen() bool {
-	return s.clearUnpinned || s.clearAll || s.resetSettings
+	return s.clearUnpinned || s.clearAll || s.resetSettings || s.lanOverwrite
 }
 
 func (s *confirmDialogState) closeAll() {
@@ -177,6 +183,17 @@ func (a *clipApp) view(c *ui.Context) {
 	case 1:
 		a.resetSettings()
 	}
+	if snap := a.lanSync.pendingSnap; snap != nil {
+		switch ui.AlertDialogWith(c, &a.confirm.lanOverwrite, msgs.LanSnapConfirmOverwriteTitle(), msgs.LanSnapConfirmOverwriteMsg(snap.OriginName, snap.ItemCount),
+			ui.AlertButton{Label: msgs.DialogCancel()},
+			ui.AlertButton{Label: msgs.LanSnapOverwrite(), Destructive: true},
+		) {
+		case 1:
+			a.applyPendingLanSnapshot(true)
+		}
+	} else {
+		a.confirm.lanOverwrite = false
+	}
 	a.renderTextEditorDialog(c)
 	a.flushPendingToast(c)
 }
@@ -186,7 +203,7 @@ func (a *clipApp) mainView(c *ui.Context) {
 	m := a.themeMetrics()
 	mo := a.themeMotion()
 	var enterPressed bool
-	if !a.hasBlockingModal() && !a.hasOpenFileMenu() && !a.sortMenu.open {
+	if !a.hasBlockingModal() && !a.hasOpenFileMenu() && !a.sortMenu.open && !a.lanSync.menuOpen {
 		if a.tags.editingID != 0 && c.Shortcut(0, ui.KeyEscape) {
 			a.tags.closeEditor()
 		} else if a.multiSelect.active && c.Shortcut(0, ui.KeyEscape) {
@@ -234,9 +251,7 @@ func (a *clipApp) mainView(c *ui.Context) {
 				a.renderHeaderIconBtn(c, iconPin, msgs.HeaderPin(), a.panelWin.pinned, false, func() {
 					a.toggleWindowPin()
 				})
-				a.renderHeaderIconBtn(c, iconListChecks, msgs.HeaderMultiSelect(), a.multiSelect.active, false, func() {
-					a.toggleMultiSelectMode()
-				})
+				a.renderHeaderLanSyncMenuBtn(c, msgs)
 				a.renderHeaderIconBtn(c, iconTrash, msgs.HeaderClearUnpinned(), false, false, func() {
 					a.openClearModal()
 				})
@@ -797,20 +812,25 @@ func (a *clipApp) renderCard(row ui.ListRow, item *store.ClipItem, items []store
 					a.renderCardOrderBadge(c, t, queuePos, queuePos == 1)
 				}
 				kindIcon, _ := kindMeta(msgs, item.Kind)
-				if a.settings.ShowSourceIcon {
-					if appBmp := a.getOrLoadAppIcon(item.SourcePath); appBmp != nil {
-						ui.Image(c, appBmp).Size(14, 14).Fit(ui.Contain).Radius(3)
+				if item.OriginDeviceName != "" {
+					ui.Icon(c, kindIcon).FontSize(13).TextColor(t.TextMuted)
+					ui.Text(c, item.OriginDeviceName).FontSize(11.5).FontWeight(700).TextColor(t.TextMuted).SingleLine()
+				} else {
+					if a.settings.ShowSourceIcon {
+						if appBmp := a.getOrLoadAppIcon(item.SourcePath); appBmp != nil {
+							ui.Image(c, appBmp).Size(14, 14).Fit(ui.Contain).Radius(3)
+						} else {
+							ui.Icon(c, kindIcon).FontSize(13).TextColor(t.TextMuted)
+						}
 					} else {
 						ui.Icon(c, kindIcon).FontSize(13).TextColor(t.TextMuted)
 					}
-				} else {
-					ui.Icon(c, kindIcon).FontSize(13).TextColor(t.TextMuted)
+					sourceName := item.SourceApp
+					if sourceName == "" {
+						sourceName = "Unknown"
+					}
+					ui.Text(c, sourceName).FontSize(11.5).FontWeight(700).TextColor(t.TextMuted).SingleLine()
 				}
-				sourceName := item.SourceApp
-				if sourceName == "" {
-					sourceName = "Unknown"
-				}
-				ui.Text(c, sourceName).FontSize(11.5).FontWeight(700).TextColor(t.TextMuted).SingleLine()
 
 				ui.Box(c).Grow(1)
 

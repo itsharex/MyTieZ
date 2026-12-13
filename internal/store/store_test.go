@@ -1542,3 +1542,77 @@ func TestClearUndoRestoreAndDiscard(t *testing.T) {
 		}
 	}
 }
+
+func TestMigrateLegacyClipItemsOriginColumns(t *testing.T) {
+	dir := t.TempDir()
+	dbPath := filepath.Join(dir, "mytiez.db")
+
+	// Simulate a legacy v0.2.1 database without origin_device_id / origin_device_name columns.
+	rawDB, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const legacySchema = `
+CREATE TABLE clip_items (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	kind TEXT NOT NULL,
+	content_hash TEXT NOT NULL,
+	text_content TEXT NOT NULL DEFAULT '',
+	html_content TEXT NOT NULL DEFAULT '',
+	image_path TEXT NOT NULL DEFAULT '',
+	files_json TEXT NOT NULL DEFAULT '[]',
+	preview TEXT NOT NULL DEFAULT '',
+	source_app TEXT NOT NULL DEFAULT '',
+	source_path TEXT NOT NULL DEFAULT '',
+	byte_size INTEGER NOT NULL DEFAULT 0,
+	pinned INTEGER NOT NULL DEFAULT 0,
+	pin_order INTEGER NOT NULL DEFAULT 0,
+	tags_json TEXT NOT NULL DEFAULT '[]',
+	use_count INTEGER NOT NULL DEFAULT 0,
+	created_at INTEGER NOT NULL,
+	updated_at INTEGER NOT NULL,
+	last_used_at INTEGER NOT NULL DEFAULT 0
+);
+INSERT INTO clip_items (kind, content_hash, text_content, preview, source_app, created_at, updated_at)
+VALUES ('text', 'legacy-hash-1', 'legacy note', 'legacy note', 'notepad.exe', 1700000000000, 1700000000000);
+`
+	if _, err := rawDB.Exec(legacySchema); err != nil {
+		_ = rawDB.Close()
+		t.Fatalf("seed legacy db: %v", err)
+	}
+	if err := rawDB.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	// OpenStore must migrate the table cleanly and preserve legacy items as local items.
+	st, err := OpenStore(dir)
+	if err != nil {
+		t.Fatalf("OpenStore on legacy db: %v", err)
+	}
+	items, err := st.List("", "", 10)
+	if err != nil {
+		_ = st.Close()
+		t.Fatalf("List after migration: %v", err)
+	}
+	if len(items) != 1 || items[0].Text != "legacy note" || items[0].OriginDeviceID != "" || items[0].OriginDeviceName != "" {
+		_ = st.Close()
+		t.Fatalf("unexpected migrated items: %+v", items)
+	}
+	if latest, err := st.LatestLocalID(true); err != nil || latest != items[0].ID {
+		_ = st.Close()
+		t.Fatalf("LatestLocalID = (%d, %v), want (%d, nil)", latest, err, items[0].ID)
+	}
+	if err := st.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	// Re-opening must be idempotent.
+	st2, err := OpenStore(dir)
+	if err != nil {
+		t.Fatalf("re-open migrated db: %v", err)
+	}
+	defer st2.Close()
+	if saved, err := st2.SaveText("remote item", SaveOptions{OriginDeviceID: "peer-1", OriginDeviceName: "Mac"}); err != nil || saved.OriginDeviceID != "peer-1" {
+		t.Fatalf("save remote item after migration: item=%+v err=%v", saved, err)
+	}
+}

@@ -266,7 +266,7 @@ func (a *clipApp) hasOpenCardMenu() bool {
 }
 
 func (a *clipApp) handleCardMenuScrollDismiss(ev ui.InputEvent) bool {
-	if ev.Kind == ui.InputScroll && (ev.DX != 0 || ev.DY != 0) && (a.hasOpenCardMenu() || a.sortMenu.open) {
+	if ev.Kind == ui.InputScroll && (ev.DX != 0 || ev.DY != 0) && (a.hasOpenCardMenu() || a.sortMenu.open || a.lanSync.menuOpen) {
 		a.closeFileMenus()
 		return true
 	}
@@ -275,6 +275,7 @@ func (a *clipApp) handleCardMenuScrollDismiss(ev ui.InputEvent) bool {
 
 func (a *clipApp) closeFileMenus() {
 	a.closeSortMenu()
+	a.closeLanSyncMenu()
 	a.cardMenu.closeContext = true
 	a.cardMenu.contextOpenID = 0
 	a.cardMenu.contextSeenID = 0

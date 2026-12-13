@@ -1,13 +1,11 @@
 {
   "@@locale": "zh-Hant",
-
   "trayTooltip": "MyTieZ",
   "trayOpen": "開啟剪貼簿",
   "trayPauseWatch": "暫停監聽剪貼簿",
   "trayClearUnpinned": "清空未釘選紀錄",
   "trayAutostart": "開機自動啟動",
   "trayQuit": "結束",
-
   "headerPin": "釘選視窗",
   "headerClearUnpinned": "清空紀錄",
   "headerSettings": "設定",
@@ -20,7 +18,9 @@
   "sortButtonLabel": "紀錄排序: {mode}",
   "@sortButtonLabel": {
     "placeholders": {
-      "mode": { "type": "String" }
+      "mode": {
+        "type": "String"
+      }
     }
   },
   "sortModeActivity": "最近活動",
@@ -34,7 +34,6 @@
   "tabImage": "圖片",
   "tabFile": "檔案",
   "scrollTop": "回到頂部",
-
   "emptyTitle": "暫無剪貼簿紀錄",
   "emptySubtitle": "複製文字、圖片或檔案後將自動出現在這裡",
   "cardPinned": "釘選",
@@ -55,7 +54,6 @@
   "timeMinutesAgo": "{count}分鐘前",
   "timeHoursAgo": "{count}小時前",
   "timeDaysAgo": "{count}天前",
-
   "statusCopied": "已複製到剪貼簿",
   "statusAccessibilityRequired": "需要授予「輔助使用」權限才能自動貼上（已複製到剪貼簿）",
   "statusOpenUrlErr": "開啟連結失敗: {err}",
@@ -66,7 +64,6 @@
   "statusOpenFileErr": "開啟檔案失敗: {err}",
   "statusFileMissing": "檔案不存在或已移動",
   "errAppNotFound": "找不到指定程式: {name}",
-
   "openAppDefault": "系統預設",
   "openAppFilterExe": "應用程式",
   "openAppDialogTitle": "選擇{kind}預設開啟程式",
@@ -77,7 +74,6 @@
   "openAppResetA11y": "恢復{kind}預設開啟方式",
   "openAppPickBtn": "選擇程式",
   "openAppPickA11y": "選擇{kind}開啟程式",
-
   "tagsExpandAll": "展開全部標籤",
   "tagsRemoveA11y": "移除標籤 {tag}",
   "tagsInputPlaceholder": "輸入標籤按 Enter 新增...",
@@ -89,7 +85,6 @@
   "tagsSelectA11y": "選擇標籤 {tag}",
   "tagsPopoverTitle": "標籤",
   "tagsFilterA11y": "篩選標籤 {tag}",
-
   "settingsTitle": "設定",
   "settingsSearchPlaceholder": "搜尋設定…",
   "settingsSearchLabel": "搜尋設定",
@@ -109,7 +104,6 @@
   "settingsSectionCapture": "擷取與歷史",
   "settingsSectionPasteBehavior": "貼上行為",
   "settingsSwitchA11y": "切換{title}",
-
   "settingsAutostart": "開機自動啟動",
   "settingsAutostartDesc": "開啟後會寫入目前使用者登錄檔啟動項目",
   "settingsAutostartMacDesc": "開啟後在登入 macOS 時自動啟動",
@@ -142,7 +136,6 @@
   "settingsRestartAdminDesc": "用於向系統管理員權限視窗貼上內容",
   "settingsRestartBtn": "重啟",
   "settingsRestartAdminErr": "以系統管理員身分重啟失敗: {err}",
-
   "settingsHotkey": "呼出快捷鍵",
   "settingsHotkeyDesc": "點擊右側按鈕後按下組合鍵",
   "settingsHotkeyDescRecording": "按下目標組合鍵，按 Esc 取消",
@@ -188,7 +181,6 @@
   "settingsPasteMethodShiftInsertDesc": "標準貼上方式，相容性最強",
   "settingsPasteMethodCtrlVDesc": "模擬 Ctrl+V，適用於部分編輯器或舊應用",
   "settingsPasteMethodGameModeDesc": "逐字元模擬鍵盤輸入（僅文字），適合全螢幕遊戲",
-
   "settingsLanguage": "語言",
   "settingsLangZh": "简体",
   "settingsLangTw": "繁體",
@@ -234,7 +226,6 @@
   "settingsShowAllCardActionsDesc": "開啟後顯示開啟、標籤等全部快捷按鈕；關閉後僅保留釘選、刪除及富文字純文字貼上，其餘操作仍可透過右鍵選單使用",
   "settingsHideCardActions": "懸停顯示卡片操作",
   "settingsShowSourceIcon": "顯示來源應用圖示",
-
   "settingsDataDir": "本機儲存目錄",
   "settingsOpenDir": "開啟目錄",
   "settingsOpenDirErr": "開啟目錄失敗: {err}",
@@ -339,7 +330,6 @@
   "settingsCopyCleanupRulesDesc": "每行一條：正則 => 替換文字（# 開頭為註解，支援 $1、\\n、\\t）",
   "settingsCopyCleanupPlaceholder": "例如：([?&])utm_[^=&]+=[^&]* => \n(?i)(token\\s*[:=]\\s*)\\S+ => $1[REDACTED]",
   "settingsCopyCleanupInvalid": "第 {lines} 行清理規則無效，已自動忽略",
-  "headerMultiSelect": "多選",
   "cardMenuMultiSelect": "選取多筆",
   "multiSelectCount": "已選 {count} 項",
   "multiSelectStartQueue": "順序貼上",
@@ -409,5 +399,66 @@
   "settingsAccessibility": "輔助功能權限",
   "settingsAccessibilityGrantedDesc": "已授權，自動貼上與全域快捷鍵貼上可正常使用",
   "settingsAccessibilityRequiredDesc": "未授權，目前僅能複製；授權後支援自動貼上",
-  "settingsAccessibilityOpenBtn": "開啟設定"
+  "settingsAccessibilityOpenBtn": "開啟設定",
+  "settingsGroupLanSync": "區域網路同步",
+  "settingsLanSync": "啟用區域網路同步",
+  "settingsLanSyncDesc": "在同網段裝置間同步文字、富文字與圖片",
+  "settingsLanSyncWriteClip": "即時寫入系統剪貼簿",
+  "settingsLanSyncWriteClipDesc": "關閉後，收到的遠端記錄僅寫入歷史列表，不覆蓋目前系統剪貼簿",
+  "settingsLanSyncImages": "同步圖片",
+  "settingsLanSyncImagesDesc": "關閉後僅同步純文字、富文字、連結與程式碼",
+  "settingsLanSyncListen": "本機監聽連接埠",
+  "settingsLanSyncPortApply": "套用",
+  "settingsLanSyncLocalIPs": "本機區域網路位址",
+  "settingsLanSyncTestBtn": "測試連線",
+  "settingsLanSyncTestEmpty": "請先填寫對端裝置位址",
+  "settingsLanSyncTestOK": "連線成功：{peer}（{name}）",
+  "settingsLanSyncTestErr": "連線失敗（{peer}）：{err}",
+  "settingsLanSyncStartErr": "區域網路同步啟動失敗：{err}",
+  "settingsLanSyncOversize": "內容超過 16 MiB 上限，未透過區域網路同步",
+  "settingsLanSyncPairSection": "裝置配對",
+  "settingsLanSyncGenCodeBtn": "產生配對碼",
+  "settingsLanSyncStopCodeBtn": "關閉配對",
+  "settingsLanSyncCodeHint": "60 秒內有效，在另一台裝置輸入此配對碼：{code}",
+  "settingsLanSyncPairAddrPlaceholder": "對方位址，如 192.168.1.20:19847",
+  "settingsLanSyncPairCodePlaceholder": "6 位配對碼",
+  "settingsLanSyncPairBtn": "配對",
+  "settingsLanSyncPairOK": "已配對裝置：{name}",
+  "settingsLanSyncPairErr": "配對失敗：{err}",
+  "settingsLanSyncPairClosed": "對方未開啟配對視窗或已逾時",
+  "settingsLanSyncPairInvalidCode": "配對碼不正確",
+  "settingsLanSyncTrustedTitle": "已配對裝置",
+  "settingsLanSyncTrustedEmpty": "尚無已配對裝置，可產生配對碼或輸入對方位址配對",
+  "settingsLanSyncRemoveBtn": "移除",
+  "settingsLanSyncDiscoveredTitle": "已發現裝置",
+  "settingsLanSyncScanBtn": "掃描裝置",
+  "settingsLanSyncDiscoveredEmpty": "暫未發現其他區域網路裝置，點擊「掃描裝置」觸發一次探測",
+  "settingsLanSyncPairingBadge": "等待配對",
+  "settingsLanSyncFillPairBtn": "填入配對",
+  "settingsLanSyncLastSeen": "最近上線：{time}",
+  "settingsLanSyncJustNow": "剛剛",
+  "headerLanSync": "區域網路同步",
+  "headerLanSyncTooltipOn": "區域網路同步（已開啟）",
+  "headerLanSyncTooltipPending": "收到來自 {name} 的全部歷史",
+  "lanMenuToggle": "區域網路同步",
+  "lanMenuSendHistory": "傳送全部歷史",
+  "lanMenuSendingHistory": "正在傳送歷史...",
+  "lanMenuSendToAll": "所有已配對裝置",
+  "lanMenuScanCatchUp": "掃描並補齊",
+  "lanMenuPairCodeActive": "配對碼：{code}",
+  "lanMenuPairCodeCopied": "已複製配對碼：{code}",
+  "lanMenuPeers": "已配對裝置（{count}）",
+  "lanMenuSettings": "同步設定...",
+  "lanSnapPendingMenu": "收到歷史（{count}）",
+  "lanSnapMerge": "合併歷史",
+  "lanSnapOverwrite": "覆蓋全部歷史",
+  "lanSnapIgnore": "略過",
+  "lanSnapReceivedToast": "收到來自 {name} 的全部歷史（{count} 筆），請在同步選單處理",
+  "lanSnapSendDone": "已傳送全部歷史給 {name}（{count} 筆）",
+  "lanSnapSendErr": "傳送歷史失敗：{err}",
+  "lanSnapSendPartial": "已傳送給 {sent}/{total} 台裝置，部分失敗：{err}",
+  "lanSnapApplyErr": "匯入歷史失敗：{err}",
+  "lanSnapReplaceDone": "已覆蓋全部歷史，共匯入 {count} 筆",
+  "lanSnapConfirmOverwriteTitle": "覆蓋全部歷史",
+  "lanSnapConfirmOverwriteMsg": "將清空本機全部剪貼簿歷史（含置頂與標籤），並替換為來自 {name} 的 {count} 筆記錄，此操作無法復原。"
 }

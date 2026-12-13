@@ -83,7 +83,7 @@ func (a *clipApp) handleRoutedKey(ev sys.RoutedKey) {
 }
 
 func (a *clipApp) applyRoutedKey(ev sys.RoutedKey) {
-	if a.hasOpenFileMenu() || a.sortMenu.open {
+	if a.hasOpenFileMenu() || a.sortMenu.open || a.lanSync.menuOpen {
 		if ev.VK == vkEscape {
 			a.closeFileMenus()
 		}

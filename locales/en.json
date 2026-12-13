@@ -1,13 +1,11 @@
 {
   "@@locale": "en",
-
   "trayTooltip": "MyTieZ",
   "trayOpen": "Open Clipboard",
   "trayPauseWatch": "Pause Clipboard Monitoring",
   "trayClearUnpinned": "Clear Unpinned",
   "trayAutostart": "Launch at Login",
   "trayQuit": "Quit",
-
   "headerPin": "Pin Window",
   "headerClearUnpinned": "Clear History",
   "headerSettings": "Settings",
@@ -20,7 +18,9 @@
   "sortButtonLabel": "Clipboard sorting: {mode}",
   "@sortButtonLabel": {
     "placeholders": {
-      "mode": { "type": "String" }
+      "mode": {
+        "type": "String"
+      }
     }
   },
   "sortModeActivity": "Recent activity",
@@ -34,7 +34,6 @@
   "tabImage": "Image",
   "tabFile": "File",
   "scrollTop": "Back to Top",
-
   "emptyTitle": "No clipboard history",
   "emptySubtitle": "Copied text, images, or files will appear here",
   "cardPinned": "Pinned",
@@ -55,7 +54,6 @@
   "timeMinutesAgo": "{count}m ago",
   "timeHoursAgo": "{count}h ago",
   "timeDaysAgo": "{count}d ago",
-
   "statusCopied": "Copied to clipboard",
   "statusAccessibilityRequired": "Grant Accessibility permission to auto-paste (copied to clipboard)",
   "statusOpenUrlErr": "Failed to open URL: {err}",
@@ -66,7 +64,6 @@
   "statusOpenFileErr": "Failed to open file: {err}",
   "statusFileMissing": "File missing or moved",
   "errAppNotFound": "App not found: {name}",
-
   "openAppDefault": "System Default",
   "openAppFilterExe": "Applications",
   "openAppDialogTitle": "Choose Default App for {kind}",
@@ -77,7 +74,6 @@
   "openAppResetA11y": "Reset default app for {kind}",
   "openAppPickBtn": "Choose App",
   "openAppPickA11y": "Choose app for {kind}",
-
   "tagsExpandAll": "Expand all tags",
   "tagsRemoveA11y": "Remove tag {tag}",
   "tagsInputPlaceholder": "Add tag and press Enter...",
@@ -89,7 +85,6 @@
   "tagsSelectA11y": "Select tag {tag}",
   "tagsPopoverTitle": "Tags",
   "tagsFilterA11y": "Filter by tag {tag}",
-
   "settingsTitle": "Settings",
   "settingsSearchPlaceholder": "Search settings…",
   "settingsSearchLabel": "Search settings",
@@ -109,7 +104,6 @@
   "settingsSectionCapture": "Capture & History",
   "settingsSectionPasteBehavior": "Paste Behavior",
   "settingsSwitchA11y": "Toggle {title}",
-
   "settingsAutostart": "Launch at Login",
   "settingsAutostartDesc": "Writes to the current user's registry Run key",
   "settingsAutostartMacDesc": "Automatically launch when logging in to macOS",
@@ -142,7 +136,6 @@
   "settingsRestartAdminDesc": "Allows pasting into elevated windows",
   "settingsRestartBtn": "Restart",
   "settingsRestartAdminErr": "Failed to restart as admin: {err}",
-
   "settingsHotkey": "Global Hotkey",
   "settingsHotkeyDesc": "Click button then press shortcut",
   "settingsHotkeyDescRecording": "Press key combo, Esc to cancel",
@@ -188,7 +181,6 @@
   "settingsPasteMethodShiftInsertDesc": "Standard paste shortcut with broad compatibility",
   "settingsPasteMethodCtrlVDesc": "Simulates Ctrl+V, useful for some editors or legacy apps",
   "settingsPasteMethodGameModeDesc": "Simulates Unicode keystrokes for text, suited for fullscreen games",
-
   "settingsLanguage": "Language",
   "settingsLangZh": "简体",
   "settingsLangTw": "繁體",
@@ -234,7 +226,6 @@
   "settingsShowAllCardActionsDesc": "Show open and tag buttons on cards; when off, only pin, delete, and rich-text plain paste remain (other actions stay in the context menu)",
   "settingsHideCardActions": "Show Actions on Hover",
   "settingsShowSourceIcon": "Show Source App Icon",
-
   "settingsDataDir": "Storage Directory",
   "settingsOpenDir": "Open Folder",
   "settingsOpenDirErr": "Failed to open folder: {err}",
@@ -339,7 +330,6 @@
   "settingsCopyCleanupRulesDesc": "One rule per line: regex => replacement (# for comments; supports $1, \\n, \\t)",
   "settingsCopyCleanupPlaceholder": "e.g. ([?&])utm_[^=&]+=[^&]* => \n(?i)(token\\s*[:=]\\s*)\\S+ => $1[REDACTED]",
   "settingsCopyCleanupInvalid": "Invalid cleanup rule on line(s) {lines} (ignored)",
-  "headerMultiSelect": "Multi-Select",
   "cardMenuMultiSelect": "Select Multiple",
   "multiSelectCount": "{count} selected",
   "multiSelectStartQueue": "Paste Queue",
@@ -409,5 +399,66 @@
   "settingsAccessibility": "Accessibility Permission",
   "settingsAccessibilityGrantedDesc": "Granted. Auto-paste and global shortcut paste are ready.",
   "settingsAccessibilityRequiredDesc": "Not granted. Copying works; grant access to enable auto-paste.",
-  "settingsAccessibilityOpenBtn": "Open Settings"
+  "settingsAccessibilityOpenBtn": "Open Settings",
+  "settingsGroupLanSync": "LAN Sync",
+  "settingsLanSync": "Enable LAN Sync",
+  "settingsLanSyncDesc": "Sync text, rich text, and images across devices on the same LAN",
+  "settingsLanSyncWriteClip": "Write to System Clipboard",
+  "settingsLanSyncWriteClipDesc": "When off, incoming items are saved to history without overwriting the clipboard",
+  "settingsLanSyncImages": "Sync Images",
+  "settingsLanSyncImagesDesc": "When off, only text, rich text, links, and code are synced",
+  "settingsLanSyncListen": "Listen Port",
+  "settingsLanSyncPortApply": "Apply",
+  "settingsLanSyncLocalIPs": "Local LAN Addresses",
+  "settingsLanSyncTestBtn": "Test Peers",
+  "settingsLanSyncTestEmpty": "Enter at least one peer address first",
+  "settingsLanSyncTestOK": "Connected: {peer} ({name})",
+  "settingsLanSyncTestErr": "Connection failed ({peer}): {err}",
+  "settingsLanSyncStartErr": "Failed to start LAN sync: {err}",
+  "settingsLanSyncOversize": "Item exceeds 16 MiB limit and was not synced over LAN",
+  "settingsLanSyncPairSection": "Device Pairing",
+  "settingsLanSyncGenCodeBtn": "Generate Code",
+  "settingsLanSyncStopCodeBtn": "Cancel",
+  "settingsLanSyncCodeHint": "Valid for 60s. Enter this code on the other device: {code}",
+  "settingsLanSyncPairAddrPlaceholder": "Peer address, e.g. 192.168.1.20:19847",
+  "settingsLanSyncPairCodePlaceholder": "6-digit code",
+  "settingsLanSyncPairBtn": "Pair",
+  "settingsLanSyncPairOK": "Paired with {name}",
+  "settingsLanSyncPairErr": "Pairing failed: {err}",
+  "settingsLanSyncPairClosed": "Peer pairing window is closed or expired",
+  "settingsLanSyncPairInvalidCode": "Invalid pairing code",
+  "settingsLanSyncTrustedTitle": "Paired Devices",
+  "settingsLanSyncTrustedEmpty": "No paired devices yet. Generate a code or enter a peer address to pair.",
+  "settingsLanSyncRemoveBtn": "Remove",
+  "settingsLanSyncDiscoveredTitle": "Discovered Devices",
+  "settingsLanSyncScanBtn": "Scan",
+  "settingsLanSyncDiscoveredEmpty": "No other LAN devices found yet. Click Scan to send a one-shot discovery probe.",
+  "settingsLanSyncPairingBadge": "Pairing",
+  "settingsLanSyncFillPairBtn": "Select",
+  "settingsLanSyncLastSeen": "Last seen: {time}",
+  "settingsLanSyncJustNow": "just now",
+  "headerLanSync": "LAN Sync",
+  "headerLanSyncTooltipOn": "LAN Sync (On)",
+  "headerLanSyncTooltipPending": "Received full history from {name}",
+  "lanMenuToggle": "LAN Sync",
+  "lanMenuSendHistory": "Send All History",
+  "lanMenuSendingHistory": "Sending History...",
+  "lanMenuSendToAll": "All Paired Devices",
+  "lanMenuScanCatchUp": "Scan & Catch Up",
+  "lanMenuPairCodeActive": "Pair Code: {code}",
+  "lanMenuPairCodeCopied": "Copied pairing code: {code}",
+  "lanMenuPeers": "Paired Devices ({count})",
+  "lanMenuSettings": "Sync Settings...",
+  "lanSnapPendingMenu": "Received ({count})",
+  "lanSnapMerge": "Merge History",
+  "lanSnapOverwrite": "Replace All History",
+  "lanSnapIgnore": "Dismiss",
+  "lanSnapReceivedToast": "Received full history from {name} ({count} items). Open Sync menu to apply.",
+  "lanSnapSendDone": "Sent full history to {name} ({count} items)",
+  "lanSnapSendErr": "Failed to send history: {err}",
+  "lanSnapSendPartial": "Sent to {sent}/{total} devices, some failed: {err}",
+  "lanSnapApplyErr": "Failed to apply history: {err}",
+  "lanSnapReplaceDone": "Replaced history with {count} items",
+  "lanSnapConfirmOverwriteTitle": "Replace All History",
+  "lanSnapConfirmOverwriteMsg": "This will replace all local clipboard history (including pinned items and tags) with {count} items from {name}. This cannot be undone."
 }

@@ -16,6 +16,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -51,22 +52,24 @@ type BackupManifest struct {
 }
 
 type BackupItem struct {
-	Kind       ClipKind  `json:"kind"`
-	Hash       string    `json:"hash"`
-	Text       string    `json:"text,omitempty"`
-	HTML       string    `json:"html,omitempty"`
-	ImageFile  string    `json:"image_file,omitempty"`
-	Files      []string  `json:"files,omitempty"`
-	Preview    string    `json:"preview,omitempty"`
-	SourceApp  string    `json:"source_app,omitempty"`
-	SourcePath string    `json:"source_path,omitempty"`
-	ByteSize   int64     `json:"byte_size,omitempty"`
-	Pinned     bool      `json:"pinned,omitempty"`
-	Tags       []string  `json:"tags,omitempty"`
-	UseCount   int       `json:"use_count,omitempty"`
-	CreatedAt  time.Time `json:"created_at"`
-	UpdatedAt  time.Time `json:"updated_at"`
-	LastUsedAt time.Time `json:"last_used_at,omitempty"`
+	Kind             ClipKind  `json:"kind"`
+	Hash             string    `json:"hash"`
+	Text             string    `json:"text,omitempty"`
+	HTML             string    `json:"html,omitempty"`
+	ImageFile        string    `json:"image_file,omitempty"`
+	Files            []string  `json:"files,omitempty"`
+	Preview          string    `json:"preview,omitempty"`
+	SourceApp        string    `json:"source_app,omitempty"`
+	SourcePath       string    `json:"source_path,omitempty"`
+	OriginDeviceID   string    `json:"origin_device_id,omitempty"`
+	OriginDeviceName string    `json:"origin_device_name,omitempty"`
+	ByteSize         int64     `json:"byte_size,omitempty"`
+	Pinned           bool      `json:"pinned,omitempty"`
+	Tags             []string  `json:"tags,omitempty"`
+	UseCount         int       `json:"use_count,omitempty"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
+	LastUsedAt       time.Time `json:"last_used_at,omitempty"`
 }
 
 type ExportResult struct {
@@ -91,9 +94,19 @@ func InspectBackupZip(zipPath string) (BackupManifest, error) {
 	return readManifestFromZip(&zr.Reader)
 }
 
+// ExportBackupOptions controls which items are included when exporting a backup zip.
+type ExportBackupOptions struct {
+	ExcludeKinds []ClipKind
+}
+
 // ExportBackupZip exports all clipboard items and referenced images into a zip archive.
 // If password is non-empty, the inner payload (items.json and images/) is encrypted with AES-256-GCM.
 func (s *Store) ExportBackupZip(zipPath, password string) (ExportResult, error) {
+	return s.ExportBackupZipWithOptions(zipPath, password, ExportBackupOptions{})
+}
+
+// ExportBackupZipWithOptions exports clipboard items filtered by opts and their referenced images into a zip archive.
+func (s *Store) ExportBackupZipWithOptions(zipPath, password string, opts ExportBackupOptions) (ExportResult, error) {
 	if s == nil || s.db == nil {
 		return ExportResult{}, errors.New("store is not initialized")
 	}
@@ -110,22 +123,27 @@ func (s *Store) ExportBackupZip(zipPath, password string) (ExportResult, error) 
 	}
 
 	for _, it := range items {
+		if len(opts.ExcludeKinds) > 0 && slices.Contains(opts.ExcludeKinds, it.Kind) {
+			continue
+		}
 		bi := BackupItem{
-			Kind:       it.Kind,
-			Hash:       it.Hash,
-			Text:       it.Text,
-			HTML:       it.HTML,
-			Files:      it.Files,
-			Preview:    it.Preview,
-			SourceApp:  it.SourceApp,
-			SourcePath: it.SourcePath,
-			ByteSize:   it.ByteSize,
-			Pinned:     it.Pinned,
-			Tags:       it.Tags,
-			UseCount:   it.UseCount,
-			CreatedAt:  it.CreatedAt,
-			UpdatedAt:  it.UpdatedAt,
-			LastUsedAt: it.LastUsedAt,
+			Kind:             it.Kind,
+			Hash:             it.Hash,
+			Text:             it.Text,
+			HTML:             it.HTML,
+			Files:            it.Files,
+			Preview:          it.Preview,
+			SourceApp:        it.SourceApp,
+			SourcePath:       it.SourcePath,
+			OriginDeviceID:   it.OriginDeviceID,
+			OriginDeviceName: it.OriginDeviceName,
+			ByteSize:         it.ByteSize,
+			Pinned:           it.Pinned,
+			Tags:             it.Tags,
+			UseCount:         it.UseCount,
+			CreatedAt:        it.CreatedAt,
+			UpdatedAt:        it.UpdatedAt,
+			LastUsedAt:       it.LastUsedAt,
 		}
 		if it.Kind == KindImage && it.ImagePath != "" {
 			if rel, ok := usedImageNames[it.ImagePath]; ok {
@@ -242,8 +260,28 @@ func (s *Store) ExportBackupZip(zipPath, password string) (ExportResult, error) 
 	}, nil
 }
 
+// ImportBackupOptions controls backup import behavior.
+type ImportBackupOptions struct {
+	Replace                 bool
+	DefaultOriginDeviceID   string
+	DefaultOriginDeviceName string
+	SelfDeviceID            string
+	ExcludeKinds            []ClipKind
+}
+
 // ImportBackupZip imports items and images from a backup zip archive, deduplicating by (kind, hash).
 func (s *Store) ImportBackupZip(zipPath, password string) (ImportResult, error) {
+	return s.ImportBackupZipMode(zipPath, password, false)
+}
+
+// ImportBackupZipMode imports items and images from a backup zip archive.
+// When replace is true, existing clipboard history is atomically replaced inside one transaction.
+func (s *Store) ImportBackupZipMode(zipPath, password string, replace bool) (ImportResult, error) {
+	return s.ImportBackupZipWithOptions(zipPath, password, ImportBackupOptions{Replace: replace})
+}
+
+// ImportBackupZipWithOptions imports items and images from a backup zip archive using opts.
+func (s *Store) ImportBackupZipWithOptions(zipPath, password string, opts ImportBackupOptions) (ImportResult, error) {
 	if s == nil || s.db == nil {
 		return ImportResult{}, errors.New("store is not initialized")
 	}
@@ -316,10 +354,11 @@ func (s *Store) ImportBackupZip(zipPath, password string) (ImportResult, error) 
 		}
 	}
 
-	return s.applyImportedBackup(items, imageEntries)
+	return s.applyImportedBackup(items, imageEntries, opts)
 }
 
-func (s *Store) applyImportedBackup(items []BackupItem, imageEntries map[string]*zip.File) (ImportResult, error) {
+func (s *Store) applyImportedBackup(items []BackupItem, imageEntries map[string]*zip.File, opts ImportBackupOptions) (ImportResult, error) {
+	replace := opts.Replace
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 
@@ -328,21 +367,32 @@ func (s *Store) applyImportedBackup(items []BackupItem, imageEntries map[string]
 	}
 
 	existing := make(map[string]struct{})
-	rows, err := s.db.Query(`SELECT kind, content_hash FROM clip_items`)
-	if err != nil {
-		return ImportResult{}, err
-	}
-	for rows.Next() {
-		var kind, hash string
-		if err := rows.Scan(&kind, &hash); err == nil {
-			existing[kind+"\x00"+hash] = struct{}{}
+	if !replace {
+		rows, err := s.db.Query(`SELECT kind, content_hash FROM clip_items`)
+		if err != nil {
+			return ImportResult{}, err
 		}
+		for rows.Next() {
+			var kind, hash string
+			if err := rows.Scan(&kind, &hash); err == nil {
+				existing[kind+"\x00"+hash] = struct{}{}
+			}
+		}
+		_ = rows.Close()
 	}
-	_ = rows.Close()
 
 	tx, err := s.db.Begin()
 	if err != nil {
 		return ImportResult{}, err
+	}
+	var oldImagePaths []string
+	if replace {
+		var err error
+		oldImagePaths, _, err = deleteItemsWhereExec(tx, "1 = 1")
+		if err != nil {
+			_ = tx.Rollback()
+			return ImportResult{}, err
+		}
 	}
 	var createdImages []string
 	rollback := true
@@ -361,6 +411,10 @@ func (s *Store) applyImportedBackup(items []BackupItem, imageEntries map[string]
 
 	for _, bi := range items {
 		if bi.Kind == "" || bi.Hash == "" {
+			res.Skipped++
+			continue
+		}
+		if len(opts.ExcludeKinds) > 0 && slices.Contains(opts.ExcludeKinds, bi.Kind) {
 			res.Skipped++
 			continue
 		}
@@ -429,10 +483,21 @@ func (s *Store) applyImportedBackup(items []BackupItem, imageEntries map[string]
 		}
 		useCount := max(0, bi.UseCount)
 
+		originID, originName := bi.OriginDeviceID, bi.OriginDeviceName
+		sourceApp, sourcePath := bi.SourceApp, bi.SourcePath
+		if opts.SelfDeviceID != "" && originID == opts.SelfDeviceID {
+			originID, originName = "", ""
+		} else if originID == "" && opts.DefaultOriginDeviceID != "" {
+			originID, originName = opts.DefaultOriginDeviceID, opts.DefaultOriginDeviceName
+			sourcePath = ""
+		} else if originID != "" && opts.DefaultOriginDeviceID != "" {
+			sourcePath = ""
+		}
+
 		if _, err := tx.Exec(`
-INSERT INTO clip_items (kind, content_hash, text_content, html_content, image_path, files_json, preview, source_app, source_path, byte_size, pinned, tags_json, use_count, created_at, updated_at, last_used_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-`, string(bi.Kind), bi.Hash, storeText, storeHTML, imagePath, filesJSON, storePreview, bi.SourceApp, bi.SourcePath, bi.ByteSize, pinnedVal, tagsJSON, useCount, createdMs, updatedMs, lastUsedMs); err != nil {
+INSERT INTO clip_items (kind, content_hash, text_content, html_content, image_path, files_json, preview, source_app, source_path, origin_device_id, origin_device_name, byte_size, pinned, tags_json, use_count, created_at, updated_at, last_used_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+`, string(bi.Kind), bi.Hash, storeText, storeHTML, imagePath, filesJSON, storePreview, sourceApp, sourcePath, originID, originName, bi.ByteSize, pinnedVal, tagsJSON, useCount, createdMs, updatedMs, lastUsedMs); err != nil {
 			return ImportResult{}, err
 		}
 		res.Imported++
@@ -442,15 +507,18 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		return ImportResult{}, err
 	}
 	rollback = false
-	if res.Imported > 0 {
-		s.bumpRevision(tagsChanged)
+	if replace && len(oldImagePaths) > 0 {
+		s.removeOrphanImages(oldImagePaths)
+	}
+	if res.Imported > 0 || replace {
+		s.bumpRevision(tagsChanged || replace)
 	}
 	return res, nil
 }
 
 func (s *Store) loadAllItemsForBackup() ([]ClipItem, error) {
 	rows, err := s.db.Query(`
-SELECT id, kind, content_hash, text_content, html_content, image_path, files_json, preview, source_app, source_path, byte_size, pinned, tags_json, created_at, updated_at, use_count, last_used_at
+SELECT id, kind, content_hash, text_content, html_content, image_path, files_json, preview, source_app, source_path, origin_device_id, origin_device_name, byte_size, pinned, tags_json, created_at, updated_at, use_count, last_used_at
 FROM clip_items
 ORDER BY updated_at ASC, id ASC
 `)

@@ -669,6 +669,16 @@ func TestPaginatedCatchUpAndUpdateConfigPreservesPeerState(t *testing.T) {
 		t.Fatalf("timed out waiting for paginated catch-up: got %d/%d", n, totalItems)
 	}
 
+	// Wait for verifyAndCatchUpPeer to commit the final page cursor after delivering OnCatchUpReceive.
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		peers := cli.TrustedPeers()
+		if len(peers) == 1 && peers[0].LastSeq == totalItems && peers[0].Addr != "" {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+
 	// UpdateConfig with stale peer metadata (same key) must preserve runtime LastSeq & Addr.
 	stalePeer := TrustedPeer{
 		DeviceID:  peerHost.DeviceID,

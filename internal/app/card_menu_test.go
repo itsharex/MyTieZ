@@ -370,9 +370,15 @@ func TestShowAllCardActionsAndRichActionAlignment(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(250 * time.Millisecond)
-	tt.Wheel(panelWidth/2, panelHeight/2, 0, 200)
-	tt.Advance(250 * time.Millisecond)
-	if err := tt.Click(msgs.SettingsSwitchA11y(msgs.SettingsShowAllCardActions())); err != nil {
+	showAllSwitch := msgs.SettingsSwitchA11y(msgs.SettingsShowAllCardActions())
+	for range 6 {
+		if info, ok := tt.AccessByRole(ui.RoleSwitch, showAllSwitch); ok && info.Bounds.Y >= 0 && info.Bounds.Y+info.Bounds.H <= panelHeight {
+			break
+		}
+		tt.Wheel(panelWidth/2, panelHeight/2, 0, 200)
+		tt.Advance(250 * time.Millisecond)
+	}
+	if err := tt.Click(showAllSwitch); err != nil {
 		t.Fatal(err)
 	}
 	if loadedCfg, err := st.LoadSettings(); err != nil || loadedCfg.ShowAllCardActions {

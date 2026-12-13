@@ -21,11 +21,11 @@
 | 功能 | 能力开关 | 控制位置 | 当前行为 | 后续方向 |
 | :--- | :--- | :--- | :--- | :--- |
 | **以管理员身份重启** | `supportsRestartAdmin()` | [settings_groups.go](../internal/app/settings_groups.go) `restartAsAdmin` | 设置页隐藏；入口静默返回 | macOS 无需 UAC 提权重启 |
-| **管理员模式开机自启** | `sys.ElevatedAutoStartSupported()` | [autostart.go](../internal/app/autostart.go)、[settings_groups.go](../internal/app/settings_groups.go) | macOS 仅展示标准登录自启开关与文案 | macOS 无此模式 |
-| **隐藏托盘图标** | `supportsHideTrayIcon()` | [tray.go](../internal/app/tray.go)、[settings_groups.go](../internal/app/settings_groups.go) | 设置页隐藏；即使旧配置开启也强制显示菜单栏图标 | `LSUIElement` 无 Dock 图标时需保留菜单栏入口 |
+| **管理员模式开机自启** | `sys.ElevatedAutoStartSupported()` | [app_autostart.go](../internal/app/app_autostart.go)、[settings_groups.go](../internal/app/settings_groups.go) | macOS 仅展示标准登录自启开关与文案 | macOS 无此模式 |
+| **隐藏托盘图标** | `supportsHideTrayIcon()` | [app_tray.go](../internal/app/app_tray.go)、[settings_groups.go](../internal/app/settings_groups.go) | 设置页隐藏；即使旧配置开启也强制显示菜单栏图标 | `LSUIElement` 无 Dock 图标时需保留菜单栏入口 |
 | **贴边自动收纳（EdgeDocking）** | `supportsEdgeDocking()` | [app.go](../internal/app/app.go)、[settings_groups.go](../internal/app/settings_groups.go) | 设置页隐藏；启动与失焦判断跳过贴边逻辑 | 待后续支持 |
-| **无焦点模式（NoFocusMode）** | `supportsNoFocusMode()` | [noactivate.go](../internal/app/noactivate.go)、[panel.go](../internal/app/panel.go)、[settings_groups.go](../internal/app/settings_groups.go) | 设置页隐藏；面板始终按正常模式打开 | macOS 本身不激活应用，无须实现 |
-| **接管 Win+V（OverrideWinV）** | `supportsWinVOverride()` | [tray.go](../internal/app/tray.go)、[hotkey.go](../internal/app/hotkey.go)、[settings_groups.go](../internal/app/settings_groups.go) | 设置页隐藏；启动不注册覆盖钩子 | Windows Shell 专用 |
+| **无焦点模式（NoFocusMode）** | `supportsNoFocusMode()` | [panel_noactivate.go](../internal/app/panel_noactivate.go)、[panel.go](../internal/app/panel.go)、[settings_groups.go](../internal/app/settings_groups.go) | 设置页隐藏；面板始终按正常模式打开 | macOS 本身不激活应用，无须实现 |
+| **接管 Win+V（OverrideWinV）** | `supportsWinVOverride()` | [app_tray.go](../internal/app/app_tray.go)、[panel_hotkey.go](../internal/app/panel_hotkey.go)、[settings_groups.go](../internal/app/settings_groups.go) | 设置页隐藏；启动不注册覆盖钩子 | Windows Shell 专用 |
 | **粘贴方式切换（PasteMethod）** | `supportsPasteMethodChoice()` | [settings_groups.go](../internal/app/settings_groups.go) `setPasteMethod` | 设置页隐藏；macOS 默认 `Cmd+V` | 待后续评估是否提供 macOS 专用选项（如逐字输入） |
 
 ---

@@ -18,9 +18,9 @@
 - **存储协同层（`internal/lansync/manager.go`）**：
   - `Manager` 封装 `*Service` 与 `*store.Store`，负责 `ClipItem ↔ Payload` 转换、防回环 TTL 哈希缓冲（最近 32 条 / 5 秒）、跨平台换行哈希匹配、单条事件落库、`LastSeq` 空洞检测并触发单设备补齐，以及全量历史快照的过滤导出、校验与导入。
 - **应用 UI 外壳（`internal/app`）**：
-  - `lan_sync.go`：`lanSyncState` 与 `lansync.Manager` 桥接，仅处理 UI 线程宿主回调（写系统剪贴板、清缓存、刷新列表/热键、弹 Toast、持久化设置）。
-  - `lan_sync_menu.go`：顶栏同步按钮与 Popover 菜单（开关、待处理快照合并/覆盖/忽略、发送全部历史、扫描补齐、配对码快捷操作、已配对设备连通性测试）。
-  - `lan_sync_settings.go`：设置页顶层「局域网同步」分组（本机 IP、监听端口、生成/输入配对码、已发现设备、已配对设备管理）。
+  - `lansync.go`：`lanSyncState` 与 `lansync.Manager` 桥接，仅处理 UI 线程宿主回调（写系统剪贴板、清缓存、刷新列表/热键、弹 Toast、持久化设置）。
+  - `lansync_menu.go`：顶栏同步按钮与 Popover 菜单（开关、待处理快照合并/覆盖/忽略、发送全部历史、扫描补齐、配对码快捷操作、已配对设备连通性测试）。
+  - `lansync_settings.go`：设置页顶层「局域网同步」分组（本机 IP、监听端口、生成/输入配对码、已发现设备、已配对设备管理）。
 
 ---
 

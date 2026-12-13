@@ -39,6 +39,12 @@ func (s *Service) peerAEAD(peer TrustedPeer) (cipher.AEAD, error) {
 }
 
 func (s *Service) doEncrypted(timeout time.Duration, peer TrustedPeer, path, purpose string, plainReq []byte) ([]byte, int, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	return s.doEncryptedContext(ctx, peer, path, purpose, plainReq)
+}
+
+func (s *Service) doEncryptedContext(ctx context.Context, peer TrustedPeer, path, purpose string, plainReq []byte) ([]byte, int, error) {
 	target := NormalizePeerAddr(peer.Addr, DefaultPort)
 	if target == "" {
 		return nil, 0, errors.New("empty peer address")
@@ -56,8 +62,6 @@ func (s *Service) doEncrypted(timeout time.Duration, peer TrustedPeer, path, pur
 	if err != nil {
 		return nil, 0, err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+target+path, bytes.NewReader(ct))
 	if err != nil {
 		return nil, 0, err
@@ -171,7 +175,13 @@ func (s *Service) PushEvent(ev ItemEvent) error {
 }
 
 func (s *Service) PingPeer(peer TrustedPeer) (PingResponse, error) {
-	plain, _, err := s.doEncrypted(controlTimeout, peer, "/sync/ping", "ping", nil)
+	ctx, cancel := context.WithTimeout(context.Background(), controlTimeout)
+	defer cancel()
+	return s.PingPeerContext(ctx, peer)
+}
+
+func (s *Service) PingPeerContext(ctx context.Context, peer TrustedPeer) (PingResponse, error) {
+	plain, _, err := s.doEncryptedContext(ctx, peer, "/sync/ping", "ping", nil)
 	if err != nil {
 		return PingResponse{}, err
 	}

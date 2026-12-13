@@ -11,8 +11,18 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+const (
+	lanMenuMinWidth        float32 = 148
+	lanMenuMaxWidth        float32 = 192
+	lanSubMenuMinWidth     float32 = 136
+	lanSubMenuMaxWidth     float32 = 168
+	lanMenuInlinePeerLimit         = 3
+)
+
 func (a *clipApp) closeLanSyncMenu() {
 	a.lanSync.menuOpen = false
+	a.lanSync.menuWasOpen = false
+	a.cancelLanPeerProbes()
 }
 
 func lanPeerDisplayName(p store.LanTrustedPeer) string {
@@ -33,6 +43,42 @@ func lanPeerTooltip(p store.LanTrustedPeer, msgs locales.Messages) string {
 		meta += " · " + msgs.SettingsLanSyncLastSeen(seen)
 	}
 	return meta
+}
+
+func lanPeerDotColor(status lanPeerStatus, t *ui.Theme) ui.Color {
+	switch status {
+	case lanPeerOnline:
+		if t.Success.A > 0 {
+			return t.Success
+		}
+		return ui.RGB(34, 197, 94)
+	case lanPeerOffline:
+		return t.Danger
+	default:
+		return t.TextMuted.Alpha(0.48)
+	}
+}
+
+func styleLanPeerMenuItem(it *ui.MenuItem, name string, status lanPeerStatus, t *ui.Theme) *ui.MenuItem {
+	dotColor := lanPeerDotColor(status, t)
+	return it.Content(func(mc ui.MenuItemContent) {
+		ui.Row(mc.Context).FillWidth().AlignItems(ui.Center).Gap(7).MinWidth(0).Children(func() {
+			ui.Box(mc.Context).Size(8, 8).Shrink(0).Draw(func(p *ui.Painter, r ui.Rect) {
+				cx, cy := r.X+r.W/2, r.Y+r.H/2
+				if mc.Highlighted {
+					const ringD float32 = 8
+					p.Fill(ui.Rect{X: cx - ringD/2, Y: cy - ringD/2, W: ringD, H: ringD}, mc.Text.Alpha(0.92), ringD/2)
+				}
+				const dotD float32 = 6
+				p.Fill(ui.Rect{X: cx - dotD/2, Y: cy - dotD/2, W: dotD, H: dotD}, dotColor, dotD/2)
+			})
+			ui.Text(mc.Context, name).
+				Grow(1).Shrink(1).MinWidth(0).
+				FontSize(fileMenuTitleFontSize).
+				TextColor(mc.Text).
+				SingleLine()
+		})
+	})
 }
 
 func (a *clipApp) openLanSyncSettings() {
@@ -66,7 +112,7 @@ func (a *clipApp) copyLanSyncPairCode(code string) {
 
 func (a *clipApp) handleLanSyncMenuScrollDismiss(ev ui.InputEvent) bool {
 	if ev.Kind == ui.InputScroll && (ev.DX != 0 || ev.DY != 0) && a.lanSync.menuOpen {
-		a.lanSync.menuOpen = false
+		a.closeLanSyncMenu()
 		return true
 	}
 	return false
@@ -75,8 +121,25 @@ func (a *clipApp) handleLanSyncMenuScrollDismiss(ev ui.InputEvent) bool {
 func (a *clipApp) lanSyncPopoverPanelStyle(c *ui.Context, t *ui.Theme, maxW float32) func(panel ui.Element) {
 	bg := a.floatingSurface(c, t)
 	sa := shadowAlpha(t, 0.14, 0.36)
+	panelIdx := 0
 	return func(panel ui.Element) {
-		panel.MinWidth(108).MaxWidth(maxW).
+		minW, curMaxW := min(lanMenuMinWidth, maxW), maxW
+		if panelIdx == 0 {
+			panel.Bind(&a.lanSync.menuRoot)
+		} else {
+			curMaxW = min(lanSubMenuMaxWidth, maxW)
+			if rb := a.lanSync.menuRoot.Bounds(c); rb.W > 0 {
+				const edgeMargin float32 = 4
+				leftRoom := rb.X - edgeMargin
+				rightRoom := a.windowContentWidth(c) - edgeMargin - (rb.X + rb.W)
+				if availW := max(leftRoom, rightRoom); availW > 0 {
+					curMaxW = max(96, min(lanSubMenuMaxWidth, availW))
+				}
+			}
+			minW = min(lanSubMenuMinWidth, curMaxW)
+		}
+		panelIdx++
+		panel.MinWidth(minW).MaxWidth(curMaxW).
 			Padding(4).Radius(a.themeMetrics().RadiusGroup).
 			Background(bg).Border(1, t.Border).
 			NoShadow().Shadow(0, 6, 18, 0, ui.RGBA(0, 0, 0, sa)).
@@ -108,7 +171,7 @@ func (a *clipApp) renderHeaderLanSyncMenuBtn(c *ui.Context, msgs locales.Message
 	if !open && enabled {
 		fg = t.Accent
 	}
-	maxW := min(float32(180), a.windowContentWidth(c)-32)
+	maxW := min(lanMenuMaxWidth, a.windowContentWidth(c)-32)
 	btn.Children(func() {
 		ui.Icon(c, iconLanSync).FontSize(16).TextColor(fg)
 		if !open && pending != nil {
@@ -132,11 +195,19 @@ func (a *clipApp) renderHeaderLanSyncMenuBtn(c *ui.Context, msgs locales.Message
 			Panel: a.lanSyncPopoverPanelStyle(c, t, maxW),
 			Item:  a.cardPopoverItemStyle,
 		})
+
+	if a.lanSync.menuOpen && !a.lanSync.menuWasOpen {
+		a.lanSync.menuWasOpen = true
+		a.probeLanSyncPeers(false)
+	} else if !a.lanSync.menuOpen && a.lanSync.menuWasOpen {
+		a.lanSync.menuWasOpen = false
+		a.cancelLanPeerProbes()
+	}
 }
 
 func (a *clipApp) buildLanSyncHeaderMenu(c *ui.Context, msgs locales.Messages, t *ui.Theme, menu *ui.Menu, maxW float32) {
 	menu.MaxWidth(maxW)
-	subMaxW := min(float32(156), maxW)
+	subMaxW := min(lanSubMenuMaxWidth, maxW)
 
 	toggleTitle := msgs.LanMenuToggle()
 	if styleSortMenuItem(menu.Item(toggleTitle).ID("lan-menu:toggle"), toggleTitle, a.settings.LanSyncEnabled, t).Chosen() {
@@ -212,7 +283,8 @@ func (a *clipApp) buildLanSyncHeaderMenu(c *ui.Context, msgs locales.Messages, t
 				for _, peer := range peers {
 					p := peer
 					name := lanPeerDisplayName(p)
-					if styleCardMenuItem(sm.Item(name).ID("lan-menu:send-peer:"+p.DeviceID), name, "").Chosen() {
+					probe := a.lanPeerProbeStatus(p.DeviceID)
+					if styleLanPeerMenuItem(sm.Item(name).ID("lan-menu:send-peer:"+p.DeviceID), name, probe.status, t).Chosen() {
 						a.sendAllHistoryToPeers([]store.LanTrustedPeer{p})
 					}
 				}
@@ -253,18 +325,33 @@ func (a *clipApp) buildLanSyncHeaderMenu(c *ui.Context, msgs locales.Messages, t
 	}
 
 	if len(peers) > 0 {
-		peersTitle := msgs.LanMenuPeers(len(peers))
-		sub := menu.Submenu(peersTitle, func(sm *ui.Menu) {
-			sm.MaxWidth(subMaxW)
+		if a.settings.LanSyncEnabled {
+			menu.Separator()
+		}
+		if len(peers) <= lanMenuInlinePeerLimit {
 			for _, peer := range peers {
 				p := peer
 				name := lanPeerDisplayName(p)
-				if styleCardMenuItem(sm.Item(name).ID("lan-menu:peer:"+p.DeviceID), name, "").Chosen() {
+				probe := a.lanPeerProbeStatus(p.DeviceID)
+				if styleLanPeerMenuItem(menu.Item(name).ID("lan-menu:peer:"+p.DeviceID), name, probe.status, t).Chosen() {
 					a.testTrustedPeer(p)
 				}
 			}
-		}).ID("lan-menu:peers")
-		styleCardMenuItem(sub, peersTitle, "")
+		} else {
+			peersTitle := msgs.LanMenuPeers(len(peers))
+			sub := menu.Submenu(peersTitle, func(sm *ui.Menu) {
+				sm.MaxWidth(subMaxW)
+				for _, peer := range peers {
+					p := peer
+					name := lanPeerDisplayName(p)
+					probe := a.lanPeerProbeStatus(p.DeviceID)
+					if styleLanPeerMenuItem(sm.Item(name).ID("lan-menu:peer:"+p.DeviceID), name, probe.status, t).Chosen() {
+						a.testTrustedPeer(p)
+					}
+				}
+			}).ID("lan-menu:peers")
+			styleCardMenuItem(sub, peersTitle, "")
+		}
 	}
 
 	if a.settings.LanSyncEnabled || len(peers) > 0 {

@@ -84,14 +84,22 @@ func (a *clipApp) testTrustedPeer(p store.LanTrustedPeer) {
 	a.lanSync.testingPeerID = p.DeviceID
 	mgr := a.ensureLanSyncMgr()
 	go func() {
+		start := time.Now()
 		res, err := mgr.PingPeer(lansync.TrustedPeer(p))
+		elapsed := max(int64(1), time.Since(start).Milliseconds())
+		now := time.Now()
+		if err != nil {
+			a.lanSync.probes.setResult(p.DeviceID, lanPeerOffline, 0, now)
+		} else {
+			a.lanSync.probes.setResult(p.DeviceID, lanPeerOnline, elapsed, now)
+		}
 		a.runOnUI(func() {
 			a.lanSync.testingPeerID = ""
 			if err != nil {
 				a.setStatus(locales.SettingsLanSyncTestErr(p.Addr, err.Error()))
 				return
 			}
-			a.syncPeerFromManager(lansync.TrustedPeer{DeviceID: p.DeviceID, DeviceName: res.DeviceName, LastSeen: time.Now().UnixMilli()})
+			a.syncPeerFromManager(lansync.TrustedPeer{DeviceID: p.DeviceID, DeviceName: res.DeviceName, LastSeen: now.UnixMilli()})
 			a.setStatus(locales.SettingsLanSyncTestOK(p.Addr, res.DeviceName))
 		})
 	}()

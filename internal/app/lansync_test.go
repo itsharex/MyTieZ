@@ -2,11 +2,13 @@ package app
 
 import (
 	"fmt"
+	"net"
 	"testing"
 	"time"
 
 	"mytiez/internal/lansync"
 	"mytiez/internal/store"
+	"mytiez/locales"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -545,5 +547,133 @@ func TestLanSyncGapCatchUpSnapshotFilterAndPasteNoEcho(t *testing.T) {
 	waitUntil(func() bool { return b.lanSync.pendingSnap != nil }, "timed out waiting for filtered snapshot")
 	if b.lanSync.pendingSnap.ItemCount != 3 || b.lanSync.pendingSnap.ImageCount != 0 {
 		t.Fatalf("expected 3 text items and 0 images in snapshot, got items=%d images=%d", b.lanSync.pendingSnap.ItemCount, b.lanSync.pendingSnap.ImageCount)
+	}
+}
+
+func TestLanSyncMenuInlinePeersAndThreeStateProbe(t *testing.T) {
+	stA, err := store.OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stA.Close()
+	stB, err := store.OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stB.Close()
+
+	a := newClipApp(stA, nil)
+	b := newClipApp(stB, nil)
+	startTestLanSync(t, a, "probe-a", "Host-A")
+	startTestLanSync(t, b, "probe-b", "LLX")
+
+	// Pair A -> B (online peer).
+	code, _, err := b.lanSync.mgr.StartPairing(lansync.DefaultPairingTTL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	peerOnline, err := a.lanSync.mgr.PairWithPeer(fmt.Sprintf("127.0.0.1:%d", b.lanSync.mgr.ListenPort()), code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.upsertTrustedPeer(peerOnline)
+
+	// Allocate and immediately close a local port for a fast-fail offline peer.
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	offlineAddr := ln.Addr().String()
+	_ = ln.Close()
+	peerOffline := lansync.TrustedPeer{
+		DeviceID:   "probe-offline",
+		DeviceName: "Offline-PC",
+		Addr:       offlineAddr,
+		KeyBase64:  peerOnline.KeyBase64,
+	}
+	a.upsertTrustedPeer(peerOffline)
+
+	tt := ui.NewTester(a.view, panelWidth, panelHeight)
+	tt.SetLocale("zh-Hans")
+	tt.Frame()
+
+	// Opening the header menu triggers concurrent lightweight probing.
+	a.lanSync.menuOpen = true
+	tt.Frame()
+	tt.Frame()
+
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		on := a.lanPeerProbeStatus(peerOnline.DeviceID)
+		off := a.lanPeerProbeStatus(peerOffline.DeviceID)
+		if on.status == lanPeerOnline && off.status == lanPeerOffline {
+			break
+		}
+		time.Sleep(15 * time.Millisecond)
+	}
+	on := a.lanPeerProbeStatus(peerOnline.DeviceID)
+	off := a.lanPeerProbeStatus(peerOffline.DeviceID)
+	if on.status != lanPeerOnline || on.latencyMs <= 0 {
+		t.Fatalf("expected online peer probed with positive latency, got %+v", on)
+	}
+	if off.status != lanPeerOffline {
+		t.Fatalf("expected offline peer marked offline, got %+v", off)
+	}
+
+	// Render again with resolved three-state dots.
+	tt.Frame()
+	msgs := locales.In("zh-Hans")
+
+	// Verify inline rendering (<= 3 peers): peer item is directly present in root menu
+	// with no redundant section header or submenu trigger.
+	if _, ok := tt.AccessByRole(ui.RoleMenuItem, "LLX"); !ok {
+		t.Fatalf("expected inline peer item LLX directly visible in root menu, menu=%q", tt.Menu())
+	}
+	if _, ok := tt.AccessByRole(ui.RoleMenuItem, msgs.SettingsLanSyncTrustedTitle()); ok {
+		t.Fatalf("did not expect redundant section header row in inline peer list")
+	}
+	if _, ok := tt.AccessByRole(ui.RoleMenuItem, msgs.LanMenuPeers(2)); ok {
+		t.Fatalf("did not expect submenu trigger when peer count <= %d", lanMenuInlinePeerLimit)
+	}
+
+	// Closing menu cancels pending probing state without corrupting resolved cache.
+	a.lanSync.probes.setResult("probe-pending", lanPeerProbing, 0, time.Time{})
+	a.lanSync.menuOpen = false
+	tt.Frame()
+	if st := a.lanPeerProbeStatus("probe-pending").status; st != lanPeerUnknown {
+		t.Fatalf("expected probing entry cleared to unknown on menu close, got %v", st)
+	}
+	if st := a.lanPeerProbeStatus(peerOnline.DeviceID).status; st != lanPeerOnline {
+		t.Fatalf("expected resolved online cache preserved across close, got %v", st)
+	}
+
+	// Adding peers beyond inline limit switches cleanly to the submenu fallback,
+	// and submenu keeps a comfortable minimum width for short device names like "LLX".
+	a.upsertTrustedPeer(lansync.TrustedPeer{DeviceID: "probe-3", DeviceName: "Peer-3", Addr: offlineAddr, KeyBase64: peerOnline.KeyBase64})
+	a.upsertTrustedPeer(lansync.TrustedPeer{DeviceID: "probe-4", DeviceName: "Peer-4", Addr: offlineAddr, KeyBase64: peerOnline.KeyBase64})
+	a.lanSync.menuOpen = true
+	tt.Frame()
+	tt.Frame()
+	subTrigger, ok := tt.AccessByRole(ui.RoleMenuItem, msgs.LanMenuPeers(4))
+	if !ok {
+		t.Fatalf("expected submenu trigger %q when peer count > %d, menu=%q", msgs.LanMenuPeers(4), lanMenuInlinePeerLimit, tt.Menu())
+	}
+	tt.Move(subTrigger.Bounds.X+subTrigger.Bounds.W/2, subTrigger.Bounds.Y+subTrigger.Bounds.H/2)
+	tt.Frame()
+	subItem, ok := tt.AccessByRole(ui.RoleMenuItem, "LLX")
+	if !ok {
+		t.Fatalf("expected submenu peer item LLX visible after hovering overflow trigger")
+	}
+	if subItem.Bounds.W < lanSubMenuMinWidth-16 {
+		t.Fatalf("expected submenu item width >= %.0f, got %.1f", lanSubMenuMinWidth-16, subItem.Bounds.W)
+	}
+
+	// Turning LAN sync off stops manager and clears cached probe states.
+	a.lanSync.menuOpen = false
+	tt.Frame()
+	a.settings.LanSyncEnabled = false
+	a.syncLanSyncConfig()
+	if st := a.lanSync.probes.get(peerOnline.DeviceID).status; st != lanPeerUnknown {
+		t.Fatalf("expected probe cache cleared when LAN sync disabled, got %v", st)
 	}
 }

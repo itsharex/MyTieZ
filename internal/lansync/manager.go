@@ -1,6 +1,7 @@
 package lansync
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"log"
@@ -135,7 +136,10 @@ func (m *Manager) StartPairing(ttl time.Duration) (string, time.Time, error) { r
 func (m *Manager) StopPairing()                                      { m.svc.StopPairing() }
 func (m *Manager) PairingStatus() (string, time.Time, bool)          { return m.svc.PairingStatus() }
 func (m *Manager) PairWithPeer(addr, code string) (TrustedPeer, error) { return m.svc.PairWithPeer(addr, code) }
-func (m *Manager) PingPeer(peer TrustedPeer) (PingResponse, error)   { return m.svc.PingPeer(peer) }
+func (m *Manager) PingPeer(peer TrustedPeer) (PingResponse, error) { return m.svc.PingPeer(peer) }
+func (m *Manager) PingPeerContext(ctx context.Context, peer TrustedPeer) (PingResponse, error) {
+	return m.svc.PingPeerContext(ctx, peer)
+}
 
 func (m *Manager) PeerLastSeq(deviceID string) int64 {
 	if p, ok := m.svc.Peer(deviceID); ok {

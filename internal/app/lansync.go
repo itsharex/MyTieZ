@@ -1,10 +1,13 @@
 package app
 
 import (
+	"context"
 	"errors"
 	"log"
 	"slices"
 	"strconv"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"mytiez/internal/lansync"
@@ -12,11 +15,108 @@ import (
 	"mytiez/locales"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 )
+
+const (
+	lanPeerProbeTimeout  = 1 * time.Second
+	lanPeerProbeCacheTTL = 2 * time.Second
+)
+
+type lanPeerStatus uint8
+
+const (
+	lanPeerUnknown lanPeerStatus = iota
+	lanPeerProbing
+	lanPeerOnline
+	lanPeerOffline
+)
+
+type lanPeerProbeEntry struct {
+	status    lanPeerStatus
+	latencyMs int64
+	checkedAt time.Time
+}
+
+type lanPeerProbeState struct {
+	mu      sync.Mutex
+	entries map[string]lanPeerProbeEntry
+	gen     uint64
+	cancel  context.CancelFunc
+}
+
+func (p *lanPeerProbeState) get(deviceID string) lanPeerProbeEntry {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.entries == nil {
+		return lanPeerProbeEntry{}
+	}
+	return p.entries[deviceID]
+}
+
+func (p *lanPeerProbeState) setResult(deviceID string, status lanPeerStatus, latencyMs int64, now time.Time) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.entries == nil {
+		p.entries = make(map[string]lanPeerProbeEntry)
+	}
+	p.entries[deviceID] = lanPeerProbeEntry{status: status, latencyMs: latencyMs, checkedAt: now}
+}
+
+func (p *lanPeerProbeState) markSeenOnline(deviceID string, now time.Time) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.entries == nil {
+		p.entries = make(map[string]lanPeerProbeEntry)
+	}
+	prev := p.entries[deviceID]
+	latency := int64(0)
+	if prev.status == lanPeerOnline {
+		latency = prev.latencyMs
+	}
+	p.entries[deviceID] = lanPeerProbeEntry{status: lanPeerOnline, latencyMs: latency, checkedAt: now}
+}
+
+func (p *lanPeerProbeState) delete(deviceID string) {
+	p.mu.Lock()
+	delete(p.entries, deviceID)
+	p.mu.Unlock()
+}
+
+func (p *lanPeerProbeState) cancelPending() {
+	p.mu.Lock()
+	cancel := p.cancel
+	p.cancel = nil
+	p.gen++
+	for id, e := range p.entries {
+		if e.status == lanPeerProbing {
+			delete(p.entries, id)
+		}
+	}
+	p.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+}
+
+func (p *lanPeerProbeState) reset() {
+	p.mu.Lock()
+	cancel := p.cancel
+	p.cancel = nil
+	p.gen++
+	clear(p.entries)
+	p.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+}
 
 type lanSyncState struct {
 	mgr           *lansync.Manager
 	menuOpen      bool
+	menuWasOpen   bool
+	menuRoot      ui.Handle
+	probes        lanPeerProbeState
 	sendingSnap   bool
 	applyingSnap  bool
 	pendingSnap   *lansync.PendingSnapshot
@@ -146,6 +246,15 @@ func (a *clipApp) ensureLanSyncMgr() *lansync.Manager {
 func (a *clipApp) initLanSync() { a.syncLanSyncConfig() }
 
 func (a *clipApp) syncLanSyncConfig() {
+	if !a.settings.LanSyncEnabled {
+		a.lanSync.probes.reset()
+		if a.lanSync.mgr != nil {
+			a.lanSync.mgr.Stop()
+			a.lanSync.mgr.SetRuntimeOptions(a.lanSyncRuntimeOpts())
+			_ = a.lanSync.mgr.UpdateConfig(a.lanSyncConfig())
+		}
+		return
+	}
 	if a.lanSync.mgr == nil {
 		a.lanSync.mgr = lansync.NewManager(a.store, a.lanSyncConfig(), a.lanSyncRuntimeOpts(), a.lanSyncCallbacks())
 	} else {
@@ -156,10 +265,6 @@ func (a *clipApp) syncLanSyncConfig() {
 			return
 		}
 	}
-	if !a.settings.LanSyncEnabled {
-		a.lanSync.mgr.Stop()
-		return
-	}
 	if err := a.lanSync.mgr.Start(); err != nil {
 		log.Printf("lan sync start: %v", err)
 		a.settings.LanSyncEnabled = false
@@ -169,6 +274,7 @@ func (a *clipApp) syncLanSyncConfig() {
 }
 
 func (a *clipApp) stopLanSync() {
+	a.lanSync.probes.reset()
 	if a.lanSync.mgr != nil {
 		a.lanSync.mgr.Stop()
 	}
@@ -193,6 +299,7 @@ func (a *clipApp) upsertTrustedPeer(peer lansync.TrustedPeer) {
 
 func (a *clipApp) removeTrustedPeer(deviceID string) {
 	a.settings.LanSyncTrustedPeers = slices.DeleteFunc(a.settings.LanSyncTrustedPeers, func(p store.LanTrustedPeer) bool { return p.DeviceID == deviceID })
+	a.lanSync.probes.delete(deviceID)
 	if a.lanSync.mgr != nil {
 		a.lanSync.mgr.RemoveTrustedPeer(deviceID)
 	}
@@ -203,6 +310,9 @@ func (a *clipApp) syncPeerFromManager(peer lansync.TrustedPeer) {
 	idx := slices.IndexFunc(a.settings.LanSyncTrustedPeers, func(p store.LanTrustedPeer) bool { return p.DeviceID == peer.DeviceID })
 	if idx < 0 {
 		return
+	}
+	if peer.LastSeen > 0 && time.Since(time.UnixMilli(peer.LastSeen)) < lanPeerProbeCacheTTL {
+		a.lanSync.probes.markSeenOnline(peer.DeviceID, time.Now())
 	}
 	p, orig := a.settings.LanSyncTrustedPeers[idx], a.settings.LanSyncTrustedPeers[idx]
 	if peer.Addr != "" {
@@ -248,6 +358,113 @@ func (a *clipApp) pushLanSyncItemEvent(item store.ClipItem, action string, pinne
 func (a *clipApp) refreshLanSyncDiscovery() {
 	if a.lanSync.mgr != nil {
 		a.lanSync.mgr.RefreshDiscovery()
+	}
+}
+
+func (a *clipApp) lanPeerProbeStatus(deviceID string) lanPeerProbeEntry {
+	if !a.settings.LanSyncEnabled {
+		return lanPeerProbeEntry{}
+	}
+	return a.lanSync.probes.get(deviceID)
+}
+
+func (a *clipApp) cancelLanPeerProbes() {
+	a.lanSync.probes.cancelPending()
+}
+
+func (a *clipApp) probeLanSyncPeers(force bool) {
+	if !a.settings.LanSyncEnabled || len(a.settings.LanSyncTrustedPeers) == 0 {
+		return
+	}
+	mgr := a.lanSync.mgr
+	if mgr == nil || !mgr.Running() {
+		return
+	}
+	now := time.Now()
+	peers := append([]store.LanTrustedPeer(nil), a.settings.LanSyncTrustedPeers...)
+
+	p := &a.lanSync.probes
+	p.mu.Lock()
+	if p.entries == nil {
+		p.entries = make(map[string]lanPeerProbeEntry, len(peers))
+	}
+	toProbe := make([]store.LanTrustedPeer, 0, len(peers))
+	for _, peer := range peers {
+		e := p.entries[peer.DeviceID]
+		fresh := !force && !e.checkedAt.IsZero() && now.Sub(e.checkedAt) < lanPeerProbeCacheTTL &&
+			(e.status == lanPeerOnline || e.status == lanPeerOffline)
+		if fresh {
+			continue
+		}
+		p.entries[peer.DeviceID] = lanPeerProbeEntry{status: lanPeerProbing}
+		toProbe = append(toProbe, peer)
+	}
+	if len(toProbe) == 0 {
+		p.mu.Unlock()
+		return
+	}
+	prevCancel := p.cancel
+	p.gen++
+	gen := p.gen
+	ctx, cancel := context.WithTimeout(context.Background(), lanPeerProbeTimeout)
+	p.cancel = cancel
+	p.mu.Unlock()
+	if prevCancel != nil {
+		prevCancel()
+	}
+	if a.panel != nil && a.panel.IsVisible() {
+		a.panel.Invalidate()
+	}
+
+	var remaining atomic.Int32
+	remaining.Store(int32(len(toProbe)))
+	for _, peer := range toProbe {
+		tp := peer
+		go func() {
+			defer func() {
+				if remaining.Add(-1) == 0 {
+					cancel()
+				}
+			}()
+			start := time.Now()
+			res, err := mgr.PingPeerContext(ctx, lansync.TrustedPeer(tp))
+			elapsed := max(int64(1), time.Since(start).Milliseconds())
+			if errors.Is(ctx.Err(), context.Canceled) {
+				return
+			}
+			now := time.Now()
+			p.mu.Lock()
+			if p.gen != gen {
+				p.mu.Unlock()
+				return
+			}
+			if err == nil {
+				p.entries[tp.DeviceID] = lanPeerProbeEntry{
+					status:    lanPeerOnline,
+					latencyMs: elapsed,
+					checkedAt: now,
+				}
+			} else {
+				p.entries[tp.DeviceID] = lanPeerProbeEntry{
+					status:    lanPeerOffline,
+					checkedAt: now,
+				}
+			}
+			p.mu.Unlock()
+
+			a.runOnUI(func() {
+				if err == nil && a.settings.LanSyncEnabled {
+					a.syncPeerFromManager(lansync.TrustedPeer{
+						DeviceID:   tp.DeviceID,
+						DeviceName: res.DeviceName,
+						LastSeen:   now.UnixMilli(),
+					})
+				}
+				if a.panel != nil && a.panel.IsVisible() {
+					a.panel.Invalidate()
+				}
+			})
+		}()
 	}
 }
 

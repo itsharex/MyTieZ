@@ -134,6 +134,7 @@ func (a *clipApp) showPanelWithFocus(focus bool) {
 	}
 	a.panelWin.hasShownOnce = true
 	a.maybePromptAccessibilityOnShow()
+	a.recordMemDebugEvent("show")
 }
 
 func (a *clipApp) hidePanel() {
@@ -166,6 +167,7 @@ func (a *clipApp) finishHidePanel() {
 	a.releaseHiddenMemory()
 	a.scheduleHeapRelease()
 	a.scheduleIdleUnload()
+	a.recordMemDebugEvent("hide")
 }
 
 func (a *clipApp) togglePanel() {

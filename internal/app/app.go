@@ -207,6 +207,7 @@ func (a *clipApp) releaseHiddenHeap() {
 	if a.quitting || (a.panel != nil && a.panel.IsVisible()) {
 		return
 	}
+	a.recordMemDebugEvent("heap_release")
 	if a.clearUndo.batch != nil || a.clearUndo.pendingToast {
 		a.discardClearUndo()
 		a.clearUndo.closeToast = true
@@ -248,6 +249,7 @@ func (a *clipApp) clearHiddenWarmCaches() {
 		a.appIcons.clear()
 	}
 	a.richCache.clear()
+	a.recordMemDebugEvent("clear_warm_caches")
 }
 
 // releaseImagePasteMemory returns transient full-resolution image decode
@@ -325,6 +327,7 @@ func (a *clipApp) unloadHiddenIdleState() {
 	a.sensitive.ver++
 	a.cardMenu.clearStatCache()
 	a.cardMenu.fileOpen = nil
+	a.recordMemDebugEvent("idle_unload")
 
 	if a.memTrim.trimming.CompareAndSwap(false, true) {
 		st := a.store

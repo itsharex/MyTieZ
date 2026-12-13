@@ -182,6 +182,7 @@ func (a *clipApp) openImageSticker(item store.ClipItem) *stickerWindow {
 			})
 		}
 	}
+	a.recordMemDebugEvent("sticker_open")
 	return st
 }
 
@@ -199,6 +200,7 @@ func (a *clipApp) onStickerClosed(st *stickerWindow) {
 	a.stickers.windows = slices.DeleteFunc(a.stickers.windows, func(cur *stickerWindow) bool {
 		return cur == st
 	})
+	a.recordMemDebugEvent("sticker_close")
 	if hadWindow && !a.quitting {
 		a.releaseImagePasteMemory()
 	}
